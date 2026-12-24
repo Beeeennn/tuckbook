@@ -8,6 +8,8 @@ type Props = {
   filter: () => void;
   join: () => void;
   search: ReactNode;
+  extras?: ReactNode;
+  saved?: boolean;
   children: ReactNode;
   position: { current: number };
 };
@@ -19,6 +21,8 @@ export function EventTray({
   filter,
   join,
   search,
+  extras,
+  saved,
   children,
   position,
 }: Props) {
@@ -58,17 +62,20 @@ export function EventTray({
           aria-controls="event-strip"
           onClick={() => collapse(!collapsed)}
         >
-          Your events <span>{count}</span>
+          {saved ? "Snapshots" : "Your events"} <span>{count}</span>
           <I n="down" s={18} />
         </button>
         <div className="trayActions">
           {search}
-          <button className="joinTray" onClick={join}>
-            Join with link
-          </button>
+          {!extras && (
+            <button className="joinTray" onClick={join}>
+              Join with link
+            </button>
+          )}
           <Btn label="Filter events" n="filter" go={filter} />
         </div>
       </div>
+      {!collapsed && extras}
       <div id="event-strip" className="cards" ref={rail} hidden={collapsed}>
         {children}
       </div>

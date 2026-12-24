@@ -1,7 +1,7 @@
 import { launch } from "./launch.mjs";
 import assert from "node:assert/strict";
 import { build } from "vite";
-import { readFileSync } from "node:fs";
+import { readFileSync, mkdirSync } from "node:fs";
 const app = "https://tuckbook.test",
   root = "https://cloud.test";
 const { output } = await build({
@@ -20,15 +20,21 @@ const browser = await launch();
 const userId = crypto.randomUUID(),
   otherId = crypto.randomUUID(),
   eventId = crypto.randomUUID(),
+  snapId = crypto.randomUUID(),
   guestId = crypto.randomUUID(),
   links = [crypto.randomUUID(), crypto.randomUUID()],
   pinVersion = crypto.randomUUID();
 const errors = [],
   writes = [],
   uploads = new Set();
+let delaySign = false;
 let guestToken,
   pin,
   created = false,
+  frozen = false,
+  paused = false,
+  eventCode = "01234567",
+  joined = 0,
   manual = false,
   claimed = false,
   count = 0,
@@ -59,18 +65,29 @@ async function profile(who, email) {
       route.fulfill({ json: body, headers, status });
     try {
       if (url.origin === app) {
+        if (path === "/icon.svg")
+          return route.fulfill({
+            body: readFileSync("public/icon.svg"),
+            contentType: "image/svg+xml",
+          });
         const file = output.find(
           (f) =>
             f.fileName ===
             (path.startsWith("/assets/") ? path.slice(1) : "index.html"),
         );
         return route.fulfill({
-          body: file.code || file.source,
-          contentType: path.endsWith(".js")
-            ? "text/javascript"
-            : path.endsWith(".css")
-              ? "text/css"
-              : "text/html",
+          body:
+            file.code ||
+            (typeof file.source === "string"
+              ? file.source
+              : Buffer.from(file.source)),
+          contentType: path.endsWith(".jpg")
+            ? "image/jpeg"
+            : path.endsWith(".js")
+              ? "text/javascript"
+              : path.endsWith(".css")
+                ? "text/css"
+                : "text/html",
         });
       }
       if (req.method() === "OPTIONS")
@@ -92,6 +109,19 @@ async function profile(who, email) {
           contentType: "image/jpeg",
         });
       }
+      if (url.hostname === "photon.komoot.io")
+        return json({
+          features: [
+            {
+              geometry: { coordinates: [-0.13, 51.5] },
+              properties: {
+                city: "London",
+                country: "United Kingdom",
+                postcode: "SW1A 1AA",
+              },
+            },
+          ],
+        });
       assert.equal(url.origin, root);
       assert.equal(h.apikey, "sb_publishable_test");
       const data = req.postDataJSON();
@@ -132,6 +162,8 @@ async function profile(who, email) {
               ? [
                   {
                     id: eventId,
+                    joinCode: eventCode,
+                    invitePaused: paused,
                     title: "Cloud trip",
                     city: "London",
                     country: "UK",
@@ -166,6 +198,36 @@ async function profile(who, email) {
                     total: count,
                     book: {},
                   },
+                  ...(frozen && who === userId
+                    ? [
+                        {
+                          id: snapId,
+                          snapshotAt: "2026-12-24T03:00:00Z",
+                          title: "Cloud trip",
+                          date: "2026-12-01",
+                          end: "",
+                          lat: 51,
+                          lng: 0,
+                          city: "London",
+                          country: "UK",
+                          venue: "",
+                          tag: "General",
+                          closed: true,
+                          editable: true,
+                          passes: 0,
+                          links: [],
+                          members: [
+                            { id: who, name: "You", role: "viewer", left: 0 },
+                          ],
+                          photos: [
+                            { id: writes[0], owner: "" },
+                            { id: writes.at(-1), owner: "" },
+                          ],
+                          total: 2,
+                          book: {},
+                        },
+                      ]
+                    : []),
                 ]
               : [],
         });
@@ -184,7 +246,28 @@ async function profile(who, email) {
         return json({});
       }
       assert.equal(path, "/functions/v1/photo-access");
+      if (data.action === "join-event-by-code") {
+        assert.equal(h.authorization, "Bearer " + who);
+        assert.equal(data.code, eventCode);
+        joined++;
+        return json({ eventId });
+      }
       if (data.action === "member") {
+        if (data.command.type === "snapshot") {
+          frozen = true;
+          return json({ eventId: snapId });
+        }
+        if (
+          data.command.type === "pauseInvite" ||
+          data.command.type === "resumeInvite"
+        ) {
+          paused = data.command.type === "pauseInvite";
+          return json({});
+        }
+        if (data.command.type === "rotateCode") {
+          eventCode = "98765432";
+          return json({});
+        }
         assert.equal(h.authorization, "Bearer " + who);
         assert(!h["x-guest-token"]);
         if (data.command.type === "register") {
@@ -193,6 +276,9 @@ async function profile(who, email) {
           return json({});
         }
         if (data.command.type === "create") {
+          assert.equal(data.command.details.tag, "General");
+          assert.equal(data.command.details.mode, "person");
+          assert.equal(data.command.details.lat, 51.5);
           created = true;
           pin = data.command.pin;
           assert.match(pin, /^\d{4}$/);
@@ -216,12 +302,31 @@ async function profile(who, email) {
         }
       }
       if (data.action === "get") {
+        if (delaySign && data.variant === "full")
+          await new Promise((resolve) => setTimeout(resolve, 550));
         assert.equal(h.authorization, "Bearer " + who);
         return json({ url: "https://storage.test/get" });
       }
       assert(!h.authorization);
+      if (data.action === "preview") {
+        assert.equal(data.inviteCode, links[0]);
+        assert.equal(data.pin, undefined);
+        return json({
+          guest: {
+            id: eventId,
+            title: "Cloud trip",
+            mode: "person",
+            passes: 0,
+            members: [
+              { id: "guest", name: "Guest", role: "contributor", left: 12 },
+            ],
+            photos: [],
+            total: 0,
+          },
+        });
+      }
       if (data.action === "guest") {
-        assert.equal(data.pin, pin);
+        assert.equal(data.pin, undefined);
         assert.equal(data.inviteCode, links[0]);
         guestToken = h["x-guest-token"];
         assert.match(guestToken, /^[0-9a-f]{64}$/);
@@ -293,31 +398,105 @@ async function profile(who, email) {
 try {
   const { page: p, login } = await profile(userId, "tester@example.test");
   const click = (name) => p.getByRole("button", { name, exact: true }).click();
+  mkdirSync(".local", { recursive: true });
   await p.goto(app);
+  await p.getByRole("button", { name: "Sign in", exact: true }).waitFor();
+  await p.getByText(/6-digit code/).waitFor();
   await login();
+  await p.getByText("Join with event code", { exact: true }).waitFor();
+  await p.screenshot({ path: ".local/ux-home.png" });
+  const world = p.locator(".world");
+  const area = await world.boundingBox();
+  await p.mouse.move(area.x + 88, area.y + 144);
+  await p.mouse.down();
+  await p.mouse.move(area.x + 143, area.y + 144);
+  await p.waitForTimeout(740);
+  await p.mouse.up();
+  assert.equal(await p.locator("dialog").count(), 0);
+  await p.mouse.down();
+  await p.waitForTimeout(750);
+  await p.mouse.up();
+  await click("Create event here");
+  await p.locator(".miniMap").waitFor();
+  await click("Close");
   await click("New event");
   await p.getByLabel("Event title").fill("Cloud trip");
-  await p.getByPlaceholder("Search cities or enter your own").fill("London");
+  const chooser = p.locator(".picker .world");
+  await chooser.scrollIntoViewIfNeeded();
+  const pickerArea = await chooser.boundingBox();
+  const transform = () =>
+    chooser.locator(".atlas g[transform]").first().getAttribute("transform");
+  const initialTransform = await transform();
+  await p.mouse.move(pickerArea.x + 80, pickerArea.y + 105);
+  await p.mouse.down();
+  await p.mouse.move(pickerArea.x + 121, pickerArea.y + 108, { steps: 5 });
+  await p.mouse.up();
+  assert.notEqual(await transform(), initialTransform);
+  await click("Use approximate pin");
+  await p.locator("dialog .miniMap").waitFor();
+  assert.equal(await p.getByLabel("City", { exact: true }).count(), 0);
+  assert.equal(await p.getByLabel("Latitude").count(), 0);
+  assert.equal(await p.locator("select[name=mode]").isVisible(), false);
+  await p.getByText("Advanced settings", { exact: true }).click();
+  await p.getByText(/Helps organize/).waitFor();
+  await p.getByText(/maximum number of photos each guest/).waitFor();
+  await p.evaluate(() =>
+    Object.defineProperty(navigator, "geolocation", {
+      configurable: true,
+      value: { getCurrentPosition: (_, fail) => fail({ code: 1 }) },
+    }),
+  );
+  await click("Use my location");
+  await p.getByText(/Location permission denied/).waitFor();
+  await p.evaluate(() =>
+    Object.defineProperty(navigator, "geolocation", {
+      configurable: true,
+      value: {
+        getCurrentPosition: (ok) =>
+          ok({ coords: { latitude: 48.8566, longitude: 2.3522 } }),
+      },
+    }),
+  );
+  await click("Use my location");
+  await p.locator(".miniMap").waitFor();
+  await p.getByLabel("Postcode", { exact: true }).fill("SW1A 1AA");
+  await click("Find address or postcode");
+  await p.locator(".addressOption").first().click();
+  assert(!/51\.5|-0\.13/.test(await p.locator("dialog").innerText()));
   await p
     .getByRole("dialog")
     .getByRole("button", { name: "Create event" })
     .click();
+  await p.getByText("0123 4567").waitFor();
+  await p.screenshot({ path: ".local/ux-event.png" });
   await click("Invite");
   const link = await p.locator("dialog input").inputValue();
   assert.equal(link, app + "/e/" + links[0]);
   const qr = p.getByAltText("Scan invitation QR code");
   await qr.evaluate((img) => img.decode());
+  assert.equal(await p.getByText("Event PIN").count(), 0);
+  await click("Pause invite link");
+  await click("Resume invite link");
+  p.once("dialog", (d) => d.accept());
+  await click("Regenerate event code");
+  await p.getByText("9876 5432").waitFor();
   await click("Viewer");
   const viewerLink = await p.locator("dialog input").inputValue();
   assert.equal(viewerLink, app + "/e/" + links[1] + "?viewer=1");
   await click("Close");
-
+  await click("Your events");
+  await click("Join with event code");
+  await p.getByLabel("Event code", { exact: true }).fill("9876-5432");
+  await click("Join event");
+  await p.locator(".eventCode").waitFor();
+  assert.equal(joined, 1);
   const other = await profile(otherId, "guest@example.test");
   const g = other.page;
   await g.goto(link);
-  await g.getByLabel("Display name").fill("Guest");
-  await g.getByLabel("Event PIN").fill(pin);
-  await g.getByText("Continue as guest").click();
+  await g.getByRole("button", { name: "Sign in", exact: true }).waitFor();
+  await g.getByText("Add photos", { exact: true }).waitFor();
+  await g.screenshot({ path: ".local/ux-guest.png" });
+  assert.equal(await g.getByLabel("Event PIN").count(), 0);
   await g.locator("input[type=file]").setInputFiles("public/photos/8.jpg");
   await g.getByText("Add photo", { exact: true }).click();
   await g.getByText("Retry", { exact: true }).waitFor();
@@ -327,7 +506,7 @@ try {
   assert.equal(new Set(writes).size, 1);
   assert.equal(count, 1);
   await g.getByText("TB-ABCD-2345").waitFor();
-  await g.getByText("Sign in & claim photos").click();
+  await g.getByRole("button", { name: "Sign in", exact: true }).click();
   await other.login();
   await g.getByLabel("Display name").fill("Guest");
   await g.getByRole("checkbox").check();
@@ -343,9 +522,6 @@ try {
   const { page: second } = await profile("second-guest", "unused@example.test");
   count = 0;
   await second.goto(link);
-  await second.getByLabel("Display name").fill("Other guest");
-  await second.getByLabel("Event PIN").fill(pin);
-  await second.getByText("Continue as guest").click();
   await second.locator("input[type=file]").setInputFiles("public/photos/8.jpg");
   assert.equal(await second.getByText("Copy code").count(), 0);
   await second.getByText("Add photo", { exact: true }).click();
@@ -353,7 +529,9 @@ try {
   assert.equal(crossDevice, "TB-EFGH-6789");
   second.once("dialog", (dialog) => dialog.accept());
   await second.getByRole("button", { name: "Delete photo 1" }).click();
-  await second.getByText("0 photos added by you").waitFor();
+  await second
+    .getByRole("button", { name: "Delete photo 1" })
+    .waitFor({ state: "hidden" });
   assert.equal(count, 0);
   await second.locator("input[type=file]").setInputFiles("public/photos/8.jpg");
   await second.getByText("Add photo", { exact: true }).click();
@@ -366,6 +544,31 @@ try {
     .locator(".grid img[src]")
     .first()
     .evaluate((img) => img.decode());
+  await click("Save private snapshot");
+  await p.getByText(/Private snapshot.*Frozen/).waitFor();
+  assert.equal(await p.locator(".grid img").count(), 2);
+  count = 0;
+  await click("Your events");
+  await click("Saved Snapshots 1");
+  await p.locator(".card").first().click();
+  await p.getByText(/Private snapshot.*Frozen/).waitFor();
+  assert.equal(await p.locator(".grid img").count(), 2);
+  delaySign = true;
+  await click("Download all photos");
+  await p.getByText(/Downloading 0 of 2/).waitFor();
+  await click("Cancel");
+  await p.getByText("Download cancelled.").waitFor();
+  delaySign = false;
+  const zip = p.waitForEvent("download");
+  await click("Download all photos");
+  const file = await zip;
+  assert.match(file.suggestedFilename(), /\.zip$/);
+  await file.saveAs(".local/ux-download.zip");
+  const contents = readFileSync(await file.path());
+  assert.equal(contents.readUInt32LE(0), 0x04034b50);
+  assert.equal(contents.readUInt16LE(contents.length - 12), 2);
+  await p.getByText(/ZIP sent/).waitFor();
+  count = 1;
   await click("My scrapbook");
   await click("Page editor");
   await p.getByLabel("Project name").fill("Before recovery");
@@ -377,6 +580,12 @@ try {
   await p.getByRole("button", { name: "Open Recovered work" }).waitFor();
   await click("Settings");
   await p.getByText(/Plus unlocked/).waitFor();
+  const mapSize = p.getByRole("slider", { name: "Map photo size" });
+  await mapSize.press("ArrowRight");
+  assert.equal(await mapSize.inputValue(), "105");
+  await p.reload();
+  await click("Settings");
+  assert.equal(await mapSize.inputValue(), "105");
   await p.getByLabel("Have a guest claim code?").fill(crossDevice);
   await click("Claim photos");
   await p.locator("dialog").waitFor({ state: "detached" });
@@ -389,7 +598,7 @@ try {
   assert.equal(project.kind, "Post");
   assert.deepEqual(errors, []);
   console.log(
-    "Cloud build passed with mock services: email OTP, QR links, guest retry, claim, media and private draft recovery",
+    "Mock cloud passed OTP, map selection, codes, QR uploads, claims, private snapshots, ZIP and drafts",
   );
 } finally {
   if (errors.length) console.error(errors);

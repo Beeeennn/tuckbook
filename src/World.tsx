@@ -1,4 +1,5 @@
-import {PhotoImage} from "./PhotoImage";
+import { MiniMap } from "./MiniMap";
+import { PhotoImage } from "./PhotoImage";
 import { groupPins, extent } from "../mobile/shared/mapGroups";
 import { native, post } from "./native";
 import { useState, useRef, useLayoutEffect } from "react";
@@ -20,17 +21,27 @@ export function World({
   events,
   open,
   choose,
+  createAt,
   plain = false,
+  photoScale = 1,
   centre,
 }: {
   events: EventData[];
   open: (id: string) => void;
+  createAt?: (lat: number, lng: number) => void;
   choose?: (lat: number, lng: number) => void;
   plain?: boolean;
+  photoScale?: number;
   centre?: Point;
 }) {
   const el = useRef<HTMLDivElement>(null);
   const [showCountry, chooseCountry] = useState(false);
+  const hold = useRef<number | undefined>(undefined);
+  const origin = useRef<Point | undefined>(undefined);
+  function cancelHold() {
+    window.clearTimeout(hold.current);
+    origin.current = undefined;
+  }
   const fingers = useRef(new Map<number, Point>());
   const [[w, h], size] = useState([900, 700]),
     [[dx, dy, k], set] = useState<Camera>([0, 0, 1]),
@@ -42,7 +53,8 @@ export function World({
     );
     ro.observe(node);
     function wheel(e: WheelEvent) {
-      if ((e.target as Element).closest("dialog")) return;
+      if (!choose && (e.target as Element).closest("dialog")) return;
+      cancelHold();
       e.preventDefault();
       const rect = node.getBoundingClientRect();
       const factor = Math.exp(
@@ -60,6 +72,7 @@ export function World({
     }
     node.addEventListener("wheel", wheel, { passive: false });
     return () => {
+      cancelHold();
       ro.disconnect();
       node.removeEventListener("wheel", wheel);
     };
@@ -72,12 +85,16 @@ export function World({
   const narrow = !choose && w <= 720;
   const short = narrow && h < 380;
   const verticalPadding = narrow ? (short ? 146 : 170) : 150;
+  const horizontalPadding = narrow
+    ? 128 + (plain ? 0 : 72 * Math.max(0, photoScale - 1))
+    : w < 600
+      ? 95
+      : 185;
   const inset = narrow ? -22 : 0;
   const scale = Math.max(
     0.1,
     Math.min(
-      (w - (narrow ? 128 : w < 600 ? 95 : 185)) /
-        Math.max(choose ? 36 : 12, span(xs)),
+      (w - horizontalPadding) / Math.max(choose ? 36 : 12, span(xs)),
       (h - verticalPadding) / Math.max(11, span(ys)) / 1.37,
       52,
     ),
@@ -113,7 +130,7 @@ export function World({
 
   const compactPins = z < 6;
   const smallPins = w <= 900 || h < 550;
-  const width = compactPins
+  const baseWidth = compactPins
     ? 27
     : plain
       ? 38
@@ -124,6 +141,7 @@ export function World({
         : smallPins
           ? 82
           : 108;
+  const width = compactPins || plain ? baseWidth : baseWidth * photoScale;
   const height = width * 1.06;
   const groups = groupPins(events, width / z, height / (z * 1.37));
   const label = (group: EventData[]) =>
@@ -143,18 +161,43 @@ export function World({
     <div
       ref={el}
       className="world"
+      onContextMenu={(ev) => {
+        if (createAt) ev.preventDefault();
+      }}
       onPointerDown={(e) => {
-        if ((e.target as Element).closest("button,dialog") || e.button !== 0)
+        cancelHold();
+        if (
+          (e.target as Element).closest(choose ? "button" : "button,dialog") ||
+          e.button !== 0
+        )
           return;
         fingers.current.set(e.pointerId, point(e));
         e.currentTarget.setPointerCapture(e.pointerId);
+        if (createAt && fingers.current.size === 1) {
+          const [px, py] = point(e);
+          origin.current = [px, py];
+          const lat = (y - h / 2 - py) / (z * 1.37),
+            lng = (w / 2 + px - x) / z;
+          if (Math.abs(lat) <= 90 && Math.abs(lng) <= 180)
+            hold.current = window.setTimeout(() => {
+              fingers.current.clear();
+              createAt(lat, lng);
+            }, 600);
+        }
       }}
       onPointerMove={(e) => {
         const pointers = fingers.current;
         if (!pointers.has(e.pointerId)) return;
+        const [px, py] = point(e);
+        if (
+          origin.current &&
+          Math.hypot(px - origin.current[0], py - origin.current[1]) > 8
+        )
+          cancelHold();
         const before = gesture();
         pointers.set(e.pointerId, point(e));
         const after = gesture();
+        if (createAt && origin.current && pointers.size === 1) return;
         set((camera) => {
           const [a, b, c] = zoomAt(camera, after.d / before.d, [
             before.x,
@@ -164,12 +207,15 @@ export function World({
         });
       }}
       onLostPointerCapture={(e) => {
+        cancelHold();
         fingers.current.delete(e.pointerId);
       }}
       onPointerCancel={(e) => {
+        cancelHold();
         fingers.current.delete(e.pointerId);
       }}
       onPointerUp={(e) => {
+        cancelHold();
         fingers.current.delete(e.pointerId);
       }}
     >
@@ -205,9 +251,7 @@ export function World({
                 ? "translate(-50%,-50%)"
                 : plain
                   ? "translate(-50%,-92%)"
-                  : "translate(-50%,-65%) rotate(" +
-                    [-6, 6, 4, -5, 7][i % 5] +
-                    "deg)",
+                  : `translate(-50%,-65%) scale(${photoScale}) rotate(${[-6, 6, 4, -5, 7][i % 5]}deg)`,
             }}
             title={
               group.length > 1
@@ -295,6 +339,7 @@ export function World({
                   lng: e.lng,
                   venue: e.venue,
                   plain,
+                  photoScale,
                   image:
                     !plain && pinImage(e)
                       ? new URL(pinImage(e)!.thumb, location.href).href
@@ -343,6 +388,7 @@ export function World({
           )}
           {preview.map((e) => (
             <button key={e.id} className="preview" onClick={() => open(e.id)}>
+              {createAt && <MiniMap point={e} />}
               <div className="strip">
                 {e.photos.map((p) => (
                   <PhotoImage key={p.id} src={p.thumb} />

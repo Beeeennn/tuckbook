@@ -12,7 +12,8 @@ import {
   takeEvent,
   validateCloud,
 } from "./cloud";
-import { CloudSignIn } from "./CloudSignIn";
+import { MiniMap } from "./MiniMap";
+import { EntryHeader, CloudSignIn } from "./CloudSignIn";
 import { useEffect, useState, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -50,8 +51,15 @@ const api: typeof localApi = cloud
   ? (payload) => cloudApi(payload, code)
   : localApi;
 const actor = sessionStorage.account ?? "mia";
+const mapSizeKey = "tuckbook:mapPhotoSize:" + (cloud ? identity()?.id : actor);
 import type { Reply } from "./demo";
 function App() {
+  const [mapPhotoSize, setMapPhotoSize] = useState(() => {
+    const saved = Number(localStorage.getItem(mapSizeKey));
+    return saved >= 70 && saved <= 150 ? saved : 100;
+  });
+  const [dropped, drop] = useState<[number, number]>();
+  const [saved, showSaved] = useState(false);
   const [folded, collapse] = useState(false);
   const railPosition = useRef(0);
   const [range, setRange] = useState(allDates);
@@ -74,7 +82,10 @@ function App() {
   const data = response.data,
     u = data?.user,
     g = response.guest,
-    close = () => show("");
+    close = () => {
+      drop(undefined);
+      show("");
+    };
   async function request(action?: Action) {
     try {
       const today = iso(Date.now());
@@ -97,6 +108,8 @@ function App() {
           cloud &&
           (action?.type === "create" ||
             action?.type === "join" ||
+            action?.type === "snapshot" ||
+            action?.type === "joinCode" ||
             action?.type === "claimCode")
         )
           open(takeEvent());
@@ -175,7 +188,7 @@ function App() {
     } catch (err) {
       return (
         <main className="center">
-          <Logo />
+          <EntryHeader />
           <p>{(err as Error).message}</p>
         </main>
       );
@@ -191,176 +204,210 @@ function App() {
   }
   if (code)
     return (
-      <main className="center">
-        <Logo />
-        <div className="panel">
-          {g ? (
-            <>
-              <h1>{g.title}</h1>
-              <p>
-                {g.members[0].name} ·{" "}
-                {g.closed
-                  ? "Uploads closed"
-                  : slots(g, g.members[0]) + " spaces left"}
-              </p>
-              <Upload e={g} actor={g.members[0].id} queue={queue} />
-              {!!g.photos.length && (
-                <>
-                  <p>
-                    Photos added! Download the app to view the finished
-                    scrapbook and map
-                  </p>
+      <>
+        {cloud && (
+          <EntryHeader
+            guest={g?.uploaded ? g.id : undefined}
+            pending={queue.pending.length > 0}
+          />
+        )}
+        <main className={cloud ? "center entryBody" : "center"}>
+          {!cloud && <Logo />}
+          <div className="panel">
+            {g ? (
+              <>
+                <h1>{g.title}</h1>
+                <p>
+                  {g.members[0].name} ·{" "}
+                  {g.closed
+                    ? "Uploads closed"
+                    : slots(g, g.members[0]) + " spaces left"}
+                </p>
+                {cloud && (
                   <small>
-                    App Store and Google Play links available at launch.
+                    Members can keep photos in private snapshots even after you
+                    remove them here.
                   </small>
-                  <div className="grid">
-                    {g.photos.map((p) => (
-                      <button
-                        key={p.id}
-                        onClick={() => {
-                          if (confirm("Delete your photo?"))
-                            send({
-                              type: "deletePhoto",
-                              event: g.id,
-                              id: p.id,
-                            });
-                        }}
-                      >
-                        <PhotoImage src={p.thumb} />
-                        <small>Delete</small>
-                      </button>
+                )}
+                <Upload e={g} actor={g.members[0].id} queue={queue} />
+                {!!g.photos.length && (
+                  <>
+                    <p>
+                      Photos added! Download the app to view the finished
+                      scrapbook and map
+                    </p>
+                    <small>
+                      App Store and Google Play links available at launch.
+                    </small>
+                    <div className="grid">
+                      {g.photos.map((p) => (
+                        <button
+                          key={p.id}
+                          onClick={() => {
+                            if (confirm("Delete your photo?"))
+                              send({
+                                type: "deletePhoto",
+                                event: g.id,
+                                id: p.id,
+                              });
+                          }}
+                        >
+                          <PhotoImage src={p.thumb} />
+                          <small>Delete</small>
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
+                {cloud ? (
+                  <>
+                    {!!g.uploaded && g.claimCode && (
+                      <div className="planSummary">
+                        <p>
+                          Uploaded! Want to manage or delete these from another
+                          device later? Save this code
+                        </p>
+                        <strong className="claimCode">{g.claimCode}</strong>
+                        <button
+                          className="soft"
+                          onClick={async () => {
+                            try {
+                              await navigator.clipboard.writeText(g.claimCode!);
+                              warn("Code copied");
+                            } catch {
+                              prompt(
+                                "Copy your private claim code",
+                                g.claimCode,
+                              );
+                            }
+                          }}
+                        >
+                          Copy code
+                        </button>
+                        <small>
+                          Keep it private. It works once in Settings.
+                        </small>
+                      </div>
+                    )}
+                    {g.ownPhotos?.map((p, i) => (
+                      <div className="row" key={p.id}>
+                        <span>
+                          Photo {i + 1} ·{" "}
+                          {new Date(p.createdAt).toLocaleTimeString()}
+                        </span>
+                        <button
+                          className="danger"
+                          aria-label={"Delete photo " + (i + 1)}
+                          onClick={() => {
+                            if (
+                              confirm(
+                                "Remove your photo from the live event? Existing private snapshots will keep their copy.",
+                              )
+                            )
+                              void send({
+                                type: "deletePhoto",
+                                event: g.id,
+                                id: p.id,
+                              });
+                          }}
+                        >
+                          Delete
+                        </button>
+                      </div>
                     ))}
-                  </div>
-                </>
-              )}
-              {cloud ? (
-                <>
-                  {!!g.uploaded && g.claimCode && (
-                    <div className="planSummary">
-                      <p>
-                        Uploaded! Want to manage or delete these from another
-                        device later? Save this code
-                      </p>
-                      <strong className="claimCode">{g.claimCode}</strong>
-                      <button
-                        className="soft"
-                        onClick={async () => {
-                          try {
-                            await navigator.clipboard.writeText(g.claimCode!);
-                            warn("Code copied");
-                          } catch {
-                            prompt("Copy your private claim code", g.claimCode);
-                          }
-                        }}
-                      >
-                        Copy code
-                      </button>
-                      <small>Keep it private. It works once in Settings.</small>
-                    </div>
-                  )}
-                  {g.ownPhotos?.map((p, i) => (
-                    <div className="row" key={p.id}>
-                      <span>
-                        Photo {i + 1} ·{" "}
-                        {new Date(p.createdAt).toLocaleTimeString()}
-                      </span>
-                      <button
-                        className="danger"
-                        aria-label={"Delete photo " + (i + 1)}
-                        onClick={() => {
-                          if (confirm("Delete your photo for everyone?"))
-                            void send({
-                              type: "deletePhoto",
-                              event: g.id,
-                              id: p.id,
-                            });
-                        }}
-                      >
-                        Delete
-                      </button>
-                    </div>
-                  ))}
-                  <p>
-                    {g.uploaded || 0} {g.uploaded === 1 ? "photo" : "photos"}{" "}
-                    added by you
-                  </p>
+                    {!!g.uploaded && (
+                      <>
+                        <p>
+                          {g.uploaded || 0}{" "}
+                          {g.uploaded === 1 ? "photo" : "photos"} added by you
+                        </p>
+                        <button
+                          className="soft"
+                          disabled={queue.pending.length > 0}
+                          onClick={() => resumeClaim(g.id)}
+                        >
+                          Sign in &amp; claim photos
+                        </button>
+                      </>
+                    )}
+                    {queue.pending.length > 0 && (
+                      <small>
+                        Finish or remove pending uploads to claim your photos.
+                      </small>
+                    )}
+                  </>
+                ) : (
                   <button
                     className="soft"
                     disabled={queue.pending.length > 0}
-                    onClick={() => resumeClaim(g.id)}
-                  >
-                    Sign in &amp; claim photos
-                  </button>
-                  {queue.pending.length > 0 && (
-                    <small>
-                      Finish or remove pending uploads to claim your photos.
-                    </small>
-                  )}
-                </>
-              ) : (
-                <button
-                  className="soft"
-                  disabled={queue.pending.length > 0}
-                  onClick={async () => {
-                    const name = prompt(
-                      "Create a demo profile to claim your uploads. Enter your display name.",
-                    );
-                    if (
-                      !name?.trim() ||
-                      !confirm(
-                        "Accept demo terms? Share only photos you have permission to use.",
+                    onClick={async () => {
+                      const name = prompt(
+                        "Create a demo profile to claim your uploads. Enter your display name.",
+                      );
+                      if (
+                        !name?.trim() ||
+                        !confirm(
+                          "Accept demo terms? Share only photos you have permission to use.",
+                        )
                       )
-                    )
-                      return;
-                    const id = uid();
-                    const res = await api({
-                      action: { type: "signup", id, text: name },
-                    });
-                    if (
-                      !res.error &&
-                      (await send({ type: "claim", event: g.id, id }))
-                    )
-                      login(id);
-                  }}
-                >
-                  Register & claim photos
-                </button>
-              )}
-            </>
-          ) : (
-            <form
-              onSubmit={async (ev) => {
-                ev.preventDefault();
-                const f = new FormData(ev.currentTarget);
-                await send({
-                  type: "guest",
-                  id: code,
-                  text: String(f.get("name")),
-                  value: String(f.get("pin")),
-                });
-              }}
-            >
-              <h2>Join the photo collection</h2>
-              <label>
-                Display name
-                <input name="name" required />
-              </label>
-              <label>
-                Event PIN
-                <input
-                  required
-                  name="pin"
-                  inputMode="numeric"
-                  pattern="[0-9]{4}"
-                />
-              </label>
-              <button className="primary">Continue as guest</button>
-              <a href={joinLink}>Open in app as a member or viewer</a>
-            </form>
-          )}
-        </div>
-        {toast}
-      </main>
+                        return;
+                      const id = uid();
+                      const res = await api({
+                        action: { type: "signup", id, text: name },
+                      });
+                      if (
+                        !res.error &&
+                        (await send({ type: "claim", event: g.id, id }))
+                      )
+                        login(id);
+                    }}
+                  >
+                    Register & claim photos
+                  </button>
+                )}
+              </>
+            ) : cloud ? (
+              <p role="status">
+                {error ||
+                  (response.version
+                    ? "This invitation is no longer active. Ask the host for a new link."
+                    : "Opening the photo collection...")}
+              </p>
+            ) : (
+              <form
+                onSubmit={async (ev) => {
+                  ev.preventDefault();
+                  const f = new FormData(ev.currentTarget);
+                  await send({
+                    type: "guest",
+                    id: code,
+                    text: String(f.get("name")),
+                    value: String(f.get("pin")),
+                  });
+                }}
+              >
+                <h2>Join the photo collection</h2>
+                <label>
+                  Display name
+                  <input name="name" required />
+                </label>
+                <label>
+                  Event PIN
+                  <input
+                    required
+                    name="pin"
+                    inputMode="numeric"
+                    pattern="[0-9]{4}"
+                  />
+                </label>
+                <button className="primary">Continue as guest</button>
+                <a href={joinLink}>Open in app as a member or viewer</a>
+              </form>
+            )}
+          </div>
+          {g && toast}
+        </main>
+      </>
     );
   if (!data || !u)
     return (
@@ -379,7 +426,29 @@ function App() {
       </main>
     );
   const current = data.events.find((e) => e.id === event);
-  const events = data.events
+  const live = data.events.filter((e) => !e.snapshotAt);
+  const snapshots = data.events.filter((e) => e.snapshotAt);
+  const homeActions = cloud ? (
+    <div className="homeActions">
+      <button className="soft" onClick={() => show("Event code")}>
+        Join with event code
+      </button>
+      <button
+        className="link"
+        aria-pressed={saved}
+        onClick={() => {
+          showSaved(!saved);
+          search("");
+          filter("All");
+          setRange(allDates);
+        }}
+      >
+        {saved ? "Your events" : "Saved Snapshots"}{" "}
+        <span>{saved ? live.length : snapshots.length}</span>
+      </button>
+    </div>
+  ) : null;
+  const events = (saved ? snapshots : live)
     .filter(
       (e) =>
         matchesRange(e, range) &&
@@ -424,34 +493,45 @@ function App() {
   );
   const cardContent = (
     <>
-      {!events.length && (
+      {saved && !snapshots.length ? (
         <div className="empty">
-          <h2>
-            {data.events.length ? "No matching events" : "Start your map"}
-          </h2>
-          {data.events.length ? (
-            <button
-              onClick={() => {
-                search("");
-                filter("All");
-                setRange(allDates);
-              }}
-            >
-              Clear filters
-            </button>
-          ) : (
-            <>
-              {u.past < 2 && (
-                <button className="soft" onClick={() => show("past")}>
-                  Add up to 2 past memories
-                </button>
-              )}
-              <button className="primary" onClick={() => show("new")}>
-                Create event
-              </button>
-            </>
-          )}
+          <h2>Saved Snapshots</h2>
+          <p>
+            Use Save private snapshot in an event to keep a frozen copy here.
+          </p>
         </div>
+      ) : (
+        !events.length && (
+          <div className="empty">
+            <h2>
+              {(saved ? snapshots : live).length
+                ? "No matching events"
+                : "Start your map"}
+            </h2>
+            {(saved ? snapshots : live).length ? (
+              <button
+                onClick={() => {
+                  search("");
+                  filter("All");
+                  setRange(allDates);
+                }}
+              >
+                Clear filters
+              </button>
+            ) : (
+              <>
+                {u.past < 2 && (
+                  <button className="soft" onClick={() => show("past")}>
+                    Add up to 2 past memories
+                  </button>
+                )}
+                <button className="primary" onClick={() => show("new")}>
+                  Create event
+                </button>
+              </>
+            )}
+          </div>
+        )
       )}
       {events.map((e) => (
         <button className="card" key={e.id} onClick={() => open(e.id)}>
@@ -464,6 +544,7 @@ function App() {
           )}
           <div>
             <strong>{e.title}</strong>
+            {e.snapshotAt && <small>Private &middot; Frozen copy</small>}
             <small>
               <I n="pin" s={list ? 14 : 12} />
               {e.city}, {e.country}
@@ -478,6 +559,7 @@ function App() {
               )}
             </small>
           </div>
+          {list && cloud && <MiniMap point={e} />}
           {list && <I n="right" s={16} />}
         </button>
       ))}
@@ -566,7 +648,8 @@ function App() {
             <aside>
               <div className="asideTitle">
                 <h1>
-                  Your events <small>{events.length}</small>
+                  {saved ? "Saved Snapshots" : "Your events"}{" "}
+                  <small>{events.length}</small>
                 </h1>
                 <Btn
                   label="Filter events"
@@ -575,12 +658,15 @@ function App() {
                 />
               </div>
               {searchField}
+              {homeActions}
               <div className="cards">{cardContent} </div>
               <footer>
                 <span>{cloud ? "Tuckbook" : "Local demo"}</span>
-                <button onClick={() => show("Join event")}>
-                  Join with link
-                </button>
+                {!cloud && (
+                  <button onClick={() => show("Join event")}>
+                    Join with link
+                  </button>
+                )}
               </footer>
             </aside>
           ) : (
@@ -590,9 +676,20 @@ function App() {
                 events={events}
                 open={open}
                 plain={u.plainPins}
+                photoScale={mapPhotoSize / 100}
+                createAt={
+                  cloud
+                    ? (lat, lng) => {
+                        drop([lat, lng]);
+                        show("Create event here?");
+                      }
+                    : undefined
+                }
               />
               <EventTray
                 count={events.length}
+                extras={homeActions}
+                saved={saved}
                 collapsed={folded}
                 collapse={collapse}
                 filter={() => show("Filter events")}
@@ -620,10 +717,12 @@ function App() {
       {["new", "edit", "past"].includes(modal) && (
         <Editor
           d={modal === "edit" ? current : undefined}
+          initialPoint={dropped}
           data={data}
           send={async (a) => {
             const ok = await send(a);
             if (ok && a.type === "create") {
+              showSaved(false);
               filter("All");
               search("");
               setRange(allDates);
@@ -641,6 +740,15 @@ function App() {
       {modal === "Settings" && (
         <Settings
           data={data}
+          mapPhotoSize={mapPhotoSize}
+          changeMapPhotoSize={(value) => {
+            setMapPhotoSize(value);
+            try {
+              localStorage.setItem(mapSizeKey, String(value));
+            } catch {
+              warn("Photo size changed for this session only.");
+            }
+          }}
           send={send}
           login={login}
           close={close}
@@ -669,6 +777,7 @@ function App() {
             <select value={tag} onChange={(ev) => filter(ev.target.value)}>
               {[
                 "All",
+                "General",
                 "Trip",
                 "Holiday",
                 "Birthday",
@@ -687,7 +796,7 @@ function App() {
               <option value="1">Oldest first</option>
             </select>
           </label>
-          {!list && (
+          {!list && !cloud && (
             <button className="link" onClick={() => show("Join event")}>
               Join with link
             </button>
@@ -701,6 +810,59 @@ function App() {
           >
             Show events
           </button>
+        </Modal>
+      )}
+      {modal === "Create event here?" && dropped && (
+        <Modal title={modal} close={close}>
+          <MiniMap point={{ lat: dropped[0], lng: dropped[1] }} />
+          <button className="primary" onClick={() => show("new")}>
+            Create event here
+          </button>
+          <button className="soft" onClick={close}>
+            Cancel
+          </button>
+        </Modal>
+      )}
+      {modal === "Event code" && (
+        <Modal title="Join with event code" close={close}>
+          <form
+            onSubmit={async (ev) => {
+              ev.preventDefault();
+              const input = ev.currentTarget.elements.namedItem(
+                "eventCode",
+              ) as HTMLInputElement;
+              const value = input.value.replace(/[\s-]/g, "");
+              if (!/^[0-9]{8}$/.test(value)) {
+                input.setCustomValidity(
+                  "Enter the eight digits from your host.",
+                );
+                input.reportValidity();
+                return;
+              }
+              if (await send({ type: "joinCode", value })) {
+                showSaved(false);
+                close();
+              }
+            }}
+          >
+            <label>
+              Event code
+              <input
+                name="eventCode"
+                required
+                autoFocus
+                inputMode="numeric"
+                autoComplete="off"
+                placeholder="4829 1037"
+                maxLength={24}
+                onChange={(ev) => ev.target.setCustomValidity("")}
+              />
+            </label>
+            <small>
+              Join as a contributor with the eight digits shared by your host.
+            </small>
+            <button className="primary">Join event</button>
+          </form>
         </Modal>
       )}
       {(modal === "Join event" || join) && (

@@ -1,26 +1,35 @@
 import { PhotoImage } from "./PhotoImage";
+import { LocationPicker, placeAt } from "./LocationPicker";
 import { AddressLookup } from "./AddressLookup";
 import { cloud, preBeta, signOut } from "./cloud";
-import { World } from "./World";
+import { World, pinImage } from "./World";
 import { useState } from "react";
 import { type Details, type View, type User, uid, prices } from "./domain";
-import { Modal, processPhoto } from "./ui";
+import { I, Modal, processPhoto } from "./ui";
 import type { Send } from "./Upload";
 import { purge } from "./Upload";
 import { locations } from "./Atlas";
 export function Editor({
   d,
+  initialPoint,
   data,
   past,
   send,
   close,
 }: {
+  initialPoint?: [number, number];
   d?: Details & { id: string };
   data: View;
   past: boolean;
   send: Send;
   close: () => void;
 }) {
+  const [point, choosePoint] = useState<import("./domain").Place | undefined>(
+    () =>
+      d ||
+      (initialPoint ? { ...placeAt(...initialPoint), venue: "" } : undefined),
+  );
+  const [missing, setMissing] = useState(false);
   const [city, set] = useState(d?.city || ""),
     [country, nation] = useState(d?.country || ""),
     [lat, y] = useState(String(d?.lat ?? "")),
@@ -48,6 +57,10 @@ export function Editor({
           ev.preventDefault();
           const f = new FormData(ev.currentTarget),
             s = (k: string) => String(f.get(k)).trim();
+          if (cloud && !point) {
+            setMissing(true);
+            return;
+          }
           const details: Details = {
             title: s("title"),
             date: s("date"),
@@ -58,6 +71,16 @@ export function Editor({
             address: address.trim(),
             postcode: postcode.trim(),
             lng: +lng,
+            ...(cloud && point
+              ? {
+                  city: point.city,
+                  country: point.country,
+                  lat: point.lat,
+                  lng: point.lng,
+                  address: point.address,
+                  postcode: point.postcode,
+                }
+              : {}),
             venue: s("venue"),
             mode: s("mode") === "person" ? "person" : "overall",
             tag: s("tag"),
@@ -109,156 +132,173 @@ export function Editor({
             <input name="end" type="date" defaultValue={d?.end} />
           </label>
         </div>
-        <label>
-          City
-          <input
-            required
-            list="places"
-            placeholder="Search cities or enter your own"
-            value={city}
-            onChange={(ev) => {
-              set(ev.target.value);
-              setPosition("City centre");
-              pin(false);
-              const place = locations.find(
-                ([c]) =>
-                  c.toLowerCase() === ev.target.value.trim().toLowerCase(),
-              );
-              nation(place?.[1] || "");
-              y(String(place?.[2] ?? ""));
-              x(String(place?.[3] ?? ""));
-            }}
-          />
-        </label>
-        <datalist id="places">
-          {locations
-            .filter(([c]) => c.toLowerCase().includes(city.toLowerCase()))
-            .slice(0, 50)
-            .map(([c, country], i) => (
-              <option key={i} value={c}>
-                {country}
-              </option>
-            ))}
-        </datalist>
-        <label>
-          Country
-          <input
-            required
-            value={country}
-            onChange={(ev) => nation(ev.target.value)}
-          />
-        </label>
-        <label>
-          Street address (optional)
-          <input
-            autoComplete="off"
-            value={address}
-            maxLength={180}
-            placeholder="Building number and street"
-            onChange={(ev) => {
-              setAddress(ev.target.value);
-              if (coords) setPosition("Existing pin · check location");
-            }}
-          />
-        </label>
-        <label>
-          Postcode / ZIP (optional)
-          <input
-            autoComplete="off"
-            maxLength={24}
-            value={postcode}
-            placeholder="Postal code"
-            onChange={(ev) => {
-              setPostcode(ev.target.value);
-              if (coords) setPosition("Existing pin · check location");
-            }}
-          />
-        </label>
-        <small>
-          Event members can see this address and pin. Leave the address and
-          postcode blank for a city-only location.
-        </small>
-        <AddressLookup
-          query={[address, postcode, city, country]
-            .map((s) => s.trim())
-            .filter(Boolean)
-            .join(", ")}
-          onPick={(match) => {
-            if (match.city) set(match.city);
-            if (match.country) nation(match.country);
-            if (!address && match.street) setAddress(match.street);
-            if (!postcode && match.postcode) setPostcode(match.postcode);
-            y(String(match.lat));
-            x(String(match.lng));
-            pin(false);
-            setPosition("Selected search result");
-          }}
-        />
-        <small>
-          {coords
-            ? position
-            : "Select a result, enter coordinates or choose on map."}
-        </small>
-        <div className="choices">
-          <label>
-            Latitude
-            <input
-              required
-              type="number"
-              min="-90"
-              max="90"
-              step="any"
-              placeholder="Latitude"
-              value={lat}
-              onChange={(ev) => {
-                manual();
-                y(ev.target.value);
-              }}
-            />
-          </label>
-          <label>
-            Longitude
-            <input
-              required
-              type="number"
-              min="-180"
-              max="180"
-              step="any"
-              placeholder="Longitude"
-              value={lng}
-              onChange={(ev) => {
-                manual();
-                x(ev.target.value);
-              }}
-            />
-          </label>
-        </div>
-        <button type="button" className="link" onClick={() => pin(!map)}>
-          {map
-            ? "Hide map"
-            : lat && lng
-              ? "Adjust approximate pin"
-              : "Choose on map"}
-        </button>
-        {map && (
+        {cloud ? (
           <>
-            <small>
-              Pan and zoom to centre the pin. For street precision, use a search
-              result or coordinates.
-            </small>
-            <div className="picker">
-              <World
-                events={[]}
-                centre={coords ? [+lat, +lng] : undefined}
-                open={() => {}}
-                choose={(a, b) => {
-                  manual();
-                  y(String(a));
-                  x(String(b));
+            <LocationPicker
+              value={point}
+              onChange={(p) => {
+                choosePoint(p);
+                setMissing(false);
+              }}
+            />
+            {missing && (
+              <small role="alert">Choose a location for this event.</small>
+            )}
+          </>
+        ) : (
+          <>
+            <label>
+              City
+              <input
+                required
+                list="places"
+                placeholder="Search cities or enter your own"
+                value={city}
+                onChange={(ev) => {
+                  set(ev.target.value);
+                  setPosition("City centre");
                   pin(false);
+                  const place = locations.find(
+                    ([c]) =>
+                      c.toLowerCase() === ev.target.value.trim().toLowerCase(),
+                  );
+                  nation(place?.[1] || "");
+                  y(String(place?.[2] ?? ""));
+                  x(String(place?.[3] ?? ""));
                 }}
               />
+            </label>
+            <datalist id="places">
+              {locations
+                .filter(([c]) => c.toLowerCase().includes(city.toLowerCase()))
+                .slice(0, 50)
+                .map(([c, country], i) => (
+                  <option key={i} value={c}>
+                    {country}
+                  </option>
+                ))}
+            </datalist>
+            <label>
+              Country
+              <input
+                required
+                value={country}
+                onChange={(ev) => nation(ev.target.value)}
+              />
+            </label>
+            <label>
+              Street address (optional)
+              <input
+                autoComplete="off"
+                value={address}
+                maxLength={180}
+                placeholder="Building number and street"
+                onChange={(ev) => {
+                  setAddress(ev.target.value);
+                  if (coords) setPosition("Existing pin · check location");
+                }}
+              />
+            </label>
+            <label>
+              Postcode / ZIP (optional)
+              <input
+                autoComplete="off"
+                maxLength={24}
+                value={postcode}
+                placeholder="Postal code"
+                onChange={(ev) => {
+                  setPostcode(ev.target.value);
+                  if (coords) setPosition("Existing pin · check location");
+                }}
+              />
+            </label>
+            <small>
+              Event members can see this address and pin. Leave the address and
+              postcode blank for a city-only location.
+            </small>
+            <AddressLookup
+              query={[address, postcode, city, country]
+                .map((s) => s.trim())
+                .filter(Boolean)
+                .join(", ")}
+              onPick={(match) => {
+                if (match.city) set(match.city);
+                if (match.country) nation(match.country);
+                if (!address && match.street) setAddress(match.street);
+                if (!postcode && match.postcode) setPostcode(match.postcode);
+                y(String(match.lat));
+                x(String(match.lng));
+                pin(false);
+                setPosition("Selected search result");
+              }}
+            />
+            <small>
+              {coords
+                ? position
+                : "Select a result, enter coordinates or choose on map."}
+            </small>
+            <div className="choices">
+              <label>
+                Latitude
+                <input
+                  required
+                  type="number"
+                  min="-90"
+                  max="90"
+                  step="any"
+                  placeholder="Latitude"
+                  value={lat}
+                  onChange={(ev) => {
+                    manual();
+                    y(ev.target.value);
+                  }}
+                />
+              </label>
+              <label>
+                Longitude
+                <input
+                  required
+                  type="number"
+                  min="-180"
+                  max="180"
+                  step="any"
+                  placeholder="Longitude"
+                  value={lng}
+                  onChange={(ev) => {
+                    manual();
+                    x(ev.target.value);
+                  }}
+                />
+              </label>
             </div>
+            <button type="button" className="link" onClick={() => pin(!map)}>
+              {map
+                ? "Hide map"
+                : lat && lng
+                  ? "Adjust approximate pin"
+                  : "Choose on map"}
+            </button>
+            {map && (
+              <>
+                <small>
+                  Pan and zoom to centre the pin. For street precision, use a
+                  search result or coordinates.
+                </small>
+                <div className="picker">
+                  <World
+                    events={[]}
+                    centre={coords ? [+lat, +lng] : undefined}
+                    open={() => {}}
+                    choose={(a, b) => {
+                      manual();
+                      y(String(a));
+                      x(String(b));
+                      pin(false);
+                    }}
+                  />
+                </div>
+              </>
+            )}
           </>
         )}
         <label>
@@ -269,30 +309,46 @@ export function Editor({
             placeholder="Visible to all members"
           />
         </label>
-        <div className="choices">
-          <label>
-            Category
-            <select name="tag" defaultValue={d?.tag}>
-              {[
-                "Trip",
-                "Holiday",
-                "Birthday",
-                "Night Out",
-                "Family",
-                "Other",
-              ].map((t) => (
-                <option key={t}>{t}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Photo allowance
-            <select name="mode" defaultValue={d?.mode}>
-              <option value="person">Per person</option>
-              <option value="overall">Overall</option>
-            </select>
-          </label>
-        </div>
+        <details className="advanced" open={!cloud}>
+          <summary>Advanced settings</summary>
+          <div className="locationPicker">
+            <label>
+              Category
+              <select
+                name="tag"
+                defaultValue={d?.tag || (cloud ? "General" : "Trip")}
+              >
+                {cloud && <option>General</option>}
+                {[
+                  "Trip",
+                  "Holiday",
+                  "Birthday",
+                  "Night Out",
+                  "Family",
+                  "Other",
+                ].map((t) => (
+                  <option key={t}>{t}</option>
+                ))}
+              </select>
+            </label>
+            <small>
+              Helps organize your events and choose matching scrapbook
+              templates.
+            </small>
+            <label>
+              Photo allowance
+              <select name="mode" defaultValue={d?.mode}>
+                <option value="person">Per person</option>
+                <option value="overall">Overall</option>
+              </select>
+            </label>
+            <small>
+              Per person sets the maximum number of photos each guest can upload
+              so one person doesn't fill the whole event. Overall shares the
+              whole allowance.
+            </small>
+          </div>
+        </details>
         {!d && (
           <div className="planSummary">
             {past ? (
@@ -347,12 +403,16 @@ export function Editor({
 }
 export function Settings({
   data,
+  mapPhotoSize,
+  changeMapPhotoSize,
   send,
   login,
   close,
   past,
 }: {
   data: View;
+  mapPhotoSize: number;
+  changeMapPhotoSize: (value: number) => void;
   send: Send;
   login: (id: string) => void;
   close: () => void;
@@ -362,6 +422,7 @@ export function Settings({
     [avatar, set] = useState(u.avatar);
   const [eventId, pick] = useState("");
   const event = data.events.find((e) => e.id === eventId) ?? data.events[0];
+  const preview = event && pinImage(event);
   const choices =
     event?.photos.filter((p) => !event.book.excluded.includes(p.id)) ?? [];
   return (
@@ -448,6 +509,48 @@ export function Settings({
           </button>
         ))}
       </div>
+      {!u.plainPins && (
+        <div className="mapPhotoSize">
+          <div className="mapSizePreview" aria-hidden="true">
+            <div
+              style={{
+                transform: `rotate(-6deg) scale(${mapPhotoSize / 100})`,
+              }}
+            >
+              {preview ? (
+                <PhotoImage src={preview.thumb} alt="" />
+              ) : (
+                <I n="photo" />
+              )}
+              <strong>{event?.city || "Tuckbook"}</strong>
+            </div>
+          </div>
+          <div>
+            <div className="row">
+              <label htmlFor="mapPhotoSize">Map photo size</label>
+              <output htmlFor="mapPhotoSize">{mapPhotoSize}%</output>
+            </div>
+            <input
+              id="mapPhotoSize"
+              type="range"
+              min={70}
+              max={150}
+              step={5}
+              value={mapPhotoSize}
+              aria-valuetext={mapPhotoSize + "%"}
+              onChange={(ev) => changeMapPhotoSize(ev.target.valueAsNumber)}
+            />
+            <button
+              type="button"
+              className="link"
+              disabled={mapPhotoSize === 100}
+              onClick={() => changeMapPhotoSize(100)}
+            >
+              Reset to 100%
+            </button>
+          </div>
+        </div>
+      )}
       {!u.plainPins && event && (
         <details>
           <summary>Choose a pin photo</summary>

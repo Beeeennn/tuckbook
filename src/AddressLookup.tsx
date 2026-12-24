@@ -122,9 +122,6 @@ export function AddressLookup({
           }}
         >
           {m.label}
-          <small>
-            {m.lat}, {m.lng}
-          </small>
         </button>
       ))}
     </>

@@ -1147,6 +1147,61 @@ body:has(dialog[open]) .toast {
 .marker.plain:hover > svg {
   fill: #cc5533;
 }
+.mapPhotoSize {
+  display: grid;
+  grid-template-columns: 94px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  margin: 12px 0;
+}
+.mapSizePreview {
+  display: grid;
+  place-items: center;
+  height: 108px;
+  background: var(--shore);
+  border-radius: 12px;
+}
+.mapSizePreview > div {
+  background: #fffef8;
+  width: 52px;
+  padding: 4px;
+  color: #203b30;
+  box-shadow: 0 3px 8px #283a3233;
+  border-radius: 4px;
+}
+.mapSizePreview img,
+.mapSizePreview svg {
+  display: block;
+  height: 39px;
+  width: 100%;
+  object-fit: cover;
+}
+.mapSizePreview strong {
+  display: block;
+  font:
+    600 10px/15px "Segoe Print",
+    "Comic Sans MS",
+    cursive;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mapPhotoSize output {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.mapPhotoSize input[type="range"] {
+  display: block;
+  padding: 0;
+  margin: 0;
+  height: 40px;
+  touch-action: pan-y;
+}
+.mapPhotoSize .link {
+  font-size: 13px;
+  padding: 2px 0;
+}
 .pinChoices {
   max-height: 205px;
   display: grid;
@@ -1679,4 +1734,135 @@ dialog:not(.wide),
   .planSummary .row {
     flex-wrap: wrap;
   }
+}
+
+/* Cloud invitations, location selection and private copies */
+header.entryHeader {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+}
+.entryBody {
+  padding: 4dvh 0 max(24px, env(safe-area-inset-bottom));
+}
+.homeActions {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 4px clamp(12px, 4vw, 26px);
+}
+.homeActions button {
+  min-height: 36px;
+  font-size: 14px;
+}
+.homeActions .link[aria-pressed="true"] {
+  text-decoration: underline;
+}
+.locationPicker {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.advanced[open] summary {
+  margin-bottom: 14px;
+}
+.locationPicker button {
+  font-size: 14px;
+}
+.miniMap {
+  position: relative;
+  flex: none;
+  width: 100%;
+  height: 108px;
+  background: var(--water);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+  pointer-events: none;
+}
+.miniMap > svg:not(.atlas) {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -90%);
+  color: #ac411e;
+  filter: drop-shadow(0 1px 2px white);
+}
+.event > .miniMap {
+  height: 82px;
+  margin: 8px 0;
+}
+.eventCode {
+  border-block: 1px solid var(--line);
+  padding: 8px 0;
+  margin-top: 12px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+.eventCode strong {
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 1px;
+  color: var(--green);
+}
+.eventCode .bar {
+  gap: 12px;
+}
+.eventCode b {
+  font-size: 14px;
+}
+.eventCode + h1 {
+  margin-top: 14px;
+}
+.frozen {
+  display: block;
+  color: var(--green);
+  margin-top: 16px;
+}
+.keepsakes {
+  margin-bottom: 14px;
+}
+.bulkDownload {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+@media (max-width: 600px) {
+  .keepsakes {
+    gap: 6px;
+  }
+  .keepsakes button,
+  .homeActions button {
+    font-size: 13px;
+    padding: 9px;
+  }
+  .homeActions {
+    justify-content: space-between;
+  }
+  .entryBody .panel {
+    padding: 20px;
+  }
+  .eventCode small {
+    font-size: 12px;
+  }
+}
+@media (max-width: 360px) {
+  .homeActions button,
+  .keepsakes button {
+    font-size: 12px;
+    padding: 8px 5px;
+  }
+}
+
+.locationPicker .picker {
+  min-height: clamp(220px, 30dvh, 300px);
+}
+.list .card .miniMap,
+.preview .miniMap {
+  height: 72px;
+  margin: 8px 0;
 }

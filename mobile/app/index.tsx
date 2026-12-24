@@ -36,6 +36,7 @@ type Pin = {
   lng: number;
   venue: string;
   plain?: boolean;
+  photoScale?: number;
   image?: string;
 };
 type Message =
@@ -57,8 +58,9 @@ function Pins({
   const [span, zoom] = useState({ x: 80, y: 80 });
   const [size, layout] = useState({ width: 400, height: 700 });
   const [group, select] = useState<Pin[]>([]);
-  const pinWidth = pins[0]?.plain ? 38 : 76;
-  const pinHeight = pins[0]?.plain ? 44 : 84;
+  const scale = pins[0]?.photoScale ?? 1;
+  const pinWidth = pins[0]?.plain ? 38 : 76 * scale;
+  const pinHeight = pins[0]?.plain ? 44 : 84 * scale;
   const groups = groupPins(
     pins,
     (span.x * pinWidth) / size.width,
@@ -100,12 +102,15 @@ function Pins({
               onPress={() => select(items)}
             >
               {!items[0].plain && (
-                <View style={styles.pin}>
+                <View style={[styles.pin, { padding: 5 * scale }]}>
                   <Image
-                    style={{ width: 65, height: 55 }}
+                    style={{ width: 65 * scale, height: 55 * scale }}
                     source={items[0].image}
                   />
-                  <Text style={styles.label}>
+                  <Text
+                    numberOfLines={1}
+                    style={[styles.label, { fontSize: 11 * scale, maxWidth: 65 * scale }]}
+                  >
                     {items.length > 1
                       ? items.length + " events"
                       : items[0].city}

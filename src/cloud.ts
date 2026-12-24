@@ -71,6 +71,11 @@ const reasons: Record<string, string> = {
   forbidden: "Access denied. Check the invitation, PIN or event membership.",
   rate_limited:
     "Too many failed attempts. Wait 15 minutes before trying again.",
+  seats_full:
+    "This event has no contributor spaces left. Ask the host to free a space.",
+  bad_code:
+    "That event code is invalid or expired. Check the eight digits with your host.",
+  paused: "This invitation is paused. Ask the host to resume it.",
   full: "No spaces left in this event or your allowance.",
   closed: "Uploads are closed.",
   stale: "Reservation expired. Retry this upload.",
@@ -298,6 +303,14 @@ async function autoClaim() {
   return changed;
 }
 async function member(a: Action) {
+  if (a.type === "joinCode") {
+    const result = await edge<{ eventId: string }>({
+      action: "join-event-by-code",
+      code: a.value,
+    });
+    sessionStorage.setItem(scope + "open", result.eventId);
+    return;
+  }
   if (a.type === "claimCode") {
     try {
       const result = await edge<{ eventId: string }>({
@@ -364,7 +377,10 @@ async function member(a: Action) {
   });
   if (result.pinVersion && pin)
     sessionStorage.setItem(pinKey(identity()!.id, result.pinVersion), pin);
-  if (result.eventId && (a.type === "join" || a.type === "create"))
+  if (
+    result.eventId &&
+    (a.type === "join" || a.type === "create" || a.type === "snapshot")
+  )
     sessionStorage.setItem(scope + "open", result.eventId);
 }
 type Lease =
@@ -534,16 +550,21 @@ export async function cloudApi(
   }
   if (token) {
     const k = guestKey(code) + ":event";
-    if (a?.type === "guest") {
-      const res = await edge<{ eventId: string }>(
-        { action: "guest", pin: a.value, name: a.text, inviteCode: code },
+    if (!localStorage[k]) {
+      const res = await edge<{ eventId?: string; guest?: UploadEvent }>(
+        {
+          action: a?.type === "upload" ? "guest" : "preview",
+          inviteCode: code,
+        },
         token,
       );
+      if (res.guest) return { version, guest: res.guest };
+      if (!res.eventId) throw Error("Invitation unavailable.");
       localStorage[k] = res.eventId;
       localStorage[unclaimed + res.eventId] = JSON.stringify({ code, token });
-    } else if (a?.type === "upload") await upload(a.event!, a.photo!, token);
+    }
+    if (a?.type === "upload") await upload(a.event!, a.photo!, token);
     else if (a) throw Error("Guest access only.");
-    if (!localStorage[k]) return { version, guest: null };
     try {
       const result = await edge<{ guest: UploadEvent }>(
         { action: "guestStatus", eventId: localStorage[k] },
@@ -603,6 +624,25 @@ function expireMedia(events: EventData[]) {
         () => {},
       );
     }
+}
+// Bulk downloads bypass the canvas cache so completed parts can be released.
+export async function downloadBlob(src: string, signal: AbortSignal) {
+  let url = src;
+  if (src.startsWith("tuckbook:")) {
+    const [, owner, eventId, photoId, variant] = src.split(":");
+    if (owner !== identity()?.id) throw Error("Sign in to view this photo.");
+    url = (
+      await edge<{ url: string }>({ action: "get", eventId, photoId, variant })
+    ).url;
+  }
+  const response = await fetch(url, {
+    signal,
+    credentials: "omit",
+    redirect: "error",
+    referrerPolicy: "no-referrer",
+  });
+  if (!response.ok) throw Error("Photo unavailable.");
+  return response.blob();
 }
 export async function imageUrl(src: string) {
   if (!src.startsWith("tuckbook:")) return src;

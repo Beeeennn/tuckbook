@@ -58,6 +58,9 @@ export type Book = {
   interest: boolean;
 };
 export type EventData = Details & {
+  joinCode?: string;
+  invitePaused?: boolean;
+  snapshotAt?: string;
   id: string;
   photoLimit?: number;
   total?: number;

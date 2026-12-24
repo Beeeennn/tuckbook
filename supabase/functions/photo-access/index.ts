@@ -48,6 +48,7 @@ Deno.serve(
   photoAccess({
     preBeta: Deno.env.get("PRE_BETA")?.toLowerCase() === "true",
     claimSecret: Deno.env.get("CLAIM_CODE_SECRET"),
+    cleanupSecret: Deno.env.get("MEDIA_CLEANUP_SECRET"),
     origins: required("APP_ORIGINS")
       .split(",")
       .map((s) => s.trim()),

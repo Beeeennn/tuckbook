@@ -1,3 +1,5 @@
+import { MiniMap } from "./MiniMap";
+import { BulkDownload } from "./BulkDownload";
 import { PhotoImage } from "./PhotoImage";
 import { native, post } from "./native";
 import { inviteRoot } from "./local";
@@ -35,6 +37,10 @@ export function EventScreen({
   edit: () => void;
   queue: ReturnType<typeof useQueue>;
 }) {
+  const [copied, copy] = useState("");
+  const [saving, freeze] = useState(false);
+  const eventCode = e.joinCode?.replace(/^(\d{4})(\d{4})$/, "$1 $2");
+  const frozen = !!e.snapshotAt;
   const [tab, page] = useState("Explore"),
     [modal, show] = useState(""),
     [photoId, select] = useState(""),
@@ -138,37 +144,99 @@ export function EventScreen({
               Invite
             </button>
           )}
-          <Btn n="more" label="Manage event" go={() => show("Manage event")} />
+          {!frozen && (
+            <Btn
+              n="more"
+              label="Manage event"
+              go={() => show("Manage event")}
+            />
+          )}
         </div>
       </div>
+      {cloud && eventCode && (
+        <div className="eventCode">
+          <div className="bar">
+            <b>Event code</b>
+            <strong>{eventCode}</strong>
+            <button
+              className="link"
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(eventCode);
+                  copy(eventCode);
+                  setTimeout(() => copy(""), 2200);
+                } catch {
+                  prompt("Copy event code", eventCode);
+                }
+              }}
+            >
+              {copied === eventCode ? "Copied" : "Copy"}
+            </button>
+          </div>
+          <small>
+            Your friend can type this in the 'Event code' box to join your
+            event.
+          </small>
+        </div>
+      )}
+      {frozen && (
+        <strong className="frozen">
+          Private snapshot &middot; Frozen on{" "}
+          {new Date(e.snapshotAt!).toLocaleDateString()}
+        </strong>
+      )}
       <h1>{e.title}</h1>
+      {cloud && <MiniMap point={e} />}
       <p>
         {e.venue && e.venue + " · "}
         {[e.address, e.city, e.postcode, e.country].filter(Boolean).join(", ")}
         　·　{date(e)}
       </p>
-      <div className="row wrap">
-        <div className="bar">
-          <button className="link" onClick={() => show("Members")}>
-            <I n="people" />
-            {e.members.length}
-          </button>
-          <small>
-            {e.total} / {cap(e)} photos ·{" "}
-            {e.closed
-              ? "Closed"
-              : m.role === "viewer"
-                ? "Viewing"
-                : slots(e, m) + " available"}
-          </small>
-          {!cloud && m.role !== "viewer" && (
-            <button className="link accent" onClick={upgrade}>
-              Upgrade
+      {cloud && (
+        <div className="bar wrap keepsakes">
+          {!frozen && (
+            <button
+              className="soft"
+              disabled={saving}
+              onClick={async () => {
+                freeze(true);
+                try {
+                  await act({ type: "snapshot" });
+                } finally {
+                  freeze(false);
+                }
+              }}
+            >
+              {saving ? "Saving..." : "Save private snapshot"}
             </button>
           )}
+          <BulkDownload event={e} hd={hd} />
         </div>
-        <Upload e={e} actor={me} queue={queue} />
-      </div>
+      )}
+      {!frozen && (
+        <div className="row wrap">
+          <div className="bar">
+            <button className="link" onClick={() => show("Members")}>
+              <I n="people" />
+              {e.members.length}
+            </button>
+            <small>
+              {e.total} / {cap(e)} photos ·{" "}
+              {e.closed
+                ? "Closed"
+                : m.role === "viewer"
+                  ? "Viewing"
+                  : slots(e, m) + " available"}
+            </small>
+            {!cloud && m.role !== "viewer" && (
+              <button className="link accent" onClick={upgrade}>
+                Upgrade
+              </button>
+            )}
+          </div>
+          <Upload e={e} actor={me} queue={queue} />
+        </div>
+      )}
       <nav className="tabs">
         {["Explore", "My scrapbook", "Post"].map((t, i) => (
           <button
@@ -281,45 +349,54 @@ export function EventScreen({
               Download
             </button>
           </div>
-          <div className="bar wrap">
-            <small>
-              {e.members.find((x) => x.id === p.owner)?.name || "Former member"}
-            </small>
-            {(host || p.owner === me) && (
-              <button
-                onClick={() => {
-                  if (confirm("Delete for everyone?"))
-                    act({ type: "deletePhoto", id: p.id });
-                }}
-              >
-                Delete
-              </button>
-            )}
-            <button
-              onClick={() => {
-                const reason = prompt(
-                  "Report photo and hide it. What happened?",
-                );
-                if (reason) act({ type: "report", id: p.id, text: reason });
-              }}
-            >
-              Report photo
-            </button>
-            {p.owner &&
-              p.owner !== me &&
-              !(
-                cloud && e.members.some((x) => x.id === p.owner && x.guest)
-              ) && (
+          {!frozen && (
+            <div className="bar wrap">
+              <small>
+                {e.members.find((x) => x.id === p.owner)?.name ||
+                  "Former member"}
+              </small>
+              {(host || p.owner === me) && (
                 <button
                   onClick={() => {
-                    if (confirm("Hide all photos from this contributor?"))
-                      act({ type: "block", id: p.owner });
+                    if (
+                      confirm(
+                        cloud
+                          ? "Remove this photo from the live event? Existing private snapshots will keep their copy."
+                          : "Delete for everyone?",
+                      )
+                    )
+                      act({ type: "deletePhoto", id: p.id });
                   }}
                 >
-                  Block user
+                  Delete
                 </button>
               )}
-          </div>
+              <button
+                onClick={() => {
+                  const reason = prompt(
+                    "Report photo and hide it. What happened?",
+                  );
+                  if (reason) act({ type: "report", id: p.id, text: reason });
+                }}
+              >
+                Report photo
+              </button>
+              {p.owner &&
+                p.owner !== me &&
+                !(
+                  cloud && e.members.some((x) => x.id === p.owner && x.guest)
+                ) && (
+                  <button
+                    onClick={() => {
+                      if (confirm("Hide all photos from this contributor?"))
+                        act({ type: "block", id: p.owner });
+                    }}
+                  >
+                    Block user
+                  </button>
+                )}
+            </div>
+          )}
         </Modal>
       )}
       {modal && (
@@ -360,57 +437,103 @@ export function EventScreen({
                   </button>
                 ))}
               </div>
-              {qr && (
-                <PhotoImage
-                  src={qr}
-                  alt="Scan invitation QR code"
-                  style={{ width: 190, maxWidth: "100%", alignSelf: "center" }}
-                />
+              {cloud && role === 0 && (
+                <>
+                  <button
+                    className="soft"
+                    onClick={() =>
+                      act({
+                        type: e.invitePaused ? "resumeInvite" : "pauseInvite",
+                      })
+                    }
+                  >
+                    {e.invitePaused
+                      ? "Resume invite link"
+                      : "Pause invite link"}
+                  </button>
+                  <button
+                    className="soft"
+                    onClick={() => {
+                      if (confirm("Replace the eight-digit event code?"))
+                        act({ type: "rotateCode" });
+                    }}
+                  >
+                    Regenerate event code
+                  </button>
+                  <small>
+                    {e.invitePaused
+                      ? "Guest uploads are paused."
+                      : "Anyone with this link can upload. Share it privately."}
+                  </small>
+                </>
               )}
-              <small>Event PIN</small>
-              {e.pin ? (
-                <h1>{e.pin}</h1>
-              ) : (
-                <p>
-                  The PIN is only shown in the tab that created it. Regenerate
-                  it here if you need a new one.
-                </p>
+              {!(cloud && role === 0 && e.invitePaused) && (
+                <>
+                  {qr && (
+                    <PhotoImage
+                      src={qr}
+                      alt="Scan invitation QR code"
+                      style={{
+                        width: 190,
+                        maxWidth: "100%",
+                        alignSelf: "center",
+                      }}
+                    />
+                  )}
+                  {(!cloud || role === 1) && (
+                    <>
+                      <small>Event PIN</small>
+                      {e.pin ? (
+                        <h1>{e.pin}</h1>
+                      ) : (
+                        <p>
+                          The PIN is only shown in the tab that created it.
+                          Regenerate it here if you need a new one.
+                        </p>
+                      )}
+                    </>
+                  )}
+                  <input
+                    readOnly
+                    value={url}
+                    onFocus={(ev) => ev.target.select()}
+                  />
+                  <button
+                    className="primary"
+                    onClick={() =>
+                      share(
+                        "Join " +
+                          e.title +
+                          " on Tuckbook " +
+                          url +
+                          (e.pin && (!cloud || role === 1)
+                            ? " · PIN " + e.pin
+                            : ""),
+                      )
+                    }
+                  >
+                    <I n="share" />
+                    Share invitation
+                  </button>
+                  <a href={url} target="_blank" rel="noreferrer">
+                    Open invitation
+                  </a>
+                </>
               )}
-              <input
-                readOnly
-                value={url}
-                onFocus={(ev) => ev.target.select()}
-              />
-              <button
-                className="primary"
-                onClick={() =>
-                  share(
-                    "Join " +
-                      e.title +
-                      " on Tuckbook " +
-                      url +
-                      (e.pin ? " · PIN " + e.pin : ""),
-                  )
-                }
-              >
-                <I n="share" />
-                Share invitation
-              </button>
-              <a href={url} target="_blank" rel="noreferrer">
-                Open invitation
-              </a>
-              {["link", "PIN"].map((s, i) => (
-                <button
-                  className="soft"
-                  key={s}
-                  onClick={() => {
-                    if (confirm("Invalidate the previous " + s + "?"))
-                      act({ type: "rotate", id: i ? "pin" : String(role) });
-                  }}
-                >
-                  Regenerate {s}
-                </button>
-              ))}
+              {(cloud && role === 0 ? ["link"] : ["link", "PIN"]).map(
+                (s, i) => (
+                  <button
+                    className="soft"
+                    key={s}
+                    onClick={() => {
+                      if (confirm("Invalidate the previous " + s + "?"))
+                        act({ type: "rotate", id: i ? "pin" : String(role) });
+                    }}
+                  >
+                    Regenerate {s}
+                  </button>
+                ),
+              )}
             </>
           )}
           {modal === "Members" && members}

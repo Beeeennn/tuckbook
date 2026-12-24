@@ -65,4 +65,4 @@ The Android emulator uses `http://10.0.2.2:4173` and the iOS simulator uses `htt
 
 ## Release work
 
-Follow the production phase of [the specification](instructions/scrapbooking-app-v1-specification.md). Before inviting testers, complete the [cloud deployment and two-phone test](supabase/TASK-1.4.md). Use [the technical roadmap](ROADMAP-CODEX.md) for scheduled retention, billing, moderation and native testing. The demo dispatcher and JSON store remain local testing tools.
+Follow the production phase of [the specification](instructions/scrapbooking-app-v1-specification.md). Before inviting testers, complete the [cloud setup](supabase/TASK-1.4.md) and [event code and snapshot deployment](supabase/KEEPSAKES.md). Use [the technical roadmap](instructions/ROADMAP-CODEX.md) for scheduled retention, billing, moderation and native testing. The demo dispatcher and JSON store remain local testing tools.

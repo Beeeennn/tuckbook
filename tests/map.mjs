@@ -44,16 +44,39 @@ try {
     1,
   );
   await click("Fit all events");
+  // Grouping can change a Polaroid's tilt, so measure along its own edge.
+  const photoWidth = () =>
+    p.locator('[data-anchor="Positano0"] img').evaluate((img) => {
+      const matrix = new DOMMatrix(getComputedStyle(img.parentElement).transform);
+      return img.offsetWidth * Math.hypot(matrix.a, matrix.b);
+    });
+  const originalWidth = await photoWidth();
+  const size = p.getByRole("slider", { name: "Map photo size" });
   await click("Settings");
+  assert.equal(await size.inputValue(), "100");
+  await size.press("End");
+  assert.equal(await size.inputValue(), "150");
+  assert(Math.abs((await photoWidth()) / originalWidth - 1.5) < 0.01);
+  assert((await point()).err < 0.05);
   await click("Plain pins");
   await p.waitForSelector(".marker.plain");
+  assert.equal(await size.count(), 0);
   await click("Photos");
+  assert.equal(await size.inputValue(), "150");
   await p.getByText("Choose a pin photo", { exact: true }).click();
   await click("Pin photo 2");
   await p.waitForSelector(".pinChoices [aria-pressed=true]");
   await click("Close");
   await p.reload();
   await p.waitForSelector(".marker img");
+  assert(Math.abs((await photoWidth()) / originalWidth - 1.5) < 0.01);
+  await click("Settings");
+  await size.press("Home");
+  assert(Math.abs((await photoWidth()) / originalWidth - 0.7) < 0.01);
+  await click("Reset to 100%");
+  assert.equal(await size.inputValue(), "100");
+  assert(Math.abs((await photoWidth()) - originalWidth) < 0.01);
+  await click("Close");
   const src = async (sel) => p.locator(sel).first().getAttribute("src");
   assert.notEqual(
     await src('[data-anchor="Positano0"] img'),
@@ -150,8 +173,12 @@ try {
   await click("Fit all events");
   await checkSpain();
   await click("Settings");
+  await size.press("Home");
   await p.getByLabel("Switch account").selectOption("leo");
   await p.waitForSelector(".marker img");
+  await click("Settings");
+  assert.equal(await size.inputValue(), "100");
+  await click("Close");
   assert.equal(
     await src('[data-anchor="Positano0"] img'),
     await src(".card img"),

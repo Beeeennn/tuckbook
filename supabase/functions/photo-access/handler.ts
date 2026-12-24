@@ -9,6 +9,7 @@ export type Sign = (
 export type Settings = {
   preBeta?: boolean;
   claimSecret?: string;
+  cleanupSecret?: string;
   origins: string[];
   supabase: string;
   publicKey: string;
@@ -101,7 +102,12 @@ export function photoAccess(settings: Settings) {
     ).join("");
   }
   async function rpc(
-    name: "photo_guest" | "photo_slot" | "tuckbook_action",
+    name:
+      | "photo_guest"
+      | "photo_slot"
+      | "tuckbook_action"
+      | "join_event_by_code"
+      | "photo_cleanup",
     params: Fields,
   ) {
     const headers = new Headers({
@@ -173,6 +179,22 @@ export function photoAccess(settings: Settings) {
     check(r.ok || r.status === 412, 502, "storage_unavailable");
   }
 
+  async function removePair(row: { full: string; thumb: string }) {
+    await Promise.all(
+      [row.full, row.thumb].map(async (key) => {
+        const response = await request(await sign("DELETE", key, 60, {}), {
+          method: "DELETE",
+          redirect: "error",
+        });
+        check(
+          response.ok || response.status === 404,
+          502,
+          "storage_unavailable",
+        );
+      }),
+    );
+  }
+
   async function handle(req: Request) {
     check(req.method === "POST", 405, "post_required");
     check(
@@ -196,6 +218,46 @@ export function photoAccess(settings: Settings) {
       400,
       "ambiguous_session",
     );
+    if (action === "cleanup") {
+      // Scheduled server-side sweeps after account and event cascades.
+      check(
+        !guest &&
+          !!settings.cleanupSecret &&
+          req.headers.get("x-cleanup-token") === settings.cleanupSecret,
+        403,
+        "forbidden",
+      );
+      const batch = await rpc("photo_cleanup", { p_done: [] });
+      const done: string[] = [];
+      for (const item of batch.items) {
+        try {
+          await removePair(item);
+          done.push(item.full);
+        } catch {
+          /* retry on the next sweep */
+        }
+      }
+      if (done.length) await rpc("photo_cleanup", { p_done: done });
+      return { removed: done.length, failed: batch.items.length - done.length };
+    }
+    if (action === "join-event-by-code") {
+      check(!guest, 401, "invalid_session");
+      const actor = await session(req);
+      const address = req.headers.get("cf-connecting-ip");
+      check(
+        address && /^[0-9a-f:.]{2,45}$/i.test(address),
+        503,
+        "no_trusted_ip",
+      );
+      const code =
+        typeof data.code === "string" ? data.code.replace(/[\s-]/g, "") : "";
+      // Invalid formats count against the same database limit.
+      return rpc("join_event_by_code", {
+        p_user: actor,
+        p_address: address,
+        p_code: /^[0-9]{8}$/.test(code) ? code : "",
+      });
+    }
     if (action === "guestStatus") {
       check(guest, 401, "invalid_session");
       const raw = Array.from(
@@ -224,19 +286,7 @@ export function photoAccess(settings: Settings) {
         p_guest_hash: guest ? await digest(guest) : null,
         p_address: null,
       });
-      await Promise.all(
-        [row.full, row.thumb].map(async (key) => {
-          const response = await request(await sign("DELETE", key, 60, {}), {
-            method: "DELETE",
-            redirect: "error",
-          });
-          check(
-            response.ok || response.status === 404,
-            502,
-            "storage_unavailable",
-          );
-        }),
-      );
+      if (!row.retained) await removePair(row);
       return { deleted: true };
     }
     if (action === "member") {
@@ -295,7 +345,7 @@ export function photoAccess(settings: Settings) {
         p_address: address,
       });
     }
-    if (action === "guest") {
+    if (action === "guest" || action === "preview") {
       check(guest, 401, "invalid_session");
       // Only trust the single address set by the managed Cloudflare ingress.
       // Never use a caller-supplied X-Forwarded-For chain or a JSON field.
@@ -305,18 +355,20 @@ export function photoAccess(settings: Settings) {
         503,
         "no_trusted_ip",
       );
-      check(typeof data.pin === "string" && /^\d{4}$/.test(data.pin));
+      const name = data.name ?? "Guest";
       check(
-        typeof data.name === "string" &&
-          data.name.trim().length > 0 &&
-          data.name.length <= 80,
+        typeof name === "string" && name.trim().length > 0 && name.length <= 80,
+      );
+      check(
+        data.pin === undefined ||
+          (typeof data.pin === "string" && /^\d{4}$/.test(data.pin)),
       );
       return rpc("photo_guest", {
         p_invite: id(data.inviteCode),
-        p_pin: data.pin,
+        p_pin: data.pin ?? null,
         p_address: address,
         p_token_hash: await digest(guest),
-        p_name: data.name.trim(),
+        p_name: action === "preview" ? null : name.trim(),
       });
     }
     check(

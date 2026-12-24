@@ -26,6 +26,7 @@ function setup(
     origins: [origin],
     supabase: "https://db.test",
     serviceKey: "secret",
+    cleanupSecret: "scheduled-only",
     publicKey: "public",
     async sign(method, key, seconds, headers) {
       signed.push({ method, key, seconds, headers });
@@ -334,4 +335,66 @@ test("guest and member deletions require ownership checks before deleting the R2
   const denied = setup();
   assert.equal((await denied.send("deletePhoto", {}, guest)).status, 403);
   assert.equal(denied.signed.length, 0);
+});
+
+test("PIN-free preview and admission pass only the contributor token and trusted IP", async () => {
+  const { send, calls } = setup(() => ({ eventId }));
+  const headers = { ...guest, "cf-connecting-ip": "192.0.2.42" };
+  for (const action of ["preview", "guest"]) {
+    const response = await send(action, { inviteCode: eventId }, headers);
+    assert.equal(response.status, 200);
+  }
+  assert.equal(calls[0].p_name, null);
+  assert.equal(calls[1].p_name, "Guest");
+  assert.equal(calls[1].p_pin, null);
+  assert.equal(calls[1].p_address, "192.0.2.42");
+  assert.equal(calls[1].p_invite, eventId);
+  assert.equal(
+    (await send("preview", { inviteCode: eventId }, guest)).status,
+    503,
+  );
+});
+test("event codes bind to the authenticated user, preserve zeroes, and throttle invalid guesses", async () => {
+  const { send, calls } = setup(({ p_code }) =>
+    p_code ? { eventId } : { error: "rate_limited" },
+  );
+  const action = "join-event-by-code";
+  assert.equal((await send(action, { code: "0123-4567" }, guest)).status, 401);
+  assert.equal((await send(action, { code: "0123-4567" }, {})).status, 401);
+  assert.equal(
+    (await send(action, { code: "0123- 4567", userId: photoId })).status,
+    200,
+  );
+  assert.deepEqual(calls[0], {
+    p_user: user,
+    p_address: "192.0.2.1",
+    p_code: "01234567",
+  });
+  const limited = await send(action, { code: "TB-ABCD-1234" });
+  assert.equal(limited.status, 429);
+  assert.equal(limited.headers.get("Retry-After"), "900");
+  assert.equal(calls[1].p_code, "");
+});
+test("snapshot references prevent R2 deletes and only the service can sweep released objects", async () => {
+  const { send, signed, calls } = setup((args) =>
+    args.p_done
+      ? {
+          items: [
+            { full: "photos/held/full.jpg", thumb: "photos/held/thumb.jpg" },
+          ],
+        }
+      : { retained: true },
+  );
+  assert.equal((await send("deletePhoto")).status, 200);
+  assert.equal(signed.length, 0);
+  assert.equal((await send("cleanup")).status, 403);
+  assert.equal(
+    (await send("cleanup", {}, { "x-cleanup-token": "scheduled-only" })).status,
+    200,
+  );
+  assert.deepEqual(calls.at(-1).p_done, ["photos/held/full.jpg"]);
+  assert.deepEqual(
+    signed.map((s) => s.method),
+    ["DELETE", "DELETE"],
+  );
 });
