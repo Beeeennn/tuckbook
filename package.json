@@ -1,0 +1,32 @@
+{
+  "name": "tuckbook",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "npm run build && npm start",
+    "start": "node --experimental-strip-types server.mjs",
+    "check": "node node_modules/typescript/bin/tsc",
+    "dev:cloud": "node node_modules/vite/bin/vite.js --mode cloud --port 5173 --strictPort",
+    "build:cloud": "npm run check && node node_modules/vite/bin/vite.js build --mode cloud --outDir dist-cloud",
+    "build": "node node_modules/typescript/bin/tsc && node node_modules/vite/bin/vite.js build",
+    "test": "node --experimental-strip-types --test tests/domain.test.mjs tests/more.test.mjs tests/pricing.test.mjs tests/photo-access.test.mjs",
+    "e2e": "node --experimental-strip-types tests/browser.mjs",
+    "standalone": "node scripts/standalone.mjs",
+    "test:cloud": "node tests/cloud.mjs",
+    "verify": "npm run build && npm run standalone && npm test && npm run e2e && node tests/file.mjs && node tests/flow.mjs && node tests/offline.mjs && node tests/map.mjs && node tests/atlas.mjs && node tests/date-range.mjs && node tests/tray.mjs && node tests/post.mjs && node tests/projects.mjs && node tests/library.mjs && node tests/pricing.mjs && npm run test:cloud"
+  },
+  "dependencies": {
+    "qrcode-generator": "1.5.2",
+    "react": "19.1.0",
+    "react-dom": "19.1.0"
+  },
+  "devDependencies": {
+    "@types/react": "19.2.2",
+    "@types/react-dom": "19.2.2",
+    "typescript": "5.9.3",
+    "prettier": "3.6.2",
+    "playwright": "1.56.1",
+    "vite": "5.4.21"
+  }
+}

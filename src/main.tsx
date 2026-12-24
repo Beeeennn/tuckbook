@@ -1,0 +1,719 @@
+import { PhotoImage } from "./PhotoImage";
+import { EventTray } from "./EventTray";
+import { code as inviteCode, api as localApi, base, joinLink } from "./local";
+import {
+  cloud,
+  cloudApi,
+  guestSecret,
+  guestKey,
+  identity,
+  queueOwner,
+  remember,
+  takeEvent,
+  validateCloud,
+} from "./cloud";
+import { CloudSignIn } from "./CloudSignIn";
+import { useEffect, useState, useRef } from "react";
+import { createRoot } from "react-dom/client";
+import {
+  type Action,
+  type View,
+  type EventData,
+  cover,
+  iso,
+  slots,
+  uid,
+} from "./domain";
+import { I, Logo, Btn, Modal } from "./ui";
+import { World } from "./World";
+import { Settings, SignIn, Editor } from "./Forms";
+import { Upload, useQueue } from "./Upload";
+import { EventScreen } from "./EventScreen";
+import { Library } from "./Library";
+import {
+  DateRangePicker,
+  rangeLabel,
+  matchesRange,
+  allDates,
+} from "./DateRange";
+import "./style.css";
+const params = new URLSearchParams(location.search);
+const viewer = cloud && inviteCode && params.has("viewer");
+const claiming =
+  cloud &&
+  inviteCode &&
+  params.has("claim") &&
+  localStorage[guestKey(inviteCode) + ":event"];
+const code = viewer || claiming ? "" : inviteCode;
+const tokenKey = "guest-" + code;
+const token = code
+  ? cloud
+    ? guestSecret(code)
+    : (localStorage[tokenKey] ||= uid())
+  : "";
+const api: typeof localApi = cloud
+  ? (payload) => cloudApi(payload, code)
+  : localApi;
+const actor = sessionStorage.account ?? "mia";
+import type { Reply } from "./demo";
+function App() {
+  const [folded, collapse] = useState(false);
+  const railPosition = useRef(0);
+  const [range, setRange] = useState(allDates);
+  const [response, set] = useState<Reply>({ version: 0 }),
+    [error, warn] = useState(""),
+    [event, setEvent] = useState(() => (cloud ? takeEvent() : "")),
+    [modal, show] = useState("");
+  const [library, setLibrary] = useState(false);
+  function open(id: string) {
+    setLibrary(false);
+    setEvent(id);
+  }
+  const [list, layout] = useState(false),
+    [query, search] = useState(""),
+    [tag, filter] = useState("All"),
+    [sort, order] = useState(false);
+  const version = useRef(0),
+    lastReadDay = useRef(""),
+    tail = useRef(Promise.resolve(true));
+  const data = response.data,
+    u = data?.user,
+    g = response.guest,
+    close = () => show("");
+  async function request(action?: Action) {
+    try {
+      const today = iso(Date.now());
+      const result = await api({
+        actor,
+        token,
+        action,
+        version: lastReadDay.current === today ? version.current : undefined,
+      });
+      if (result.error) throw Error(result.error);
+      if (
+        result.version >= version.current &&
+        ("data" in result || "guest" in result)
+      ) {
+        version.current = result.version;
+        lastReadDay.current = today;
+        set(result);
+        if (cloud && (action?.type === "create" || action?.type === "join"))
+          open(takeEvent());
+      }
+      if (action) warn("");
+      return true;
+    } catch (e) {
+      if (action || !version.current) {
+        const message = e instanceof Error ? e.message : "Connection lost";
+        if (document.querySelector("dialog[open]")) alert(message);
+        else warn(message);
+      }
+      return false;
+    }
+  }
+  function send(a: Action) {
+    if (cloud)
+      try {
+        remember(a);
+      } catch {
+        warn("This browser could not store a recovery copy.");
+      }
+    tail.current = tail.current.then(() => request(a));
+    return tail.current;
+  }
+  const queue = useQueue(
+    cloud ? queueOwner(token) : token || actor,
+    !!u?.wifi,
+    send,
+    token,
+  );
+  useEffect(() => {
+    let reading = false;
+    async function refresh() {
+      if (reading || document.hidden) return;
+      reading = true;
+      if (cloud) {
+        tail.current = tail.current.then(() => request());
+        await tail.current;
+      } else await request();
+      reading = false;
+    }
+    void refresh();
+    const t = setInterval(refresh, cloud ? 10000 : 3500);
+    window.addEventListener("online", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      clearInterval(t);
+      window.removeEventListener("online", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, []);
+  useEffect(() => {
+    if (error && (!cloud || version.current)) {
+      const t = setTimeout(() => warn(""), 5500);
+      return () => clearTimeout(t);
+    }
+  }, [error]);
+  useEffect(() => {
+    document.documentElement.dataset.theme = u?.dark ? "dark" : "light";
+  }, [u?.dark]);
+  function login(id: string) {
+    sessionStorage.account = id;
+    location.replace(
+      base + (location.search.includes("join=") ? location.search : ""),
+    );
+  }
+  const toast = error && (
+    <div className="toast" onClick={() => warn("")}>
+      {error}
+    </div>
+  );
+  if (cloud && !code && (!data || claiming)) {
+    try {
+      validateCloud();
+    } catch (err) {
+      return (
+        <main className="center">
+          <Logo />
+          <p>{(err as Error).message}</p>
+        </main>
+      );
+    }
+    if (identity() && !response.version)
+      return (
+        <main className="center">
+          <Logo />
+          <p>{error || "Opening your events…"}</p>
+        </main>
+      );
+    return (
+      <CloudSignIn
+        profile={!!identity() && !data}
+        claim={
+          claiming
+            ? {
+                code: inviteCode,
+                event: claiming,
+                proof: guestSecret(inviteCode),
+              }
+            : undefined
+        }
+      />
+    );
+  }
+  if (code)
+    return (
+      <main className="center">
+        <Logo />
+        <div className="panel">
+          {g ? (
+            <>
+              <h1>{g.title}</h1>
+              <p>
+                {g.members[0].name} ·{" "}
+                {g.closed
+                  ? "Uploads closed"
+                  : slots(g, g.members[0]) + " spaces left"}
+              </p>
+              <Upload e={g} actor={g.members[0].id} queue={queue} />
+              {!!g.photos.length && (
+                <>
+                  <p>
+                    Photos added! Download the app to view the finished
+                    scrapbook and map
+                  </p>
+                  <small>
+                    App Store and Google Play links available at launch.
+                  </small>
+                  <div className="grid">
+                    {g.photos.map((p) => (
+                      <button
+                        key={p.id}
+                        onClick={() => {
+                          if (confirm("Delete your photo?"))
+                            send({
+                              type: "deletePhoto",
+                              event: g.id,
+                              id: p.id,
+                            });
+                        }}
+                      >
+                        <PhotoImage src={p.thumb} />
+                        <small>Delete</small>
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+              {cloud ? (
+                <>
+                  <p>
+                    {g.uploaded || 0} {g.uploaded === 1 ? "photo" : "photos"}{" "}
+                    added by you
+                  </p>
+                  <button
+                    className="soft"
+                    disabled={queue.pending.length > 0}
+                    onClick={() =>
+                      location.assign(location.pathname + "?claim=1")
+                    }
+                  >
+                    Sign in &amp; claim photos
+                  </button>
+                  {queue.pending.length > 0 && (
+                    <small>
+                      Finish or remove pending uploads to claim your photos.
+                    </small>
+                  )}
+                </>
+              ) : (
+                <button
+                  className="soft"
+                  disabled={queue.pending.length > 0}
+                  onClick={async () => {
+                    const name = prompt(
+                      "Create a demo profile to claim your uploads. Enter your display name.",
+                    );
+                    if (
+                      !name?.trim() ||
+                      !confirm(
+                        "Accept demo terms? Share only photos you have permission to use.",
+                      )
+                    )
+                      return;
+                    const id = uid();
+                    const res = await api({
+                      action: { type: "signup", id, text: name },
+                    });
+                    if (
+                      !res.error &&
+                      (await send({ type: "claim", event: g.id, id }))
+                    )
+                      login(id);
+                  }}
+                >
+                  Register & claim photos
+                </button>
+              )}
+            </>
+          ) : (
+            <form
+              onSubmit={async (ev) => {
+                ev.preventDefault();
+                const f = new FormData(ev.currentTarget);
+                await send({
+                  type: "guest",
+                  id: code,
+                  text: String(f.get("name")),
+                  value: String(f.get("pin")),
+                });
+              }}
+            >
+              <h2>Join the photo collection</h2>
+              <label>
+                Display name
+                <input name="name" required />
+              </label>
+              <label>
+                Event PIN
+                <input
+                  required
+                  name="pin"
+                  inputMode="numeric"
+                  pattern="[0-9]{4}"
+                />
+              </label>
+              <button className="primary">Continue as guest</button>
+              <a href={joinLink}>Open in app as a member or viewer</a>
+            </form>
+          )}
+        </div>
+        {toast}
+      </main>
+    );
+  if (!data || !u)
+    return (
+      <main className="center">
+        <Logo />
+        {response.version ? (
+          <SignIn
+            accounts={response.accounts || []}
+            login={login}
+            send={send}
+          />
+        ) : (
+          <p>Opening your events…</p>
+        )}
+        {toast}
+      </main>
+    );
+  const current = data.events.find((e) => e.id === event);
+  const events = data.events
+    .filter(
+      (e) =>
+        matchesRange(e, range) &&
+        (tag === "All" || tag === e.tag) &&
+        [e.title, e.country, e.city, e.venue, e.address || "", e.postcode || ""]
+          .join(" ")
+          .toLowerCase()
+          .includes(query.toLowerCase()),
+    )
+    .sort((a, b) => b.date.localeCompare(a.date) * (sort ? -1 : 1));
+  const join =
+    viewer && location.search.includes("viewer")
+      ? inviteCode
+      : new URLSearchParams(location.search).get("join");
+  const toggle = (
+    <div className="switch">
+      {["Map", "List"].map((v, i) => (
+        <button
+          key={v}
+          onClick={() => {
+            layout(!!i);
+            open("");
+          }}
+          className={!!i === list ? "on" : ""}
+        >
+          <I n={i ? "list" : "map"} s={17} />
+          {v}
+        </button>
+      ))}
+    </div>
+  );
+  const searchField = (
+    <label className="search">
+      <I n="search" />
+      <input
+        placeholder="Search events or places"
+        type="search"
+        value={query}
+        onChange={(ev) => search(ev.target.value)}
+      />
+    </label>
+  );
+  const cardContent = (
+    <>
+      {!events.length && (
+        <div className="empty">
+          <h2>
+            {data.events.length ? "No matching events" : "Start your map"}
+          </h2>
+          {data.events.length ? (
+            <button
+              onClick={() => {
+                search("");
+                filter("All");
+                setRange(allDates);
+              }}
+            >
+              Clear filters
+            </button>
+          ) : (
+            <>
+              {u.past < 2 && (
+                <button className="soft" onClick={() => show("past")}>
+                  Add up to 2 past memories
+                </button>
+              )}
+              <button className="primary" onClick={() => show("new")}>
+                Create event
+              </button>
+            </>
+          )}
+        </div>
+      )}
+      {events.map((e) => (
+        <button className="card" key={e.id} onClick={() => open(e.id)}>
+          {cover(e) ? (
+            <PhotoImage src={cover(e)?.thumb} />
+          ) : (
+            <div className="placeholder">
+              <I n="photo" />
+            </div>
+          )}
+          <div>
+            <strong>{e.title}</strong>
+            <small>
+              <I n="pin" s={list ? 14 : 12} />
+              {e.city}, {e.country}
+            </small>
+            <small>
+              {rangeLabel({ from: e.date, to: e.end || e.date })}
+              {list && (
+                <>
+                  <em /> <I n="photo" s={14} />
+                  {e.total}
+                </>
+              )}
+            </small>
+          </div>
+          {list && <I n="right" s={16} />}
+        </button>
+      ))}
+    </>
+  );
+  const create = (
+    <button
+      className="primary create"
+      aria-label="New event"
+      onClick={() => show("new")}
+    >
+      <I n="plus" />
+      <span>New event</span>
+    </button>
+  );
+  return (
+    <>
+      <header>
+        <button onClick={() => open("")}>
+          <Logo />
+        </button>
+        {!current && !library && (
+          <div className="homeTools">
+            {toggle}
+            <button
+              className={
+                "dateButton" + (range.from || range.to ? " active" : "")
+              }
+              aria-label={"Date range, " + rangeLabel(range)}
+              aria-haspopup="dialog"
+              onClick={() => show("Date range")}
+            >
+              <I n="calendar" s={17} />
+              <span>{rangeLabel(range)}</span>
+              <I n="down" s={14} />
+            </button>
+          </div>
+        )}
+        <div className="actions">
+          {!current && (
+            <button
+              className="icon libraryButton"
+              aria-label="Scrapbooks"
+              title="Scrapbooks and posts"
+              aria-pressed={library}
+              onClick={() => setLibrary(!library)}
+            >
+              <I n="book" s={22} />
+            </button>
+          )}
+          {!current && create}
+          <button
+            className="icon notify"
+            title="Notifications"
+            aria-label="Notifications"
+            onClick={() => show("Notifications")}
+          >
+            <I n="bell" s={22} />
+            {!!u.notifications.length && <i />}
+          </button>
+          <button
+            className="avatar"
+            aria-label="Settings"
+            title={cloud ? "Settings" : "Settings · Local demo"}
+            onClick={() => show("Settings")}
+          >
+            {u.avatar ? <PhotoImage src={u.avatar} /> : u.name[0]}
+          </button>
+        </div>
+      </header>
+      {library ? (
+        <Library data={data} send={send} back={() => open("")} />
+      ) : current ? (
+        <EventScreen
+          key={current.id}
+          e={current}
+          data={data}
+          send={send}
+          back={() => open("")}
+          edit={() => show("edit")}
+          queue={queue}
+        />
+      ) : (
+        <div className={list ? "home list" : "home"}>
+          {list ? (
+            <aside>
+              <div className="asideTitle">
+                <h1>
+                  Your events <small>{events.length}</small>
+                </h1>
+                <Btn
+                  label="Filter events"
+                  n="filter"
+                  go={() => show("Filter events")}
+                />
+              </div>
+              {searchField}
+              <div className="cards">{cardContent} </div>
+              <footer>
+                <span>{cloud ? "Tuckbook" : "Local demo"}</span>
+                <button onClick={() => show("Join event")}>
+                  Join with link
+                </button>
+              </footer>
+            </aside>
+          ) : (
+            <>
+              <World
+                key={range.from + "/" + range.to}
+                events={events}
+                open={open}
+                plain={u.plainPins}
+              />
+              <EventTray
+                count={events.length}
+                collapsed={folded}
+                collapse={collapse}
+                filter={() => show("Filter events")}
+                join={() => show("Join event")}
+                search={searchField}
+                position={railPosition}
+              >
+                {cardContent}
+              </EventTray>
+            </>
+          )}
+        </div>
+      )}
+      {modal === "Date range" && (
+        <DateRangePicker
+          initial={range}
+          today={data.today}
+          close={close}
+          apply={(next) => {
+            setRange(next);
+            close();
+          }}
+        />
+      )}
+      {["new", "edit", "past"].includes(modal) && (
+        <Editor
+          d={modal === "edit" ? current : undefined}
+          data={data}
+          send={async (a) => {
+            const ok = await send(a);
+            if (ok && a.type === "create") {
+              filter("All");
+              search("");
+              setRange(allDates);
+              if (!cloud) {
+                const res = await api({ actor });
+                if (res.data) open(res.data.events[0].id);
+              }
+            }
+            return ok;
+          }}
+          close={close}
+          past={modal === "past"}
+        />
+      )}
+      {modal === "Settings" && (
+        <Settings
+          data={data}
+          send={send}
+          login={login}
+          close={close}
+          past={() => show("past")}
+        />
+      )}
+      {modal === "Notifications" && (
+        <Modal title={modal} close={close}>
+          {u.notifications.map((n) => (
+            <p key={n}>{n}</p>
+          ))}
+          {!u.notifications.length ? (
+            "You’re all caught up."
+          ) : (
+            <button className="soft" onClick={() => send({ type: "read" })}>
+              Mark all read
+            </button>
+          )}
+        </Modal>
+      )}
+      {modal === "Filter events" && (
+        <Modal title={modal} close={close}>
+          {!list && searchField}
+          <label>
+            Category
+            <select value={tag} onChange={(ev) => filter(ev.target.value)}>
+              {[
+                "All",
+                "Trip",
+                "Holiday",
+                "Birthday",
+                "Night Out",
+                "Family",
+                "Other",
+              ].map((t) => (
+                <option key={t}>{t}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Order
+            <select value={+sort} onChange={(ev) => order(!!+ev.target.value)}>
+              <option value="0">Newest first</option>
+              <option value="1">Oldest first</option>
+            </select>
+          </label>
+          {!list && (
+            <button className="link" onClick={() => show("Join event")}>
+              Join with link
+            </button>
+          )}
+          <button
+            className="primary"
+            onClick={() => {
+              collapse(false);
+              close();
+            }}
+          >
+            Show events
+          </button>
+        </Modal>
+      )}
+      {(modal === "Join event" || join) && (
+        <Modal
+          title="Join event"
+          close={() => {
+            history.replaceState({}, "", base);
+            show("none");
+          }}
+        >
+          <form
+            onSubmit={async (ev) => {
+              ev.preventDefault();
+              const f = new FormData(ev.currentTarget);
+              if (
+                await send({
+                  type: "join",
+                  id: String(f.get("link"))
+                    .trim()
+                    .split("?")[0]
+                    .split("/")
+                    .pop(),
+                  value: String(f.get("pin")),
+                })
+              ) {
+                history.replaceState({}, "", base);
+                show("done");
+              }
+            }}
+          >
+            <label>
+              Invite link
+              <input name="link" defaultValue={join || ""} required />
+            </label>
+            <label>
+              PIN
+              <input name="pin" required pattern="[0-9]{4}" />
+            </label>
+            <button className="primary">Join</button>
+          </form>
+        </Modal>
+      )}
+      {toast}
+    </>
+  );
+}
+createRoot(document.getElementById("root")!).render(<App />);

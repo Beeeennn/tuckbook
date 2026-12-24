@@ -1,0 +1,59 @@
+import { launch } from "./launch.mjs";
+import { pathToFileURL } from "node:url";
+import assert from "node:assert/strict";
+const b = await launch();
+try {
+  const ctx = await b.newContext({ viewport: { width: 390, height: 844 } }),
+    p = await ctx.newPage(),
+    url = pathToFileURL("Tuckbook.html").href;
+  p.setDefaultTimeout(6000);
+  p.on("pageerror", (e) => console.log(e.message));
+  const click = (t) => p.getByText(t, { exact: true }).first().click();
+  await p.goto(url);
+  await click("Barcelona weekend");
+  await click("Invite");
+  const link = await p.locator("dialog input").inputValue();
+  const g = await ctx.newPage();
+  g.setDefaultTimeout(6000);
+  await g.goto(link);
+  await g.getByLabel("Display name").fill("Jess");
+  await g.getByLabel("Event PIN").fill("2468");
+  await g.getByText("Continue as guest").click();
+  await g.locator("input[type=file]").setInputFiles("public/photos/2.jpg");
+  await g.getByText("Add photo", { exact: true }).click();
+  await g.getByText(/Photos added/).waitFor();
+  g.on("dialog", async (d) => {
+    if (d.type() === "prompt") await d.accept("Jessica");
+    else await d.accept();
+  });
+  await g.getByText("Register & claim photos").click();
+  await g.waitForSelector(".card");
+  await g.locator(".card").first().click();
+  assert.equal(await g.locator(".grid button").count(), 5);
+  await g.close();
+  await p.bringToFront();
+  await p.getByLabel("Close", { exact: true }).click();
+  await p.getByText(/5 \/ 24 photos/).waitFor();
+  await click("Your events");
+  await p.getByLabel("Settings", { exact: true }).click();
+  await click("Dark mode");
+  await p.waitForSelector("html[data-theme=dark]");
+  await p.getByLabel("Switch account").selectOption("leo");
+  await p.waitForSelector("html[data-theme=light]");
+  await click("Barcelona weekend");
+  assert.equal(await p.locator(".grid button").count(), 5);
+  await click("Your events");
+  await p.getByLabel("New event").click();
+  await p.getByLabel("Event title").fill("Outside the city list");
+  await p.getByPlaceholder("Search cities or enter your own").fill("Oxford");
+  await p.getByLabel("Country").fill("United Kingdom");
+  await click("Choose on map");
+  await click("Use approximate pin");
+  await click("Create event");
+  await p.getByText("Outside the city list", { exact: true }).waitFor();
+  console.log(
+    "File guest upload, shared photos, account switch, dark mode and map picker passed",
+  );
+} finally {
+  await b.close();
+}

@@ -1,0 +1,81 @@
+import { launch } from "./launch.mjs";
+import { pathToFileURL } from "node:url";
+import assert from "node:assert/strict";
+const browser = await launch();
+try {
+  const p = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+  });
+  p.setDefaultTimeout(4500);
+  const click = (n) => p.getByRole("button", { name: n, exact: true }).click();
+  const tray = p.locator(".eventTray"),
+    toggle = p.locator(".trayToggle"),
+    rail = p.locator("#event-strip");
+  const height = () => p.locator(".world").evaluate((el) => el.clientHeight);
+  await p.goto(pathToFileURL("Tuckbook-Demo.htm").href);
+  await toggle.waitFor();
+  for (const [width, h] of [
+    [1360, 850],
+    [320, 568],
+    [390, 844],
+  ]) {
+    await p.setViewportSize({ width, height: h });
+    await p.waitForTimeout(220);
+    await p.screenshot({ path: ".local/tray" + width + ".jpg" });
+    const bounds = await tray.boundingBox();
+    assert.equal(Math.round(bounds.y + bounds.height), h);
+    assert.equal(Math.round(bounds.width), width);
+    assert(
+      await rail
+        .locator(".card")
+        .first()
+        .evaluate((el) => {
+          const img = el.querySelector("img").getBoundingClientRect(),
+            title = el.querySelector("strong").getBoundingClientRect();
+          return (
+            title.top > img.bottom - 4 &&
+            el.querySelectorAll("small").length === 2
+          );
+        }),
+    );
+    const start = await height();
+    await toggle.click();
+    assert.equal(await toggle.getAttribute("aria-expanded"), "false");
+    assert(!(await rail.isVisible()));
+    assert((await height()) > start + 100);
+    await toggle.click();
+  }
+  assert(await rail.evaluate((el) => el.scrollWidth > el.clientWidth));
+  await rail.evaluate((el) => (el.scrollLeft = el.scrollWidth));
+  await p.waitForTimeout(300);
+  const saved = await rail.evaluate((el) => el.scrollLeft);
+  await rail.locator(".card").last().click();
+  await click("Your events");
+  await p.waitForTimeout(250);
+  assert(Math.abs(saved - (await rail.evaluate((el) => el.scrollLeft))) < 5);
+  await toggle.tap();
+  await click("List");
+  assert.equal(await p.locator(".list .card").count(), 6);
+  await click("Map");
+  assert(!(await rail.isVisible()));
+  await toggle.tap();
+  assert(await rail.isVisible());
+  const cdp = await p.context().newCDPSession(p);
+  const box = await toggle.boundingBox();
+  const drag = async (type, y) =>
+    cdp.send("Input.dispatchTouchEvent", {
+      type,
+      touchPoints: y ? [{ x: box.x + 40, y }] : [],
+    });
+  await drag("touchStart", box.y + 12);
+  await drag("touchMove", box.y + 65);
+  await drag("touchEnd");
+  await p.waitForTimeout(150);
+  assert(!(await rail.isVisible()));
+  console.log(
+    "Portrait and desktop event tray, collapse, swipe, return position and List passed",
+  );
+} finally {
+  await browser.close();
+}

@@ -1,0 +1,275 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { photoAccess } from "../supabase/functions/photo-access/handler.ts";
+import { cleanJpeg } from "../supabase/functions/_shared/jpeg.ts";
+import { tagged } from "./jpeg-fixture.mjs";
+
+const eventId = crypto.randomUUID(),
+  photoId = crypto.randomUUID(),
+  user = crypto.randomUUID(),
+  attempt = crypto.randomUUID();
+const prefix = [eventId, photoId, attempt, ""].join("/");
+const origin = "https://photos.example.org",
+  token = "ab".repeat(32);
+const member = { authorization: "Bearer session" },
+  guest = { "x-guest-token": token };
+function setup(
+  respond = () => ({ error: "forbidden" }),
+  storage = () => new Response(null, { status: 404 }),
+) {
+  const calls = [],
+    signed = [];
+  const handler = photoAccess({
+    origins: [origin],
+    supabase: "https://db.test",
+    serviceKey: "secret",
+    publicKey: "public",
+    async sign(method, key, seconds, headers) {
+      signed.push({ method, key, seconds, headers });
+      return "https://r2.test/" + key;
+    },
+    async request(url, options) {
+      if (url.startsWith("https://r2.test/")) return storage(url, options);
+      if (url.endsWith("/auth/v1/user"))
+        return options.headers.authorization === member.authorization
+          ? Response.json({ id: user })
+          : new Response(null, { status: 401 });
+      assert.equal(options.headers.get("apikey"), "secret");
+      const params = JSON.parse(options.body);
+      calls.push(params);
+      return Response.json(respond(params));
+    },
+  });
+  const send = (action, extra = {}, headers = member) =>
+    handler(
+      new Request("https://edge.test", {
+        method: "POST",
+        headers: { origin, "content-type": "application/json", ...headers },
+        body: JSON.stringify({ action, eventId, photoId, ...extra }),
+      }),
+    );
+  return { calls, signed, send, handler };
+}
+
+test("claim requires authenticated identity and guest proof, separate from guest-only status", async () => {
+  const { send, calls } = setup(() => ({ eventId }));
+  const command = { type: "claim", event: eventId, id: crypto.randomUUID() };
+  assert.equal(
+    (await send("member", { command, proof: token }, guest)).status,
+    401,
+  );
+  assert.equal((await send("member", { command })).status, 401);
+  assert.equal((await send("guestStatus")).status, 401);
+  assert.equal(
+    (
+      await send(
+        "member",
+        { command, proof: token },
+        { authorization: "Bearer fake" },
+      )
+    ).status,
+    401,
+  );
+  assert.equal(calls.length, 0);
+  assert.equal((await send("guestStatus", {}, guest)).status, 200);
+  assert.equal((await send("member", { command, proof: token })).status, 200);
+  assert.equal(calls[0].p_user, null);
+  assert.equal(calls[1].p_user, user);
+  assert.notEqual(calls[1].p_user, command.id);
+  assert.equal(calls[1].p_guest_hash, calls[0].p_guest_hash);
+  assert(!JSON.stringify(calls).includes(token));
+});
+
+test("member joins share trusted IP protection and malformed PIN creation is rejected", async () => {
+  const { send, calls } = setup(() => ({ error: "rate_limited" }));
+  const command = { type: "join", id: eventId, value: "1234" };
+  assert.equal((await send("member", { command })).status, 503);
+  assert.equal(
+    (await send("member", { command: { type: "create", pin: "bad" } })).status,
+    400,
+  );
+  assert.equal(
+    (
+      await send(
+        "member",
+        { command },
+        { ...member, "cf-connecting-ip": "192.0.2.7" },
+      )
+    ).status,
+    429,
+  );
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].p_address, "192.0.2.7");
+  assert.equal(calls[0].p_user, user);
+});
+test("EXIF GPS, comments, XMP and trailing data are stripped, dimensions are bounded", () => {
+  assert(tagged.includes("Exif"));
+  const { bytes } = cleanJpeg(tagged, 2048);
+  assert.doesNotMatch(
+    Buffer.from(bytes).toString("latin1"),
+    /Exif|private-|GPSLatitude/,
+  );
+  assert.deepEqual(cleanJpeg(bytes, 2048).bytes, bytes);
+  assert.throws(() => cleanJpeg(tagged, 1));
+  assert.throws(() => cleanJpeg(bytes.slice(0, -1), 2048));
+  assert.throws(() => cleanJpeg(Buffer.from("<svg/>"), 2048));
+});
+test("authentication, CORS and object ownership fail closed", async () => {
+  const { send, signed, calls, handler } = setup();
+  const get = {
+    variant: "full",
+    userId: crypto.randomUUID(),
+    key: "arbitrary",
+  };
+  assert.equal((await send("get", get, {})).status, 401);
+  assert.equal(
+    (await send("get", get, { authorization: "Bearer forged" })).status,
+    401,
+  );
+  assert.equal((await send("get", get, guest)).status, 403);
+  assert.equal((await send("get", get, { ...member, ...guest })).status, 400);
+  assert.equal(
+    (await send("get", get, { ...member, origin: "https://untrusted.test" }))
+      .status,
+    403,
+  );
+  assert.equal((await send("finish")).status, 400);
+  assert.equal(
+    (await send("reserve", { bytes: 4194305, thumbBytes: 13 })).status,
+    400,
+  );
+  assert.equal(calls.length, 0);
+  assert.equal((await send("get", get)).status, 403);
+  assert.equal(calls[0].p_user, user);
+  assert.equal(signed.length, 0);
+  const preflight = await handler(
+    new Request(origin, { method: "OPTIONS", headers: { origin } }),
+  );
+  assert.equal(preflight.headers.get("access-control-allow-origin"), origin);
+});
+test("PIN attempts use only the trusted IP and a digest, return 429 on the shared limit", async () => {
+  const { send, calls } = setup(() => ({ error: "rate_limited" }));
+  const form = {
+    inviteCode: eventId,
+    pin: "0123",
+    name: "Alice",
+    ip: "192.0.2.4",
+  };
+  const headers = { ...guest, "x-forwarded-for": "192.0.2.5" };
+  assert.equal((await send("guest", form, headers)).status, 503);
+  const r = await send("guest", form, {
+    ...headers,
+    "cf-connecting-ip": "192.0.2.6",
+  });
+  assert.equal(r.status, 429);
+  assert.equal(r.headers.get("retry-after"), "900");
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].p_address, "192.0.2.6");
+  assert.equal(calls[0].p_pin, "0123");
+  assert.notEqual(calls[0].p_token_hash, token);
+  assert.match(calls[0].p_token_hash, /^[a-f0-9]{64}$/);
+});
+test("only the reserved pair is signed, with bounded size and no overwrite", async () => {
+  const { send, calls, signed } = setup(({ p_action }) =>
+    p_action === "reserve"
+      ? {
+          prefix,
+          attempt,
+          state: "pending",
+          expiresAt: new Date(Date.now() + 600000).toISOString(),
+        }
+      : { full: "db-key" },
+  );
+  const r = await send(
+    "reserve",
+    {
+      bytes: 200,
+      thumbBytes: 50,
+      photoId: photoId.replaceAll("-", ""),
+      key: "fake",
+    },
+    guest,
+  );
+  assert.equal(r.status, 200);
+  assert.equal(calls[0].p_user, null);
+  assert.equal(calls[0].p_photo, photoId);
+  assert.deepEqual(
+    signed.map((s) => s.key),
+    ["pending/" + prefix + "full.jpg", "pending/" + prefix + "thumb.jpg"],
+  );
+  assert.equal(signed[0].seconds, 120);
+  assert.equal(signed[0].headers["If-None-Match"], "*");
+  assert.equal(signed[1].headers["Content-Length"], "50");
+  assert.equal(signed[1].headers["Content-Type"], "image/jpeg");
+  await send("get", { variant: "full", key: "fake" });
+  assert.deepEqual(signed[2], {
+    method: "GET",
+    key: "db-key",
+    seconds: 60,
+    headers: {},
+  });
+});
+test("completion validates both objects before publication and is retryable", async () => {
+  const tiny = Buffer.from(tagged);
+  // Reduce the dimensions in the fixture's frame header for the thumbnail scan.
+  const marker = Math.max(
+    tiny.indexOf(Buffer.from([255, 192])),
+    tiny.indexOf(Buffer.from([255, 194])),
+  );
+  assert(marker > 0);
+  tiny.writeUInt16BE(100, marker + 5);
+  tiny.writeUInt16BE(100, marker + 7);
+  let ready = false,
+    complete = false;
+  const writes = [];
+  const { send, calls, signed } = setup(
+    ({ p_action }) => {
+      if (p_action === "finish") complete = true;
+      return complete
+        ? { state: "complete" }
+        : { prefix, bytes: tagged.length, thumbBytes: tiny.length };
+    },
+    (url, init) => {
+      if (init.method === "PUT") {
+        assert(!Buffer.from(init.body).includes("Exif"));
+        writes.push(url);
+        return new Response(null, { status: 200 });
+      }
+      const thumb = url.endsWith("thumb.jpg");
+      if (thumb && !ready) return new Response(null, { status: 404 });
+      return new Response(thumb ? tiny : tagged, {
+        headers: {
+          "Content-Type": "image/jpeg",
+          "Content-Length": String(tagged.length),
+        },
+      });
+    },
+  );
+  assert.equal((await send("complete", { attempt })).status, 409);
+  assert.equal(writes.length, 0);
+  ready = true;
+  assert.equal((await send("complete", { attempt })).status, 200);
+  assert.equal(writes.length, 2);
+  assert(writes.every((x) => x.startsWith("https://r2.test/photos/" + prefix)));
+  const count = signed.length;
+  assert.equal((await send("complete", { attempt })).status, 200);
+  assert.equal(
+    (await send("reserve", { bytes: 10, thumbBytes: 10 })).status,
+    200,
+  );
+  assert.equal(signed.length, count);
+  assert.equal(calls.filter((x) => x.p_action === "finish").length, 1);
+});
+test("corrupt uploads release their own attempt and never publish", async () => {
+  const { send, calls, signed } = setup(
+    () => ({ prefix, bytes: 4 }),
+    () =>
+      new Response("oops", {
+        headers: { "Content-Length": "4", "Content-Type": "image/jpeg" },
+      }),
+  );
+  assert.equal((await send("complete", { attempt })).status, 422);
+  assert.equal(calls[1].p_action, "cancel");
+  assert.equal(calls[1].p_attempt, attempt);
+  assert(!signed.some((s) => s.method === "PUT"));
+});

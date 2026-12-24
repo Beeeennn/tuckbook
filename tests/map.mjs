@@ -1,0 +1,165 @@
+import { launch } from "./launch.mjs";
+import assert from "node:assert/strict";
+import { pathToFileURL } from "node:url";
+const browser = await launch();
+const p = await browser.newPage({ viewport: { width: 1350, height: 860 } });
+p.setDefaultTimeout(6000);
+const errors = [];
+p.on("pageerror", (err) => errors.push(err.message));
+const button = (name) => p.getByRole("button", { name, exact: true });
+const click = (name) => button(name).click();
+const point = async () =>
+  p.locator('[data-anchor="Positano0"]').evaluate((el) => {
+    const m = document.querySelector(".atlas g[transform]").getCTM();
+    const pos = new DOMPoint(14.48, 40.63).matrixTransform(m);
+    const left = parseFloat(el.style.left),
+      top = parseFloat(el.style.top);
+    return { left, top, err: Math.hypot(pos.x - left, pos.y - top) };
+  });
+try {
+  await p.goto(pathToFileURL("Tuckbook-Demo.htm").href);
+  await p.waitForSelector('[data-anchor="Positano0"]');
+  await p.waitForTimeout(250);
+  const before = await point();
+  const area = await p.locator(".world").boundingBox();
+  await p.mouse.move(area.x + 150, area.y + 155);
+  await p.mouse.down();
+  await p.mouse.move(area.x + 60, area.y + 335, { steps: 8 });
+  await p.mouse.up();
+  await p.waitForTimeout(200);
+  const after = await point();
+  assert(before.err < 0.05 && after.err < 0.05);
+  assert(
+    Math.abs(after.left - before.left + 90) < 0.05 &&
+      Math.abs(after.top - before.top - 180) < 0.05,
+  );
+  await click("Fit all events");
+  await click("Zoom in");
+  await click("Zoom in");
+  await click("Zoom in");
+  await p.waitForTimeout(100);
+  assert((await point()).err < 0.05);
+  assert.equal(
+    await p.getByRole("button", { name: "Explore Barcelona" }).count(),
+    1,
+  );
+  await click("Fit all events");
+  await click("Settings");
+  await click("Plain pins");
+  await p.waitForSelector(".marker.plain");
+  await click("Photos");
+  await p.getByText("Choose a pin photo", { exact: true }).click();
+  await click("Pin photo 2");
+  await p.waitForSelector(".pinChoices [aria-pressed=true]");
+  await click("Close");
+  await p.reload();
+  await p.waitForSelector(".marker img");
+  const src = async (sel) => p.locator(sel).first().getAttribute("src");
+  assert.notEqual(
+    await src('[data-anchor="Positano0"] img'),
+    await src(".card img"),
+  );
+  await click("New event");
+  await p.getByLabel("Event title").fill("Test address");
+  await p.getByLabel("Street address").fill("12 Example Street");
+  await p.getByLabel("Postcode / ZIP").fill("ZX1 1XX");
+  await p.route("https://photon.komoot.io/**", (route) =>
+    route.fulfill({
+      headers: { "Access-Control-Allow-Origin": "*" },
+      json: {
+        features: [
+          {
+            geometry: { coordinates: [-1.276581, 51.751234] },
+            properties: {
+              city: "Oxford",
+              country: "United Kingdom",
+              street: "Example Street",
+              housenumber: "12",
+              postcode: "ZX1 1XX",
+            },
+          },
+        ],
+      },
+    }),
+  );
+  await click("Find address or postcode");
+  await p.locator(".addressOption").click();
+  await click("Create event");
+  await p.getByText(/12 Example Street, Oxford, ZX1 1XX/).waitFor();
+  await click("Manage event");
+  await click("Edit event");
+  assert.equal(await p.getByLabel("Longitude").inputValue(), "-1.276581");
+  assert.equal(await p.getByLabel("Latitude").inputValue(), "51.751234");
+  await p.getByLabel("Street address").fill("16 Example Street");
+  await click("Save changes");
+  await p.getByText(/16 Example Street, Oxford, ZX1 1XX/).waitFor();
+  await click("Your events");
+  // A newer Spanish address must not inherit Barcelona's existing events.
+  await click("New event");
+  await p.getByLabel("Event title").fill("Madrid dinner");
+  await p.getByPlaceholder("Search cities or enter your own").fill("Madrid");
+  await p.getByLabel("Street address").fill("Plaza Mayor");
+  await p.getByLabel("Latitude").fill("40.41536");
+  await p.getByLabel("Longitude").fill("-3.70740");
+  await click("Create event");
+  await p.getByText(/Plaza Mayor, Madrid/).waitFor();
+  await click("Your events");
+  await button("Explore Madrid").waitFor();
+  await p.waitForTimeout(250);
+  const checkSpain = async () => {
+    assert.equal(
+      await button("Explore Barcelona").count(),
+      1,
+      "Barcelona must keep its own marker",
+    );
+    assert.equal(await button("Explore Madrid").locator("b").count(), 0);
+    assert.equal(
+      await button("Explore Barcelona").locator("b").innerText(),
+      "2",
+    );
+    for (const [city, lng, lat] of [
+      ["Madrid", -3.7074, 40.41536],
+      ["Barcelona", 2.175, 41.385],
+    ]) {
+      const error = await button("Explore " + city).evaluate(
+        (el, [x, y]) => {
+          const m = document.querySelector(".atlas g[transform]").getCTM();
+          const projected = new DOMPoint(x, y).matrixTransform(m);
+          return Math.hypot(
+            projected.x - parseFloat(el.style.left),
+            projected.y - parseFloat(el.style.top),
+          );
+        },
+        [lng, lat],
+      );
+      assert(error < 0.05, city + " marker is misplaced");
+    }
+  };
+  await checkSpain();
+  await click("Explore Barcelona");
+  assert.equal(await p.locator("dialog .preview").count(), 2);
+  await click("All events in Spain");
+  assert.equal(await p.locator("dialog .preview").count(), 3);
+  await click("Back to this pin");
+  await click("Zoom to location");
+  await p.waitForFunction(
+    () =>
+      document.querySelectorAll('[aria-label="Explore Barcelona"]').length ===
+      2,
+  );
+  await click("Fit all events");
+  await checkSpain();
+  await click("Settings");
+  await p.getByLabel("Switch account").selectOption("leo");
+  await p.waitForSelector(".marker img");
+  assert.equal(
+    await src('[data-anchor="Positano0"] img'),
+    await src(".card img"),
+  );
+  assert.deepEqual(errors, []);
+  console.log(
+    "Map anchoring, grouping, pin styles, private pin photos, simulated address lookup and edit passed",
+  );
+} finally {
+  await browser.close();
+}

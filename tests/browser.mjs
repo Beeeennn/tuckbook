@@ -1,0 +1,75 @@
+import { launch } from "./launch.mjs";
+import { mount } from "./harness.mjs";
+import assert from "node:assert/strict";
+const browser = await launch(),
+  ctx = await mount(browser),
+  p = await ctx.newPage(),
+  errors = [];
+p.setDefaultTimeout(5500);
+p.on("pageerror", (err) => errors.push(err.message));
+p.on("dialog", (d) => d.accept());
+const click = async (text) =>
+  p.getByRole("button", { name: text, exact: true }).click();
+const get = (t) => p.getByText(t, { exact: true }).first();
+try {
+  await p.goto("http://127.0.0.1:4173");
+  await p.waitForSelector(".marker");
+  await click("Explore Barcelona");
+  await get("Zoom to location").click();
+  await click("List");
+  await get("Amalfi days").click();
+  await p.locator(".grid button").nth(1).click();
+  await click("Favourite");
+  await get("Favourite cover").waitFor();
+  await click("Exclude");
+  await get("Include").waitFor();
+  await click("Close");
+  await click("My scrapbook");
+  await p.waitForSelector(".paper img[src]");
+  await click("Next page");
+  await p.locator(".strip button").first().click();
+  await p.getByPlaceholder("Photo caption").fill("A sunny day");
+  await click("Apply framing & caption");
+  await p.waitForTimeout(400);
+  await p.screenshot({ path: ".local/editor.jpg" });
+  await click("Export pages");
+  const download = p.waitForEvent("download");
+  await click("Save images");
+  const file = await download;
+  assert(file.suggestedFilename().endsWith(".jpg"));
+  await click("Your events");
+  await get("Barcelona weekend").click();
+  await click("Invite");
+  const url = await p.locator("dialog input").inputValue();
+  await click("Close");
+  const guest = await ctx.newPage();
+  guest.setDefaultTimeout(5000);
+  await guest.goto(url);
+  await guest.getByLabel("Display name").fill("Alice");
+  await guest.getByLabel("Event PIN").fill("2468");
+  await guest.getByText("Continue as guest").click();
+  await guest.locator("input[type=file]").setInputFiles("public/photos/0.jpg");
+  await guest.getByText("Add photo", { exact: true }).click();
+  await guest.getByText(/Photos added/).waitFor();
+  await guest.close();
+  await p.bringToFront();
+  await p.getByText(/5 \/ 24 photos/).waitFor();
+  await click("Upgrade");
+  await click("Simulate £1.99 purchase");
+  await p.getByText(/5 \/ 120 photos/).waitFor();
+  await click("Your events");
+  await click("New event");
+  await p.getByLabel("Event title").fill("A birthday");
+  await p.getByPlaceholder("Search cities or enter your own").fill("London");
+  await click("Create event");
+  await get("A birthday").waitFor();
+  await p.setViewportSize({ width: 390, height: 844 });
+  await p.screenshot({ path: ".local/new.jpg" });
+  assert.deepEqual(errors, []);
+  console.log(
+    "Passed map, list, cover, exclusion, caption, JPEG download, guest upload, upgrade and creation",
+  );
+} finally {
+  console.log(errors);
+  await browser.close();
+}

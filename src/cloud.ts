@@ -1,0 +1,552 @@
+/// <reference types="vite/client" />
+import {
+  blank,
+  iso,
+  planFor,
+  uid,
+  type Action,
+  type EventData,
+  type UploadEvent,
+  type User,
+  type Book,
+  type Photo,
+} from "./domain";
+import { cleanProject } from "./design";
+import type { RequestData, Reply } from "./demo";
+import places from "./data/places.json";
+
+export const cloud =
+  location.protocol !== "file:" && import.meta.env.VITE_USE_CLOUD === "true";
+const root = (import.meta.env.VITE_SUPABASE_URL || "").replace(/\/$/, "");
+const key =
+  import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
+  import.meta.env.VITE_SUPABASE_ANON_KEY;
+const scope = "tuckbook:" + root + ":";
+const sessionKey = scope + "session";
+const initialUser = cloud ? identity()?.id : undefined;
+type Session = {
+  user: { id: string; email: string };
+  access_token: string;
+  refresh_token: string;
+  expires_at: number;
+  expires_in: number;
+};
+function stored(): Session | null {
+  return JSON.parse(localStorage.getItem(sessionKey) || "null");
+}
+export function identity() {
+  return stored()?.user;
+}
+export function guestKey(code: string) {
+  return scope + "invite:" + code;
+}
+export function guestSecret(code: string) {
+  return (localStorage[guestKey(code)] ||= uid() + uid());
+}
+export function queueOwner(token: string) {
+  return scope + "queue:" + (token || identity()?.id || "signed-out");
+}
+export function validateCloud() {
+  if (
+    !/^https:\/\/[a-z0-9.-]+(:\d+)?$/i.test(root) ||
+    !key ||
+    key.startsWith("sb_secret_")
+  )
+    throw Error(
+      "Cloud setup needs VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY.",
+    );
+  if (
+    key.startsWith("eyJ") &&
+    JSON.parse(
+      atob(key.split(".")[1].replaceAll("-", "+").replaceAll("_", "/")),
+    ).role !== "anon"
+  )
+    throw Error("Use a Supabase publishable key.");
+}
+const reasons: Record<string, string> = {
+  forbidden: "Access denied. Check the invitation, PIN or event membership.",
+  rate_limited: "Too many incorrect PINs. Wait 15 minutes before trying again.",
+  full: "No spaces left in this event or your allowance.",
+  closed: "Uploads are closed.",
+  stale: "Reservation expired. Retry this upload.",
+  limit: "You have used this event allowance.",
+  pending: "Finish your uploads before claiming.",
+  invalid_session: "Please sign in again.",
+  no_trusted_ip: "The invitation service could not verify your connection.",
+  invalid_image: "Choose a valid JPEG or reframe this photo.",
+  invalid: "Please check the details and try again.",
+};
+class HttpError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+async function transport<T>(
+  path: string,
+  body?: unknown,
+  authorization?: string,
+  guest?: string,
+  method = "POST",
+  prefer?: string,
+): Promise<T> {
+  validateCloud();
+  const headers = new Headers({
+    "Content-Type": "application/json",
+    apikey: key,
+  });
+  if (authorization) headers.set("Authorization", "Bearer " + authorization);
+  if (guest) headers.set("x-guest-token", guest);
+  if (prefer) headers.set("Prefer", prefer);
+  const r = await fetch(root + path, {
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body),
+    redirect: "error",
+    method,
+    cache: "no-store",
+    signal: AbortSignal.timeout(30000),
+  });
+  const result = await r.text();
+  if (!r.ok) {
+    let issue: { error?: string; msg?: string; message?: string } = {};
+    try {
+      issue = JSON.parse(result);
+    } catch {
+      /* gateway error */
+    }
+    throw new HttpError(
+      r.status,
+      reasons[issue.error || ""] ||
+        (path.startsWith("/auth/") && (issue.msg || issue.message)) ||
+        (r.status === 429
+          ? "Please wait before requesting another code."
+          : "Cloud request failed (" + r.status + "). Try again."),
+    );
+  }
+  return JSON.parse(result || "null") as T;
+}
+function storeSession(s: Session) {
+  if (!s.user?.id || !s.refresh_token || !s.access_token)
+    throw Error("Sign-in did not return a session.");
+  s.expires_at ||= Math.floor(Date.now() / 1000) + s.expires_in;
+  localStorage.setItem(sessionKey, JSON.stringify(s));
+}
+export const requestCode = (email: string) =>
+  transport("/auth/v1/otp", { email, create_user: true });
+export async function verifyCode(email: string, token: string) {
+  const s = await transport<Session>("/auth/v1/verify", {
+    type: "email",
+    email,
+    token,
+  });
+  storeSession(s);
+}
+if (cloud)
+  window.addEventListener("storage", (e) => {
+    if (
+      e.key === sessionKey &&
+      JSON.parse(e.oldValue || "null")?.user?.id !== identity()?.id
+    )
+      location.reload();
+  });
+export async function signOut() {
+  const session = stored();
+  localStorage.removeItem(sessionKey);
+  if (session)
+    await transport(
+      "/auth/v1/logout?scope=local",
+      {},
+      session.access_token,
+    ).catch(() => {});
+  location.replace("/");
+}
+async function accessToken(force?: string) {
+  const get = async () => {
+    const current = stored();
+    if (!current || current.user.id !== initialUser)
+      throw Error("Sign in to continue.");
+    if (
+      current.expires_at * 1000 > Date.now() + 60000 &&
+      current.access_token !== force
+    )
+      return current.access_token;
+    try {
+      const s = await transport<Session>(
+        "/auth/v1/token?grant_type=refresh_token",
+        { refresh_token: current.refresh_token },
+      );
+      if (stored()?.refresh_token !== current.refresh_token)
+        throw Error("Session changed.");
+      storeSession(s);
+      return s.access_token;
+    } catch (err) {
+      if (
+        err instanceof HttpError &&
+        [400, 401, 403].includes(err.status) &&
+        stored()?.refresh_token === current.refresh_token
+      ) {
+        localStorage.removeItem(sessionKey);
+        location.reload();
+      }
+      throw err;
+    }
+  };
+  return navigator.locks ? navigator.locks.request(sessionKey, get) : get();
+}
+async function authenticated<T>(
+  path: string,
+  body?: unknown,
+  method?: string,
+  prefer?: string,
+) {
+  const token = await accessToken();
+  try {
+    return await transport<T>(path, body, token, undefined, method, prefer);
+  } catch (err) {
+    if (!(err instanceof HttpError) || err.status !== 401) throw err;
+    return transport<T>(
+      path,
+      body,
+      await accessToken(token),
+      undefined,
+      method,
+      prefer,
+    );
+  }
+}
+const endpoint = "/functions/v1/photo-access";
+function edge<T>(data: object, guest?: string) {
+  return guest
+    ? transport<T>(endpoint, data, undefined, guest)
+    : authenticated<T>(endpoint, data);
+}
+export async function register(name: string) {
+  await edge({
+    action: "member",
+    command: { type: "register", text: name, value: "accepted" },
+  });
+}
+const countryCodes = new Map(
+  Object.entries(places.countries).map(([code, row]) => [
+    String(row[0]).toLowerCase(),
+    code,
+  ]),
+);
+const pinKey = (user: string, version: string) =>
+  scope + user + ":pin:" + version;
+export async function claimGuest(event: string, proof: string, code: string) {
+  await edge({ action: "member", command: { type: "claim", event }, proof });
+  localStorage.removeItem(guestKey(code));
+  localStorage.removeItem(guestKey(code) + ":event");
+  sessionStorage.setItem(scope + "open", event);
+  location.replace("/");
+}
+export function takeEvent() {
+  const k = scope + "open",
+    id = sessionStorage.getItem(k) || "";
+  sessionStorage.removeItem(k);
+  return id;
+}
+async function member(a: Action) {
+  if (a.type === "saveProject" && a.project) {
+    const p = a.project;
+    await authenticated(
+      "/rest/v1/projects?on_conflict=id",
+      {
+        id: p.id,
+        user_id: identity()!.id,
+        title: p.title.trim() || "Untitled " + p.kind.toLowerCase(),
+        kind: p.kind.toLowerCase(),
+        event_ids: p.events,
+        caption: p.caption,
+        pages_json: { pages: p.pages, fromScratch: !!p.fromScratch },
+      },
+      "POST",
+      "resolution=merge-duplicates,return=minimal",
+    );
+    return;
+  }
+  if (a.type === "deleteProject") {
+    await authenticated(
+      "/rest/v1/projects?id=eq." + encodeURIComponent(a.id!),
+      undefined,
+      "DELETE",
+    );
+    return;
+  }
+  if (a.type === "block" || a.type === "report") {
+    await authenticated(
+      "/rest/v1/" + (a.type === "block" ? "blocked_users" : "reports"),
+      a.type === "block"
+        ? { blocked_id: a.id }
+        : { photo_id: a.id, reason: a.text },
+    );
+    return;
+  }
+  const pin =
+    a.type === "create" || (a.type === "rotate" && a.id === "pin")
+      ? String(crypto.getRandomValues(new Uint32Array(1))[0] % 10000).padStart(
+          4,
+          "0",
+        )
+      : undefined;
+  const countryCode = a.details
+    ? countryCodes.get(a.details.country.toLowerCase()) || "ZZ"
+    : undefined;
+  const result = await edge<{ eventId?: string; pinVersion?: string }>({
+    action: "member",
+    command: { ...a, pin, countryCode },
+  });
+  if (result.pinVersion && pin)
+    sessionStorage.setItem(pinKey(identity()!.id, result.pinVersion), pin);
+  if (result.eventId && (a.type === "join" || a.type === "create"))
+    sessionStorage.setItem(scope + "open", result.eventId);
+}
+type Lease =
+  | { state: "complete" }
+  | {
+      state: "pending";
+      attempt: string;
+      headers: Record<string, string>;
+      full: string;
+      thumb: string;
+    };
+async function upload(eventId: string, p: Photo, token?: string) {
+  const pixels = async (src: string) => {
+    if (!src.startsWith("data:image/jpeg;base64,"))
+      throw Error("Reframe this image before upload.");
+    return (await fetch(src)).blob();
+  };
+  const [full, thumb] = await Promise.all([pixels(p.url), pixels(p.thumb)]);
+  const ids = { eventId, photoId: p.id };
+  const row = await edge<Lease>(
+    { action: "reserve", ...ids, bytes: full.size, thumbBytes: thumb.size },
+    token,
+  );
+  if (row.state === "complete") {
+    localStorage.removeItem(scope + "upload:" + p.id);
+    return;
+  }
+  localStorage.setItem(scope + "upload:" + p.id, row.attempt);
+  const put = async (url: string, body: Blob) => {
+    const r = await fetch(url, {
+      method: "PUT",
+      headers: row.headers,
+      body,
+      redirect: "error",
+      credentials: "omit",
+      referrerPolicy: "no-referrer",
+      signal: AbortSignal.timeout(60000),
+    });
+    if (!r.ok && r.status !== 412)
+      throw Error("Upload paused. Retry to resume.");
+  };
+  await Promise.all([put(row.full, full), put(row.thumb, thumb)]);
+  await edge({ action: "complete", ...ids, attempt: row.attempt }, token);
+  localStorage.removeItem(scope + "upload:" + p.id);
+}
+export async function cancelUpload(
+  eventId: string,
+  photoId: string,
+  token?: string,
+) {
+  const k = scope + "upload:" + photoId;
+  if (!localStorage[k]) return;
+  try {
+    await edge(
+      { action: "cancel", eventId, photoId, attempt: localStorage[k] },
+      token,
+    );
+  } finally {
+    // If offline the ten-minute database lease releases the slot.
+    localStorage.removeItem(k);
+  }
+}
+
+// Private recovery journal. Never cache signed URLs, guest secrets or photo bytes here.
+function journalPrefix() {
+  return scope + identity()?.id + ":draft:";
+}
+function draftKey(a: Action) {
+  if (a.type === "saveProject" && a.project)
+    return journalPrefix() + "project:" + a.project.id;
+  if ((a.type === "book" || a.type === "postDraft") && a.event)
+    return journalPrefix() + a.type + ":" + a.event;
+  return "";
+}
+export function remember(a: Action) {
+  if (!cloud || !identity()) return;
+  const k = draftKey(a);
+  if (k)
+    localStorage.setItem(k, JSON.stringify({ time: Date.now(), action: a }));
+}
+function journal(): { time: number; action: Action }[] {
+  const prefix = journalPrefix();
+  return Object.keys(localStorage)
+    .filter((k) => k.startsWith(prefix))
+    .map((k) => JSON.parse(localStorage[k]));
+}
+async function write(a: Action) {
+  await member(a);
+  const k = draftKey(a);
+  if (
+    k &&
+    localStorage[k] &&
+    JSON.stringify(JSON.parse(localStorage[k]).action) === JSON.stringify(a)
+  )
+    localStorage.removeItem(k);
+  if (a.type === "deleteProject")
+    localStorage.removeItem(journalPrefix() + "project:" + a.id);
+}
+type Snapshot = {
+  now: number;
+  user: User;
+  events: (EventData & { pinVersion?: string })[];
+};
+function unpack(state: Snapshot) {
+  const { now, user, events } = state;
+  if (user.id !== initialUser) throw Error("Session changed. Sign in again.");
+  const drafts = journal();
+  const projects = user.projects ?? [];
+  for (const { action: a } of drafts)
+    if (a.project) {
+      const i = projects.findIndex((p) => p.id === a.project!.id);
+      if (i >= 0) projects[i] = a.project;
+      else projects.unshift(a.project);
+    }
+  for (const e of events) {
+    e.pin = e.pinVersion
+      ? sessionStorage[pinKey(user.id, e.pinVersion)] || ""
+      : "";
+    let book: Book = { ...blank(), ...e.book };
+    for (const { action: a } of drafts.filter((d) => d.action.event === e.id)) {
+      if (a.book) book = { ...a.book, postDraft: book.postDraft };
+      if (a.postDraft) book.postDraft = a.postDraft;
+    }
+    const included = new Set(e.photos.map((p) => p.id));
+    book.excluded = book.excluded.filter((id) => included.has(id));
+    for (const id of book.excluded) included.delete(id);
+    book.order = [
+      ...new Set([...book.order.filter((id) => included.has(id)), ...included]),
+    ];
+    if (!included.has(book.fav)) book.fav = "";
+    if (book.pinPhoto && !included.has(book.pinPhoto)) delete book.pinPhoto;
+    e.book = book;
+    for (const p of e.photos) {
+      const source = "tuckbook:" + user.id + ":" + e.id + ":" + p.id + ":";
+      p.url = source + "full";
+      p.thumb = source + "thumb";
+    }
+  }
+  expireMedia(events);
+  user.projects = projects
+    .map((p) => cleanProject(p, events))
+    .filter((p) => p.pages.length);
+  return {
+    user,
+    plan: planFor(user, now),
+    events,
+    accounts: [],
+    today: iso(now),
+  };
+}
+let revision = 0;
+let lastRecovery = 0;
+export async function cloudApi(
+  { action: a, token }: RequestData,
+  code: string,
+): Promise<Reply> {
+  validateCloud();
+  const version = ++revision;
+  if (token) {
+    const k = guestKey(code) + ":event";
+    if (a?.type === "guest") {
+      const res = await edge<{ eventId: string }>(
+        { action: "guest", pin: a.value, name: a.text, inviteCode: code },
+        token,
+      );
+      localStorage[k] = res.eventId;
+    } else if (a?.type === "upload") await upload(a.event!, a.photo!, token);
+    else if (a) throw Error("Guest access only.");
+    if (!localStorage[k]) return { version, guest: null };
+    try {
+      const result = await edge<{ guest: UploadEvent }>(
+        { action: "guestStatus", eventId: localStorage[k] },
+        token,
+      );
+      return { version, guest: result.guest };
+    } catch (err) {
+      if (err instanceof HttpError && err.status === 403) {
+        localStorage.removeItem(k);
+        return { version, guest: null };
+      }
+      throw err;
+    }
+  }
+  if (!identity()) return { version, data: null };
+  if (a?.type === "upload") await upload(a.event!, a.photo!);
+  else if (a) await write(a);
+  else if (Date.now() - lastRecovery > 10000 && navigator.onLine) {
+    lastRecovery = Date.now();
+    for (const draft of journal()) {
+      if (Date.now() - draft.time < 3000) continue;
+      try {
+        await write(draft.action);
+      } catch {
+        /* Remains available for recovery. */
+      }
+    }
+  }
+  const state = await authenticated<Snapshot | null>(
+    "/rest/v1/rpc/tuckbook_view",
+    {},
+  );
+  return { version, data: state ? unpack(state) : null };
+}
+
+// Fetch JPEGs on demand. Object URLs keep canvases origin-clean and survive
+// the one-minute signature expiry without embedding signatures in saved work.
+const media = new Map<string, Promise<string>>();
+function expireMedia(events: EventData[]) {
+  const visible = new Set(
+    events.flatMap((e) => e.photos.flatMap((p) => [p.url, p.thumb])),
+  );
+  for (const [key, value] of media)
+    if (!visible.has(key)) {
+      media.delete(key);
+      void value.then(
+        (url) => URL.revokeObjectURL(url),
+        () => {},
+      );
+    }
+}
+export async function imageUrl(src: string) {
+  if (!src.startsWith("tuckbook:")) return src;
+  const [, owner, eventId, photoId, variant] = src.split(":");
+  if (owner !== identity()?.id) throw Error("Sign in to view this photo.");
+  let pending = media.get(src);
+  if (!pending) {
+    pending = edge<{ url: string }>({
+      action: "get",
+      eventId,
+      photoId,
+      variant,
+    })
+      .then(async ({ url }) => {
+        const r = await fetch(url, {
+          credentials: "omit",
+          redirect: "error",
+          referrerPolicy: "no-referrer",
+        });
+        if (!r.ok) throw Error("Photo unavailable.");
+        return URL.createObjectURL(await r.blob());
+      })
+      .catch((err) => {
+        media.delete(src);
+        throw err;
+      });
+    media.set(src, pending);
+  }
+  return pending;
+}

@@ -1,0 +1,206 @@
+.actions .libraryButton,
+.workNav .newPage {
+  background: var(--soft);
+  color: var(--green);
+}
+.actions .libraryButton[aria-pressed="true"],
+.actions .libraryButton:hover,
+.workNav .newPage {
+  background: var(--green);
+  color: var(--paper);
+}
+.workNav .newPage {
+  width: auto;
+  border-radius: 20px;
+  padding: 0 12px;
+  gap: 3px;
+}
+.workNav .newPage:hover {
+  background: var(--accent);
+}
+.library {
+  width: min(1080px, 100%);
+  padding: 30px 32px 65px;
+  margin: auto;
+}
+.libraryTitle {
+  margin: 30px 0 15px;
+}
+.libraryTitle h1 {
+  font-size: clamp(28px, 4vw, 42px);
+  letter-spacing: -1.5px;
+}
+.libraryTabs {
+  display: flex;
+  gap: 28px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 26px;
+}
+.libraryTabs button {
+  color: var(--muted);
+  padding: 12px 0;
+  border-bottom: 3px solid transparent;
+}
+.libraryTabs button[aria-pressed="true"] {
+  color: var(--green);
+  border-color: var(--green);
+}
+.emptyLibrary {
+  background:
+    radial-gradient(var(--line) 1px, transparent 1px) 0 0/18px 18px,
+    var(--soft);
+  border-radius: 22px;
+  display: grid;
+  text-align: center;
+  justify-items: center;
+  gap: 12px;
+  padding: clamp(34px, 9vh, 94px) 20px;
+}
+.emptyLibrary p {
+  max-width: 370px;
+}
+.emptyArt {
+  width: min(225px, 72%);
+  margin-bottom: 14px;
+}
+.kindChoice {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 18px 15px;
+  gap: 14px;
+  text-align: left;
+  color: var(--green);
+}
+.kindChoice:hover {
+  border-color: var(--accent);
+}
+.kindChoice span {
+  flex: 1;
+  font: bold 21px Georgia;
+}
+.kindChoice small {
+  margin-top: 5px;
+  line-height: 1.4;
+}
+.libraryGrid {
+  display: grid;
+  gap: 32px 22px;
+  grid-template-columns: repeat(auto-fill, minmax(205px, 1fr));
+}
+.libraryGrid article {
+  position: relative;
+  min-width: 0;
+}
+.projectTile {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  text-align: left;
+}
+.projectTile strong {
+  font: bold 21px Georgia;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.projectTile small {
+  margin-top: 6px;
+}
+.coverPreview {
+  display: grid;
+  width: 100%;
+  aspect-ratio: 1/1.1;
+  place-items: center;
+  background: var(--soft);
+  border-radius: 16px;
+  overflow: hidden;
+}
+.coverPreview canvas {
+  width: 65%;
+  aspect-ratio: 4/5;
+  transform: rotate(-4deg);
+  box-shadow: 0 4px 10px #2f261d2e;
+  transition: transform 0.2s;
+}
+.coverPreview.bound canvas {
+  border-left: 5px solid #255c48;
+  border-radius: 3px 6px 6px 3px;
+  box-shadow:
+    1px 2px #fff9ec,
+    2px 3px #ccc1ab,
+    3px 4px #fff9ec,
+    4px 6px #204c3d,
+    6px 10px 13px #33231528;
+}
+.coverPreview.print canvas {
+  transform: rotate(4deg);
+  border: 5px solid white;
+}
+.projectTile:hover canvas {
+  transform: rotate(0) scale(1.04);
+}
+.libraryGrid .tileDelete {
+  position: absolute;
+  right: 7px;
+  top: 7px;
+  background: var(--card);
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+}
+@media (max-width: 720px) {
+  .library {
+    padding: 20px 16px 48px;
+  }
+  .libraryGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 26px 14px;
+  }
+  .libraryTitle .primary {
+    padding: 11px 14px;
+    white-space: nowrap;
+  }
+  .libraryTabs {
+    gap: 22px;
+    margin-bottom: 18px;
+  }
+  .projectTile strong {
+    font-size: 18px;
+  }
+  .projectTile small {
+    font-size: 12px;
+  }
+  .workNav .newPage {
+    padding-inline: 10px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 370px) {
+  header:has(.libraryButton) {
+    padding-inline: 9px;
+  }
+  header:has(.libraryButton) .logo {
+    font-size: 22px;
+    gap: 3px;
+  }
+  header:has(.libraryButton) .logo img {
+    width: 30px;
+  }
+  header:has(.libraryButton) .actions {
+    gap: 2px;
+  }
+  .libraryTitle .primary {
+    padding-inline: 11px;
+    font-size: 13px;
+  }
+}
+@media (min-width: 901px) and (max-width: 1040px) {
+  header:has(.libraryButton) {
+    padding-inline: 14px;
+  }
+  header:has(.libraryButton) .actions {
+    gap: 6px;
+  }
+}

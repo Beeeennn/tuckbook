@@ -1,0 +1,9 @@
+node_modules/
+dist/
+dist-cloud/
+.local/
+.expo/
+.env*
+supabase/.temp/
+*.log
+test-results/

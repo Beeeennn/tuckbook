@@ -1,0 +1,362 @@
+import { cleanJpeg } from "../_shared/jpeg.ts";
+
+export type Sign = (
+  method: "GET" | "PUT",
+  key: string,
+  seconds: number,
+  headers: Record<string, string>,
+) => Promise<string>;
+export type Settings = {
+  origins: string[];
+  supabase: string;
+  publicKey: string;
+  serviceKey: string;
+  sign: Sign;
+  request?: typeof fetch;
+};
+type Fields = Record<string, unknown>;
+const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
+class Failure extends Error {
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+  status: number;
+}
+function check(
+  valid: unknown,
+  status = 400,
+  reason = "invalid",
+): asserts valid {
+  if (!valid) throw new Failure(status, reason);
+}
+function id(value: unknown) {
+  // The persistent upload queue already uses compact, 16-byte random IDs.
+  if (typeof value === "string" && /^[a-f0-9]{32}$/i.test(value))
+    value = value.replace(
+      /^(.{8})(.{4})(.{4})(.{4})(.{12})$/,
+      "$1-$2-$3-$4-$5",
+    );
+  check(typeof value === "string" && uuid.test(value));
+  return value.toLowerCase();
+}
+async function readBounded(r: Request | Response, limit: number) {
+  const reader = r.body?.getReader();
+  check(reader);
+  const out = new Uint8Array(limit);
+  let length = 0;
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) return out.subarray(0, length);
+      if (length + value.length > limit) {
+        await reader.cancel();
+        throw new Failure(413, "too_large");
+      }
+      out.set(value, length);
+      length += value.length;
+    }
+  } finally {
+    reader.releaseLock();
+  }
+}
+async function digest(token: string) {
+  check(/^[a-f0-9]{64}$/.test(token), 401, "invalid_session");
+  const bytes = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(token),
+  );
+  return Array.from(new Uint8Array(bytes), (b) =>
+    b.toString(16).padStart(2, "0"),
+  ).join("");
+}
+const writeHeaders = (size: number) => ({
+  "Content-Type": "image/jpeg",
+  "Content-Length": String(size),
+  "If-None-Match": "*",
+});
+
+export function photoAccess(settings: Settings) {
+  const { origins, supabase, publicKey, serviceKey, sign } = settings;
+  const request = settings.request ?? fetch;
+  async function rpc(
+    name: "photo_guest" | "photo_slot" | "tuckbook_action",
+    params: Fields,
+  ) {
+    const headers = new Headers({
+      "Content-Type": "application/json",
+      apikey: serviceKey,
+    });
+    if (serviceKey.startsWith("eyJ"))
+      headers.set("Authorization", "Bearer " + serviceKey);
+    const response = await request(supabase + "/rest/v1/rpc/" + name, {
+      method: "POST",
+      redirect: "error",
+      headers,
+      body: JSON.stringify(params),
+    });
+    check(response.ok, 502, "database_unavailable");
+    const data = await response.json();
+    if (data.error) {
+      const status: Record<string, number> = {
+        forbidden: 403,
+        rate_limited: 429,
+        invalid: 400,
+      };
+      throw new Failure(status[data.error] ?? 409, data.error);
+    }
+    return data;
+  }
+  async function session(req: Request) {
+    const auth = req.headers.get("authorization");
+    check(auth && /^Bearer [^\s]+$/i.test(auth), 401, "invalid_session");
+    const r = await request(supabase + "/auth/v1/user", {
+      headers: { apikey: publicKey, authorization: auth },
+      redirect: "error",
+    });
+    check(r.ok, 401, "invalid_session");
+    return id((await r.json()).id);
+  }
+  // Only pending/ is writable by clients. Never sign a public PUT to photos/.
+  async function staged(key: string, size: number, maxEdge: number) {
+    const r = await request(await sign("GET", "pending/" + key, 60, {}), {
+      redirect: "error",
+    });
+    check(r.status !== 404, 409, "incomplete");
+    check(r.ok, 502, "storage_unavailable");
+    check(
+      r.headers.get("content-type") === "image/jpeg" &&
+        Number(r.headers.get("content-length")) === size,
+      422,
+      "invalid_image",
+    );
+    const raw = await readBounded(r, size);
+    check(raw.length === size, 422, "invalid_image");
+    try {
+      return cleanJpeg(raw, maxEdge);
+    } catch {
+      throw new Failure(422, "invalid_image");
+    }
+  }
+  async function publish(key: string, body: Uint8Array<ArrayBuffer>) {
+    const headers = writeHeaders(body.length);
+    const url = await sign("PUT", "photos/" + key, 60, headers);
+    const r = await request(url, {
+      method: "PUT",
+      body,
+      headers,
+      redirect: "error",
+    });
+    // A simultaneous finalize or a retry after a lost response already wrote
+    // the same immutable object for this lease.
+    check(r.ok || r.status === 412, 502, "storage_unavailable");
+  }
+
+  async function handle(req: Request) {
+    check(req.method === "POST", 405, "post_required");
+    check(
+      req.headers.get("content-type")?.split(";")[0].trim() ===
+        "application/json",
+      415,
+      "json_required",
+    );
+    const bytes = await readBounded(req, 512 * 1024);
+    let data: Fields;
+    try {
+      data = JSON.parse(new TextDecoder().decode(bytes));
+    } catch {
+      throw new Failure(400, "invalid");
+    }
+    check(data && typeof data === "object" && !Array.isArray(data));
+    const guest = req.headers.get("x-guest-token");
+    const action = data.action;
+    check(
+      !guest || !req.headers.has("authorization"),
+      400,
+      "ambiguous_session",
+    );
+    if (action === "guestStatus") {
+      check(guest, 401, "invalid_session");
+      return rpc("tuckbook_action", {
+        p_request: { type: "guestStatus", event: id(data.eventId) },
+        p_user: null,
+        p_guest_hash: await digest(guest),
+        p_address: null,
+      });
+    }
+    if (action === "member") {
+      check(!guest, 401, "invalid_session");
+      const actor = await session(req);
+      const command = data.command as Fields;
+      check(
+        command &&
+          typeof command.type === "string" &&
+          command.type !== "guestStatus",
+      );
+      let address = null,
+        proof = null;
+      if (command.type === "claim") {
+        check(typeof data.proof === "string", 401, "invalid_session");
+        proof = await digest(data.proof);
+      }
+      if (command.type === "join") {
+        address = req.headers.get("cf-connecting-ip");
+        check(
+          address && /^[0-9a-f:.]{2,45}$/i.test(address),
+          503,
+          "no_trusted_ip",
+        );
+        id(command.id);
+      }
+      if (
+        command.type === "create" ||
+        (command.type === "rotate" && command.id === "pin")
+      )
+        check(typeof command.pin === "string" && /^\d{4}$/.test(command.pin));
+      return rpc("tuckbook_action", {
+        p_request: command,
+        p_user: actor,
+        p_guest_hash: proof,
+        p_address: address,
+      });
+    }
+    if (action === "guest") {
+      check(guest, 401, "invalid_session");
+      // Only trust the single address set by the managed Cloudflare ingress.
+      // Never use a caller-supplied X-Forwarded-For chain or a JSON field.
+      const address = req.headers.get("cf-connecting-ip");
+      check(
+        address && /^[0-9a-f:.]{2,45}$/i.test(address),
+        503,
+        "no_trusted_ip",
+      );
+      check(typeof data.pin === "string" && /^\d{4}$/.test(data.pin));
+      check(
+        typeof data.name === "string" &&
+          data.name.trim().length > 0 &&
+          data.name.length <= 80,
+      );
+      return rpc("photo_guest", {
+        p_invite: id(data.inviteCode),
+        p_pin: data.pin,
+        p_address: address,
+        p_token_hash: await digest(guest),
+        p_name: data.name.trim(),
+      });
+    }
+    check(
+      action === "get" ||
+        action === "reserve" ||
+        action === "complete" ||
+        action === "cancel",
+    );
+    check(!(guest && action === "get"), 403, "forbidden");
+    const eventId = id(data.eventId),
+      photoId = id(data.photoId);
+    const actor = {
+      p_event: eventId,
+      p_photo: photoId,
+      p_user: guest ? null : await session(req),
+      p_token_hash: guest ? await digest(guest) : null,
+    };
+    const slot = (p_action: string, extra: Fields = {}) =>
+      rpc("photo_slot", { ...actor, p_action, ...extra });
+    if (action === "get") {
+      check(data.variant === "full" || data.variant === "thumb");
+      const row = await slot("get");
+      return {
+        url: await sign("GET", row[data.variant], 60, {}),
+        expiresIn: 60,
+      };
+    }
+    if (action === "reserve") {
+      const size = Number(data.bytes),
+        thumb = Number(data.thumbBytes);
+      check(
+        Number.isInteger(size) &&
+          size === data.bytes &&
+          size >= 1 &&
+          size <= 4194304,
+      );
+      check(
+        Number.isInteger(thumb) &&
+          thumb === data.thumbBytes &&
+          thumb >= 1 &&
+          thumb <= 524288,
+      );
+      const row = await slot("reserve", {
+        p_bytes: size,
+        p_thumb_bytes: thumb,
+      });
+      if (row.state === "complete") return row;
+      const expiresIn = Math.min(
+        120,
+        Math.floor((Date.parse(row.expiresAt) - Date.now()) / 1000),
+      );
+      check(expiresIn > 0, 409, "stale");
+      const put = (file: string, n: number) =>
+        sign("PUT", "pending/" + row.prefix + file, expiresIn, writeHeaders(n));
+      return {
+        state: "pending",
+        attempt: row.attempt,
+        expiresAt: row.expiresAt,
+        expiresIn,
+        full: await put("full.jpg", size),
+        thumb: await put("thumb.jpg", thumb),
+        headers: { "Content-Type": "image/jpeg", "If-None-Match": "*" },
+      };
+    }
+    const lease = { p_attempt: id(data.attempt) };
+    if (action === "cancel") return slot("cancel", lease);
+    const row = await slot("inspect", lease);
+    if (row.state === "complete") return row;
+    const full = row.prefix + "full.jpg",
+      thumb = row.prefix + "thumb.jpg";
+    try {
+      const image = await staged(full, row.bytes, 2048);
+      const small = await staged(thumb, row.thumbBytes, 300);
+      await publish(full, image.bytes);
+      await publish(thumb, small.bytes);
+      return await slot("finish", {
+        ...lease,
+        p_ratio: image.width / image.height,
+      });
+    } catch (error) {
+      // Missing uploads can be retried. Invalid immutable objects need a new attempt.
+      if (error instanceof Failure && [413, 422].includes(error.status))
+        await slot("cancel", lease);
+      throw error;
+    }
+  }
+
+  return async (req: Request) => {
+    const origin = req.headers.get("origin");
+    const headers = new Headers({
+      "Cache-Control": "no-store",
+      Vary: "Origin",
+    });
+    if (origin !== null) {
+      if (origin === "null" || !origins.includes(origin))
+        return new Response(null, { status: 403, headers });
+      headers.set("Access-Control-Allow-Origin", origin);
+      headers.set("Access-Control-Allow-Methods", "POST, OPTIONS");
+      headers.set(
+        "Access-Control-Allow-Headers",
+        "authorization, apikey, content-type, x-guest-token, x-client-info",
+      );
+    }
+    if (req.method === "OPTIONS")
+      return new Response(null, { status: 204, headers });
+    try {
+      return Response.json(await handle(req), { headers });
+    } catch (error) {
+      const failure =
+        error instanceof Failure ? error : new Failure(502, "unavailable");
+      if (failure.status === 429) headers.set("Retry-After", "900");
+      return Response.json(
+        { error: failure.message },
+        { status: failure.status, headers },
+      );
+    }
+  };
+}

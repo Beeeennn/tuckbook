@@ -1,0 +1,68 @@
+# Tuckbook
+
+For the online beta, follow the [Task 1.4 cloud setup and two-phone check](supabase/TASK-1.4.md). The standalone files below always use the demo.
+
+Tuckbook’s first milestone is a working local demo. Open **Tuckbook.html** in Edge or Chrome on the desktop. The app includes sample photos and stores changes in the browser’s IndexedDB. No installation, payment or sign-in is required. Keep the file at the same path and use the same browser profile to return to your data. Clearing browser storage removes the demo data.
+
+## Try it
+
+Swipe the bottom **Your events** strip sideways to browse your Polaroid cards. Tap the heading or swipe it down to see more of the map. Tap again or swipe up to expand it. On desktop, use the mouse wheel over the strip or the arrow buttons when there are more cards. The filter button opens search on smaller screens.
+
+1. Open **Amalfi days**. Select a photo, mark it as your favourite and check the event and scrapbook covers. Exclude a second photo and find it at the end of Explore.
+2. Open **My scrapbook**. Turn to a page, try a different template, swap photos, add a caption and export a post or story. The cover and all personal edits belong to the current profile.
+3. Open **Barcelona weekend** to try an open, free event. Add a photo, frame it, and use the three-dot menu to close uploads. Buy a simulated pass to see the limit change to 120.
+4. Use **Invite** and **Open invitation**. The initial PIN is **2468**. Add photos as a guest, then claim them with a new demo profile. In the standalone file, invitation links only work against the same browser storage on this device.
+5. Select the avatar to switch between Mia (host), Leo (contributor) and Ivy (viewer). Try dark mode, the empty-account flow or the simulated clock. Reset demo replaces all demo events and discards queued uploads.
+6. Under **Settings → Map pins**, use plain pins or choose a separate photo per event. The choice is private to the current profile. Drag to pan, pinch or scroll to zoom and use the target button to fit all events.
+7. To pinpoint an event, enter a street address or postcode in the event editor. **Find address or postcode** sends the location fields to [Photon](https://github.com/komoot/photon/blob/master/docs/api-v1.md) when selected. Choose a result to move the pin. Without an internet connection, enter coordinates or place the pin manually. Typing the address alone leaves the existing pin in place. App members see the saved location. Guest uploads omit it.
+8. In the empty account, use **Add up to 2 past memories**. For places outside the offline city list, enter the city and country, then use the map picker or supply approximate coordinates.
+9. Use **Settings → Plans & usage** to simulate a subscription. Each account gets two free events per UTC calendar month. Plus (£4.99/year) unlocks manual editing, all templates and fonts, and watermark-free HD exports across events. Pro (£11.99/year) adds two 120-photo event credits per month. An Event Pass (£1.99) upgrades one event for everyone. Switch back to Free to test expiry. Saved projects and upgraded events stay available.
+
+Use sample data. The account switcher intentionally allows anyone with access to the demo to impersonate a member. Sign-in providers, email codes, purchases, restores, notifications and the print interest list are local simulations. The example support address is a placeholder. The atlas is approximate and intended for browsing memories. The browser uses its installed image decoders, so convert HEIC first if your browser cannot open it. Wi-Fi-only uploads wait when network type is unavailable.
+
+## Worldwide atlas
+
+Use the globe button to see the whole world and the target button to return to your events. More names appear as you zoom in. The home map and event editor share the same offline country and city labels. The atlas is generalised, so very small islands, minor settlements and street details may be absent. Camera framing and label collisions affect which names fit on screen.
+
+The offline data in `src/data/` combines the following sources.
+
+- [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/) boundaries via the [Folium world dataset](https://github.com/python-visualization/folium/blob/main/examples/data/world-countries.json), rounded and converted to SVG paths. Canada uses a simplified outline and the shared US border.
+- US state lines are derived from matching edges in [PublicaMundi’s US state polygons](https://github.com/PublicaMundi/MappingAPI/blob/master/data/geojson/us-states.json). The [Natural Earth lake polygons](https://github.com/nvkelso/natural-earth-vector/blob/master/geojson/ne_110m_lakes.geojson) supply the Great Lakes. State lines appear as you zoom in and are approximate.
+- [SimpleMaps World Cities](https://simplemaps.com/data/world-cities) via [Harry Wang’s city data](https://github.com/harrywang/world-cities), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Selected, rounded, deduplicated and combined with additional places.
+- [Google DSPL country positions](https://github.com/google/dspl/blob/master/samples/google/canonical/countries.csv), [country and capital locations](https://github.com/katerinaSo/countries_cities_data/blob/main/country-capitals.csv) and [IANA time zone reference locations](https://data.iana.org/time-zones/tzdb/zone.tab), with adjustments for label placement.
+
+## Shared local service
+
+Use Node 22.24 or compatible with TypeScript stripping. The included workspace has the root packages locally. In a fresh checkout run `npm install` first.
+
+```powershell
+npm.cmd run dev
+```
+
+Open http://127.0.0.1:4173 in two browsers or browser profiles. Use the account switcher to choose different members. This mode stores data in `.local/demo.json`, separate from the standalone file. The server listens on loopback. Keep it local. Anyone who can reach it has demo access. It is unsuitable for deployment or private personal images.
+
+## iOS and Android project
+
+`mobile/` contains an Expo Router project with native device maps, image selection and conversion, connectivity signals, file sharing and camera roll saving. A WebView loads the shared React screens from the demo service. Use the extra map control to open the device map. The foreground upload queue uses IndexedDB in the shared screens.
+
+Start the shared service, then use another terminal with registry access.
+
+```powershell
+Set-Location mobile
+npm.cmd install
+npx.cmd expo install --check
+npm.cmd run android
+```
+
+The Android emulator uses `http://10.0.2.2:4173` and the iOS simulator uses `http://127.0.0.1:4173`. Use `EXPO_PUBLIC_DEMO_URL` for a different trusted development endpoint, without a trailing slash. Use a compatible Expo development client. Device networking, OS permissions and maps require native validation. The mobile dependency installation and simulator builds could not be verified in the offline build environment.
+
+## Build and verification
+
+- `npm.cmd run build` checks strict TypeScript for the shared application and creates `dist/`.
+- `npm.cmd run standalone` regenerates Tuckbook.html from the same sources and embedded sample photography.
+- `npm.cmd test` exercises membership, allocation, purchase and privacy rules.
+- `npm.cmd run verify` rebuilds both browser versions and runs domain and browser tests. Playwright requires Chromium. Use `npx.cmd playwright install chromium` if needed or set `CHROME_PATH` to an available executable. Browser tests use the same demo dispatcher through Playwright routing and open the actual standalone file. They do not exercise live HTTP transport.
+
+## Release work
+
+Follow the production phase of [the specification](instructions/scrapbooking-app-v1-specification.md). Before inviting testers, complete the [cloud deployment and two-phone test](supabase/TASK-1.4.md). Use [the technical roadmap](ROADMAP-CODEX.md) for scheduled retention, billing, moderation and native testing. The demo dispatcher and JSON store remain local testing tools.

@@ -1,0 +1,309 @@
+.projectBar,
+.projectBar button,
+.workshop .row,
+.workshop .bar {
+  gap: 7px;
+}
+.projectBar {
+  display: flex;
+  align-items: center;
+  margin: -8px 0 16px;
+  flex-wrap: wrap;
+}
+.projectBar button,
+.artTools button {
+  border: 1px solid var(--line);
+  background: var(--card);
+  padding: 10px 13px;
+  color: var(--green);
+  border-radius: 12px;
+}
+.projectBar button:last-child {
+  margin-left: auto;
+}
+.eventChoices {
+  display: grid;
+  max-height: 40dvh;
+  overflow: auto;
+  gap: 5px;
+}
+.eventChoices button,
+.projectEntry button:first-child {
+  text-align: left;
+  justify-content: flex-start;
+  padding: 8px;
+  border-radius: 12px;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.eventChoices img {
+  width: 46px;
+  height: 46px;
+  border: 3px solid white;
+  box-shadow: 0 1px 5px #0002;
+  transform: rotate(-3deg);
+}
+.eventChoices button[aria-pressed="true"],
+.eventChoices button:hover {
+  background: var(--soft);
+}
+.eventChoices span {
+  flex: 1;
+}
+.eventChoices button[aria-pressed="true"] svg {
+  color: var(--accent);
+}
+dialog.wide:has(.workshop) {
+  width: min(1070px, 98vw);
+  max-height: 98dvh;
+  border-radius: 18px;
+  overflow: hidden;
+}
+dialog:has(.workshop) > section {
+  padding: 18px 22px;
+  gap: 10px;
+}
+dialog:has(.workshop) > section > .row {
+  position: absolute;
+  right: 18px;
+  top: 20px;
+}
+dialog:has(.workshop) > section > .row h2 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.workshop {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+}
+.projectHeader {
+  padding-right: 44px;
+}
+.projectHeader input:not([type="checkbox"]) {
+  font: bold 23px Georgia;
+  border: 1px solid transparent;
+  background: transparent;
+  padding: 5px 7px;
+}
+.projectHeader input:hover,
+.projectHeader input:focus {
+  border-color: var(--line);
+}
+.projectHeader button {
+  white-space: nowrap;
+  flex: none;
+}
+.workGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 36%);
+  gap: 20px;
+  min-height: 0;
+}
+.workStage,
+.workTools,
+.inspector {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.workStage {
+  border-radius: 16px;
+  background:
+    radial-gradient(var(--line) 1px, transparent 1px) 0 0 / 15px 15px,
+    var(--soft);
+  align-items: center;
+  padding: 12px 16px;
+  justify-content: space-between;
+}
+.workStage canvas {
+  display: block;
+  width: min(100%, max(170px, calc((96dvh - 230px) * 0.8)));
+  aspect-ratio: 4/5;
+  box-shadow: 0 4px 18px #31231621;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.workNav,
+.editHistory {
+  width: 100%;
+}
+.workNav select {
+  max-width: 330px;
+  text-align: center;
+  text-overflow: ellipsis;
+  padding: 9px;
+}
+.workTools {
+  max-height: calc(96dvh - 100px);
+  overflow: auto;
+  padding: 4px 8px 16px 0;
+  overscroll-behavior: contain;
+}
+.workTools > .row > .soft {
+  flex: 1;
+  white-space: nowrap;
+  padding: 8px 5px;
+}
+.artTools {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.artTools button {
+  font-size: 13px;
+  padding: 10px 1px;
+  gap: 5px;
+}
+.artTools button[aria-pressed="false"] svg {
+  color: var(--accent);
+}
+@media (max-width: 390px), (min-width: 721px) and (max-width: 810px) {
+  .artTools button {
+    flex-direction: column;
+  }
+}
+.artTools button:hover,
+.projectBar button:hover {
+  border-color: var(--accent);
+}
+.workshop button[aria-pressed="true"] {
+  color: var(--paper);
+  background: var(--green);
+}
+.workshop textarea {
+  resize: vertical;
+  background: var(--card);
+  font: inherit;
+  font-size: 15px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  color: var(--ink);
+  border-radius: 10px;
+}
+.inspector {
+  background: var(--soft);
+  padding: 12px;
+  border-radius: 13px;
+}
+.inspector label,
+.colourControl {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.workshop input[type="range"] {
+  margin: 0;
+  padding: 0;
+}
+.workshop .colourControl input[type="color"] {
+  padding: 1px;
+  width: 36px;
+  height: 32px;
+  border-radius: 8px;
+  margin: 0;
+}
+.workshop .danger,
+.projectEntry .danger {
+  color: var(--accent);
+}
+@media (max-width: 720px) {
+  .projectBar {
+    gap: 4px;
+  }
+  .projectBar button {
+    font-size: 12px;
+    gap: 3px;
+    padding: 10px 6px;
+  }
+  dialog.wide:has(.workshop) {
+    max-height: 100dvh;
+    height: 100dvh;
+    width: 100vw;
+    max-width: 100vw;
+    border-radius: 0;
+  }
+  dialog:has(.workshop) > section {
+    padding: 8px 10px;
+    height: 100%;
+  }
+  dialog:has(.workshop) > section > .row {
+    top: 10px;
+    right: 9px;
+  }
+  .workshop {
+    height: 100%;
+    gap: 8px;
+  }
+  .projectHeader input:not([type="checkbox"]) {
+    font-size: 19px;
+  }
+  .projectHeader button {
+    padding: 8px 11px;
+  }
+  .workGrid {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .workStage {
+    padding: 5px 10px 9px;
+    gap: 6px;
+  }
+  .workStage canvas {
+    width: min(93%, 37dvh);
+  }
+  .workNav .icon {
+    width: 34px;
+    height: 34px;
+  }
+  .workNav select {
+    padding: 6px;
+    font-size: 14px;
+  }
+  .editHistory small {
+    font-size: 12px;
+  }
+  .workTools {
+    flex: 1;
+    padding: 0 4px 24px;
+    gap: 11px;
+  }
+  .artTools {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .artTools button {
+    font-size: 12px;
+  }
+}
+@media (max-width: 375px) {
+  .projectBar button svg {
+    display: none;
+  }
+  .projectBar button {
+    font-size: 11px;
+  }
+}
+@media (max-height: 550px) {
+  dialog.wide:has(.workshop) {
+    overflow: auto;
+  }
+  .workGrid {
+    display: block;
+  }
+  .workTools {
+    max-height: none;
+  }
+  .workStage {
+    margin-bottom: 15px;
+  }
+  .workStage canvas {
+    width: min(70%, 290px);
+  }
+}
