@@ -38,7 +38,7 @@ export type Member = {
   guest?: boolean;
 };
 export type Photo = { id: string; owner: string; url: string; thumb: string };
-export type Style = { x: number; y: number; caption: string };
+export type Style = { x: number; y: number; zoom?: number; caption: string };
 export type PostDraft = {
   layout: "Postcard" | "Mosaic" | "Single";
   photos?: string[];
@@ -71,7 +71,11 @@ export type EventData = Details & {
   links: string[];
   book: Book;
 };
-export type UploadEvent = { uploaded?: number } & Pick<
+export type UploadEvent = {
+  uploaded?: number;
+  claimCode?: string;
+  ownPhotos?: { id: string; createdAt: string }[];
+} & Pick<
   EventData,
   | "id"
   | "title"

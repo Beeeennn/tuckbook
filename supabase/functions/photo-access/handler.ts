@@ -1,12 +1,14 @@
 import { cleanJpeg } from "../_shared/jpeg.ts";
 
 export type Sign = (
-  method: "GET" | "PUT",
+  method: "GET" | "PUT" | "DELETE",
   key: string,
   seconds: number,
   headers: Record<string, string>,
 ) => Promise<string>;
 export type Settings = {
+  preBeta?: boolean;
+  claimSecret?: string;
   origins: string[];
   supabase: string;
   publicKey: string;
@@ -79,6 +81,25 @@ const writeHeaders = (size: number) => ({
 export function photoAccess(settings: Settings) {
   const { origins, supabase, publicKey, serviceKey, sign } = settings;
   const request = settings.request ?? fetch;
+  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  async function codeHash(code: string) {
+    const encoder = new TextEncoder();
+    const key = await crypto.subtle.importKey(
+      "raw",
+      encoder.encode(settings.claimSecret || serviceKey),
+      { name: "HMAC", hash: "SHA-256" },
+      false,
+      ["sign"],
+    );
+    const result = await crypto.subtle.sign(
+      "HMAC",
+      key,
+      encoder.encode("tuckbook-claim-v1:" + code),
+    );
+    return Array.from(new Uint8Array(result), (b) =>
+      b.toString(16).padStart(2, "0"),
+    ).join("");
+  }
   async function rpc(
     name: "photo_guest" | "photo_slot" | "tuckbook_action",
     params: Fields,
@@ -177,12 +198,46 @@ export function photoAccess(settings: Settings) {
     );
     if (action === "guestStatus") {
       check(guest, 401, "invalid_session");
-      return rpc("tuckbook_action", {
+      const raw = Array.from(
+        crypto.getRandomValues(new Uint8Array(8)),
+        (b) => alphabet[b % 32],
+      ).join("");
+      const status = await rpc("tuckbook_action", {
         p_request: { type: "guestStatus", event: id(data.eventId) },
         p_user: null,
         p_guest_hash: await digest(guest),
+        p_code_hash: await codeHash(raw),
         p_address: null,
       });
+      if (status.issued && status.guest?.uploaded > 0)
+        status.guest.claimCode = "TB-" + raw.slice(0, 4) + "-" + raw.slice(4);
+      return { guest: status.guest };
+    }
+    if (action === "deletePhoto") {
+      const row = await rpc("tuckbook_action", {
+        p_request: {
+          type: "deletePhoto",
+          event: id(data.eventId),
+          id: id(data.photoId),
+        },
+        p_user: guest ? null : await session(req),
+        p_guest_hash: guest ? await digest(guest) : null,
+        p_address: null,
+      });
+      await Promise.all(
+        [row.full, row.thumb].map(async (key) => {
+          const response = await request(await sign("DELETE", key, 60, {}), {
+            method: "DELETE",
+            redirect: "error",
+          });
+          check(
+            response.ok || response.status === 404,
+            502,
+            "storage_unavailable",
+          );
+        }),
+      );
+      return { deleted: true };
     }
     if (action === "member") {
       check(!guest, 401, "invalid_session");
@@ -191,22 +246,37 @@ export function photoAccess(settings: Settings) {
       check(
         command &&
           typeof command.type === "string" &&
-          command.type !== "guestStatus",
+          command.type !== "guestStatus" &&
+          command.type !== "deletePhoto",
       );
       let address = null,
         proof = null;
+      let manual = null;
       if (command.type === "claim") {
-        check(typeof data.proof === "string", 401, "invalid_session");
-        proof = await digest(data.proof);
+        const token = data.guestSessionToken ?? data.proof;
+        check(
+          (typeof token === "string") !== (typeof data.claimCode === "string"),
+          401,
+          "invalid_session",
+        );
+        if (typeof token === "string") proof = await digest(token);
+        else {
+          const code = String(data.claimCode)
+            .trim()
+            .toUpperCase()
+            .replace(/[-\s]/g, "")
+            .replace(/^TB(?=.{8}$)/, "");
+          manual = await codeHash(code.length === 8 ? code : "invalid");
+        }
       }
-      if (command.type === "join") {
+      if (command.type === "join" || command.type === "claim") {
         address = req.headers.get("cf-connecting-ip");
         check(
           address && /^[0-9a-f:.]{2,45}$/i.test(address),
           503,
           "no_trusted_ip",
         );
-        id(command.id);
+        if (command.type === "join") id(command.id);
       }
       if (
         command.type === "create" ||
@@ -214,9 +284,14 @@ export function photoAccess(settings: Settings) {
       )
         check(typeof command.pin === "string" && /^\d{4}$/.test(command.pin));
       return rpc("tuckbook_action", {
-        p_request: command,
+        p_request:
+          command.type === "claim"
+            ? { type: "claim", event: command.event ? id(command.event) : null }
+            : command,
         p_user: actor,
         p_guest_hash: proof,
+        p_code_hash: manual,
+        p_pre_beta: settings.preBeta === true,
         p_address: address,
       });
     }

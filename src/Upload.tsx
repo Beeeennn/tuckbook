@@ -1,3 +1,5 @@
+import { store } from "./uploadStore";
+import { centred, CropFrame } from "./CropFrame";
 import { native, post } from "./native";
 import { cloud, cancelUpload } from "./cloud";
 import { useState, useEffect, useRef } from "react";
@@ -14,19 +16,6 @@ type Pending = {
   retryAt?: number;
   attempts?: number;
 };
-function store(mode: IDBTransactionMode): Promise<IDBObjectStore> {
-  return new Promise((ok, no) => {
-    const r = indexedDB.open("tuckbook", 1);
-    r.onupgradeneeded = () =>
-      r.result.createObjectStore("uploads", { keyPath: "key" });
-    r.onerror = () => no(r.error);
-    r.onsuccess = () => {
-      const tx = r.result.transaction("uploads", mode);
-      tx.oncomplete = () => r.result.close();
-      ok(tx.objectStore("uploads"));
-    };
-  });
-}
 export async function purge(actor?: string) {
   const db = await store("readwrite");
   if (!actor) {
@@ -131,8 +120,7 @@ export function Upload({
 }) {
   const [files, set] = useState<string[]>([]),
     [ratio, crop] = useState(1),
-    [x, pan] = useState(50),
-    [y, tilt] = useState(50),
+    [frame, reframe] = useState(centred),
     [busy, wait] = useState(false);
   const m = e.members.find((m) => m.id === actor)!;
   useEffect(() => {
@@ -149,14 +137,16 @@ export function Upload({
   function clear(n: number) {
     files.slice(0, n).forEach(URL.revokeObjectURL);
     set(files.slice(n));
-    pan(50);
-    tilt(50);
+    reframe(centred);
   }
   async function add(n: number) {
     wait(true);
     try {
       for (const file of files.slice(0, n))
-        await queue.put(e.id, await processPhoto(file, ratio, x, y));
+        await queue.put(
+          e.id,
+          await processPhoto(file, ratio, frame.x, frame.y, frame.zoom),
+        );
       clear(n);
     } catch {
       alert("Cannot process this image. Try a JPEG, PNG or WebP file.");
@@ -220,10 +210,11 @@ export function Upload({
       ))}
       {files.length > 0 && (
         <Modal title="Frame your photo" close={() => clear(files.length)}>
-          <img
-            className="crop"
-            style={{ aspectRatio: ratio, objectPosition: x + "% " + y + "%" }}
+          <CropFrame
+            key={files[0]}
             src={files[0]}
+            ratio={ratio}
+            onFrame={reframe}
           />
           <div className="bar">
             {[1, 0.75, 4 / 3].map((r, i) => (
@@ -236,22 +227,6 @@ export function Upload({
               </button>
             ))}
           </div>
-          <label>
-            Horizontal
-            <input
-              type="range"
-              value={x}
-              onChange={(ev) => pan(+ev.target.value)}
-            />
-          </label>
-          <label>
-            Vertical
-            <input
-              type="range"
-              value={y}
-              onChange={(ev) => tilt(+ev.target.value)}
-            />
-          </label>
           <button className="primary" disabled={busy} onClick={() => add(1)}>
             Add photo
           </button>

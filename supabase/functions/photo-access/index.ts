@@ -46,6 +46,8 @@ const sign: Sign = async (method, key, seconds, headers) => {
 };
 Deno.serve(
   photoAccess({
+    preBeta: Deno.env.get("PRE_BETA")?.toLowerCase() === "true",
+    claimSecret: Deno.env.get("CLAIM_CODE_SECRET"),
     origins: required("APP_ORIGINS")
       .split(",")
       .map((s) => s.trim()),

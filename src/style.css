@@ -17,10 +17,17 @@
   --road: #fffaf0;
   --water: #b6d7da;
   --shore: #eaf0dc;
-  --head: 82px;
+  --top-inset: env(safe-area-inset-top, 0px);
+  --head: calc(82px + var(--top-inset));
+  --paper-image:
+    linear-gradient(rgb(255 249 234 / 79%), rgb(255 249 234 / 79%)),
+    url("./data/paper.jpg");
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
+  --paper-image:
+    linear-gradient(rgb(22 34 31 / 93%), rgb(22 34 31 / 93%)),
+    url("./data/paper.jpg");
   --ink: #faf6e9;
   --green: #addac5;
   --muted: #aab9b1;
@@ -818,10 +825,6 @@ body:has(dialog[open]) .toast {
   max-height: 58vh;
   object-fit: contain;
 }
-.crop {
-  width: min(320px, 100%);
-  align-self: center;
-}
 .member {
   border-bottom: 1px solid var(--line);
   padding: 8px 0;
@@ -998,7 +1001,7 @@ body:has(dialog[open]) .toast {
 }
 @media (max-width: 720px) {
   :root {
-    --head: 66px;
+    --head: calc(66px + var(--top-inset));
   }
   .logo {
     font-size: 27px;
@@ -1315,15 +1318,21 @@ summary {
   transform: rotate(180deg);
 }
 .eventTray .cards:not([hidden]) {
-  display: flex;
-  gap: 18px;
-  flex: none;
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(min(100%, var(--print-width)), 1fr)
+  );
+  gap: 14px;
   padding: 10px 26px 18px;
-  overflow-x: auto;
-  overflow-y: hidden;
-  overscroll-behavior-x: contain;
-  scroll-snap-type: x proximity;
-  scroll-padding-inline: 26px;
+  max-height: min(36dvh, 265px);
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+.eventTray .empty {
+  grid-column: 1/-1;
 }
 .eventTray .empty {
   padding: 6px 0 12px;
@@ -1339,7 +1348,9 @@ summary {
   flex: 0 0 var(--print-width);
   min-width: 0;
   scroll-snap-align: start;
-  width: var(--print-width);
+  width: 100%;
+  max-width: 215px;
+  justify-self: center;
   padding: 8px 8px 11px;
   border: 1px solid var(--line);
   border-radius: 3px;
@@ -1505,5 +1516,167 @@ summary {
   }
   .logo {
     font-size: 24px;
+  }
+}
+
+html,
+body,
+#root {
+  max-width: 100%;
+  overflow-x: clip;
+}
+body {
+  min-height: 100dvh;
+}
+body,
+header,
+.eventTray,
+.list aside {
+  background-color: var(--paper);
+  background-image: var(--paper-image);
+  background-size: 960px auto;
+}
+header {
+  padding-top: var(--top-inset);
+}
+.center {
+  padding-top: calc(6vh + var(--top-inset));
+}
+dialog:has(.workshop),
+dialog:not(.wide),
+.cards,
+.panel,
+.pinChoices {
+  overflow-x: hidden;
+}
+.panel,
+.member,
+.planSummary,
+.event h1,
+.event p {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.claimCode {
+  font:
+    700 1.25rem ui-monospace,
+    monospace;
+  letter-spacing: 0.08em;
+}
+.framing {
+  width: 100%;
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.cropFrame {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  background: #21332e;
+  box-shadow: 0 0 0 5px #20302924;
+  border-radius: 2px;
+}
+.cropFrame:active {
+  cursor: grabbing;
+}
+.cropFrame img {
+  position: absolute;
+  max-width: none;
+  max-height: none;
+  object-fit: cover;
+  pointer-events: none;
+}
+.cropGuides {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 1px #ffffffad;
+}
+.cropGuides:before,
+.cropGuides:after {
+  content: "";
+  position: absolute;
+  inset: 0 33.333%;
+  border-inline: 1px solid #ffffff8c;
+}
+.cropGuides:after {
+  inset: 33.333% 0;
+  border-inline: none;
+  border-block: 1px solid #ffffff8c;
+}
+.cropGuides i {
+  position: absolute;
+  width: 21px;
+  height: 21px;
+  border: solid white;
+  border-width: 4px 0 0 4px;
+  filter: drop-shadow(0 0 2px #0007);
+}
+.cropGuides i:nth-child(2) {
+  right: 0;
+  transform: rotate(90deg);
+}
+.cropGuides i:nth-child(3) {
+  right: 0;
+  bottom: 0;
+  transform: rotate(180deg);
+}
+.cropGuides i:last-child {
+  bottom: 0;
+  transform: rotate(270deg);
+}
+.framing button:not(.link) {
+  height: 40px;
+  width: 40px;
+  background: var(--soft);
+  border-radius: 50%;
+  font-size: 21px;
+}
+.framing output {
+  width: 4ch;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.framing small {
+  text-align: center;
+}
+@media (max-width: 720px) {
+  :root {
+    --top-inset: max(env(safe-area-inset-top, 0px), 8px);
+  }
+  .eventTray .cards:not([hidden]) {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 129px), 1fr));
+    max-height: min(35dvh, 222px);
+  }
+  .strip {
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+  dialog:has(.workshop) > section {
+    padding-top: calc(8px + var(--top-inset));
+    padding-bottom: max(8px, env(safe-area-inset-bottom, 0px));
+  }
+  dialog:has(.workshop) > section > .row {
+    top: calc(10px + var(--top-inset));
+  }
+  .list .cards {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
+  }
+  .framing + .bar {
+    gap: 5px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .framing + .bar button {
+    padding-inline: 11px;
+  }
+  .projectBar,
+  .planSummary .row {
+    flex-wrap: wrap;
   }
 }

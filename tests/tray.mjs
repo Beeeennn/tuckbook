@@ -46,14 +46,19 @@ try {
     assert((await height()) > start + 100);
     await toggle.click();
   }
-  assert(await rail.evaluate((el) => el.scrollWidth > el.clientWidth));
-  await rail.evaluate((el) => (el.scrollLeft = el.scrollWidth));
+  assert(
+    await rail.evaluate(
+      (el) =>
+        el.scrollWidth <= el.clientWidth && el.scrollHeight > el.clientHeight,
+    ),
+  );
+  await rail.evaluate((el) => (el.scrollTop = el.scrollHeight));
   await p.waitForTimeout(300);
-  const saved = await rail.evaluate((el) => el.scrollLeft);
+  const saved = await rail.evaluate((el) => el.scrollTop);
   await rail.locator(".card").last().click();
   await click("Your events");
   await p.waitForTimeout(250);
-  assert(Math.abs(saved - (await rail.evaluate((el) => el.scrollLeft))) < 5);
+  assert(Math.abs(saved - (await rail.evaluate((el) => el.scrollTop))) < 5);
   await toggle.tap();
   await click("List");
   assert.equal(await p.locator(".list .card").count(), 6);

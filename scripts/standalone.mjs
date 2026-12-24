@@ -12,6 +12,7 @@ const bundle = await build({
     "import.meta.env.VITE_USE_CLOUD": "false",
   },
   build: {
+    assetsInlineLimit: 600000,
     cssCodeSplit: false,
     write: false,
     rollupOptions: { output: { format: "iife", inlineDynamicImports: true } },

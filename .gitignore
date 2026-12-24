@@ -3,7 +3,9 @@ dist/
 dist-cloud/
 .local/
 .expo/
+.wrangler/
 .env*
 supabase/.temp/
 *.log
 test-results/
+instructions/

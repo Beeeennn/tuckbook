@@ -1,4 +1,4 @@
--- Run as postgres in SQL Editor on a development project after all four migrations.
+-- Run as postgres in SQL Editor on a development project after all migrations, including guest claims.
 -- Exercise real grants, membership, privacy, retry and claim transitions in a rollback.
 begin;
 set local plpgsql.check_asserts=on;
@@ -10,7 +10,7 @@ insert into auth.users(id) values
 do $$
 begin
   assert not has_function_privilege('anon','public.tuckbook_view()','execute');
-  assert not has_function_privilege('authenticated','public.tuckbook_action(uuid,jsonb,text,inet)','execute');
+  assert not has_function_privilege('authenticated','public.tuckbook_action(uuid,jsonb,text,inet,boolean,text)','execute');
   assert not has_column_privilege('authenticated','public.events','viewer_invite','select');
 end;
 $$;
@@ -50,17 +50,16 @@ begin
   assert public.photo_guest(invitation,'0135','192.0.2.98',proof,'Guest')->>'eventId'=ev::text;
   result:=public.photo_slot('reserve',ev,p,null,proof,12,10);
   claim:=jsonb_build_object('type','claim','event',ev);
-  assert public.tuckbook_action(a,claim,proof,null)->>'error'='pending';
+  assert public.tuckbook_action(a,claim,proof,'192.0.2.81')->>'error'='pending';
   assert public.photo_slot('finish',ev,p,null,proof,null,null,(result->>'attempt')::uuid,1)->>'state'='complete';
   select id,remaining_slots into seat,places from public.event_members where event_id=ev and guest_session_id is not null;
-  assert public.tuckbook_action(a,claim,repeat('e',64),null)->>'error'='forbidden';
-  for i in 1..2 loop
-    assert public.tuckbook_action(a,claim,proof,null)->>'eventId'=ev::text;
-  end loop;
+  assert public.tuckbook_action(a,claim,repeat('e',64),'192.0.2.81')->>'error'='forbidden';
+  assert public.tuckbook_action(a,claim,proof,'192.0.2.81')->>'eventId'=ev::text;
+  assert public.tuckbook_action(a,claim,proof,'192.0.2.81')->>'error'='forbidden';
   assert (select count(*) from public.event_members where event_id=ev)=3;
   assert (select remaining_slots from public.event_members where id=seat and user_id=a)=places;
   assert (select uploaded_by=a and guest_session_id is null from public.photos where id=p);
-  assert public.tuckbook_action(v,claim,proof,null)->>'error'='forbidden';
+  assert public.tuckbook_action(v,claim,proof,'192.0.2.81')->>'error'='forbidden';
   assert public.tuckbook_action(null,jsonb_build_object('type','guestStatus','event',ev),proof,null)->>'error'='forbidden';
   assert public.photo_slot('reserve',ev,gen_random_uuid(),null,proof,12,10)->>'error'='forbidden';
   perform public.tuckbook_action(a,jsonb_build_object('type','book','event',ev,
@@ -72,7 +71,7 @@ begin
   -- An existing viewer claims another guest seat, gaining contributor access without duplication.
   proof:=repeat('c',64);
   assert public.photo_guest(invitation,'0135','192.0.2.99',proof,'Viewer on web')->>'eventId'=ev::text;
-  assert public.tuckbook_action(v,claim,proof,null)->>'eventId'=ev::text;
+  assert public.tuckbook_action(v,claim,proof,'192.0.2.81')->>'eventId'=ev::text;
   assert (select count(*) from public.event_members where event_id=ev)=3;
   assert (select role from public.event_members where event_id=ev and user_id=v)='contributor';
 end;

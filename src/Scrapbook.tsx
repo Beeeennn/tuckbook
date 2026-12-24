@@ -1,4 +1,5 @@
-import {PhotoImage} from "./PhotoImage";
+import { CropFrame } from "./CropFrame";
+import { PhotoImage } from "./PhotoImage";
 import { native, post } from "./native";
 import { useEffect, useRef, useState } from "react";
 import { cover, type EventData, type Book, type Photo } from "./domain";
@@ -64,6 +65,12 @@ export function Scrapbook({
       page,
       fav?.id,
     ]);
+  const frame = photo
+    ? bookSheet(e, page, current).items.find((i) => i.id === "p" + slot)
+    : undefined;
+  const pad = frame?.type === "Polaroid" ? frame.w * 0.027 : 0;
+  const captionSpace =
+    frame?.type === "Polaroid" ? 0.105 : frame?.style?.caption ? 0.14 : 0;
   useEffect(() => {
     let active = true;
     if (fav)
@@ -242,6 +249,7 @@ export function Scrapbook({
                               caption: String(form.get("caption")),
                               x: Number(form.get("x")),
                               y: Number(form.get("y")),
+                              zoom: Number(form.get("zoom")),
                             },
                           },
                         });
@@ -255,16 +263,20 @@ export function Scrapbook({
                         maxLength={48}
                         defaultValue={b.styles[photo.id]?.caption}
                       />
-                      {(["x", "y"] as const).map((a) => (
-                        <label key={a}>
-                          {a === "x" ? "Horizontal" : "Vertical"}
-                          <input
-                            type="range"
-                            name={a}
-                            defaultValue={b.styles[photo.id]?.[a] ?? 50}
-                          />
-                        </label>
-                      ))}
+                      <CropFrame
+                        src={photo.url}
+                        ratio={
+                          frame
+                            ? (frame.w - 2 * pad) /
+                              (frame.h * (1 - captionSpace) - pad)
+                            : 1
+                        }
+                        initial={{
+                          x: frame?.style?.x ?? 50,
+                          y: frame?.style?.y ?? 50,
+                          zoom: frame?.style?.zoom ?? (frame?.style ? 1.15 : 1),
+                        }}
+                      />
                       <button className="soft">Apply framing & caption</button>
                     </form>
                   )}

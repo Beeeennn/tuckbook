@@ -21,6 +21,29 @@ try {
     buffer: tagged,
   });
   await click("Portrait");
+  const crop = p.locator(".cropFrame");
+  await crop.locator("img").evaluate((img) => img.decode());
+  await crop.hover();
+  await p.mouse.wheel(0, -260);
+  await p.waitForFunction(
+    () =>
+      parseFloat(document.querySelector(".cropFrame img").style.width) > 100,
+  );
+  const before = await crop
+    .locator("img")
+    .evaluate((img) => img.style.objectPosition);
+  await p.mouse.down();
+  await p.mouse.move(
+    (await crop.boundingBox()).x + 10,
+    (await crop.boundingBox()).y + 30,
+    { steps: 6 },
+  );
+  await p.mouse.up();
+  assert.notEqual(
+    await crop.locator("img").evaluate((img) => img.style.objectPosition),
+    before,
+  );
+  assert.equal(await p.locator("dialog input[type=range]").count(), 0);
   await click("Add photo");
   await wait("Waiting to upload");
   const queued = await p.evaluate(

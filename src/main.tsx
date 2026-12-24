@@ -5,9 +5,9 @@ import {
   cloud,
   cloudApi,
   guestSecret,
-  guestKey,
   identity,
   queueOwner,
+  resumeClaim,
   remember,
   takeEvent,
   validateCloud,
@@ -39,12 +39,7 @@ import {
 import "./style.css";
 const params = new URLSearchParams(location.search);
 const viewer = cloud && inviteCode && params.has("viewer");
-const claiming =
-  cloud &&
-  inviteCode &&
-  params.has("claim") &&
-  localStorage[guestKey(inviteCode) + ":event"];
-const code = viewer || claiming ? "" : inviteCode;
+const code = viewer ? "" : inviteCode;
 const tokenKey = "guest-" + code;
 const token = code
   ? cloud
@@ -62,7 +57,7 @@ function App() {
   const [range, setRange] = useState(allDates);
   const [response, set] = useState<Reply>({ version: 0 }),
     [error, warn] = useState(""),
-    [event, setEvent] = useState(() => (cloud ? takeEvent() : "")),
+    [event, setEvent] = useState(""),
     [modal, show] = useState("");
   const [library, setLibrary] = useState(false);
   function open(id: string) {
@@ -94,10 +89,16 @@ function App() {
         result.version >= version.current &&
         ("data" in result || "guest" in result)
       ) {
+        if (cloud && result.data && !version.current) open(takeEvent());
         version.current = result.version;
         lastReadDay.current = today;
         set(result);
-        if (cloud && (action?.type === "create" || action?.type === "join"))
+        if (
+          cloud &&
+          (action?.type === "create" ||
+            action?.type === "join" ||
+            action?.type === "claimCode")
+        )
           open(takeEvent());
       }
       if (action) warn("");
@@ -168,7 +169,7 @@ function App() {
       {error}
     </div>
   );
-  if (cloud && !code && (!data || claiming)) {
+  if (cloud && !code && !data) {
     try {
       validateCloud();
     } catch (err) {
@@ -186,20 +187,7 @@ function App() {
           <p>{error || "Opening your events…"}</p>
         </main>
       );
-    return (
-      <CloudSignIn
-        profile={!!identity() && !data}
-        claim={
-          claiming
-            ? {
-                code: inviteCode,
-                event: claiming,
-                proof: guestSecret(inviteCode),
-              }
-            : undefined
-        }
-      />
-    );
+    return <CloudSignIn profile={!!identity() && !data} />;
   }
   if (code)
     return (
@@ -247,6 +235,51 @@ function App() {
               )}
               {cloud ? (
                 <>
+                  {!!g.uploaded && g.claimCode && (
+                    <div className="planSummary">
+                      <p>
+                        Uploaded! Want to manage or delete these from another
+                        device later? Save this code
+                      </p>
+                      <strong className="claimCode">{g.claimCode}</strong>
+                      <button
+                        className="soft"
+                        onClick={async () => {
+                          try {
+                            await navigator.clipboard.writeText(g.claimCode!);
+                            warn("Code copied");
+                          } catch {
+                            prompt("Copy your private claim code", g.claimCode);
+                          }
+                        }}
+                      >
+                        Copy code
+                      </button>
+                      <small>Keep it private. It works once in Settings.</small>
+                    </div>
+                  )}
+                  {g.ownPhotos?.map((p, i) => (
+                    <div className="row" key={p.id}>
+                      <span>
+                        Photo {i + 1} ·{" "}
+                        {new Date(p.createdAt).toLocaleTimeString()}
+                      </span>
+                      <button
+                        className="danger"
+                        aria-label={"Delete photo " + (i + 1)}
+                        onClick={() => {
+                          if (confirm("Delete your photo for everyone?"))
+                            void send({
+                              type: "deletePhoto",
+                              event: g.id,
+                              id: p.id,
+                            });
+                        }}
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  ))}
                   <p>
                     {g.uploaded || 0} {g.uploaded === 1 ? "photo" : "photos"}{" "}
                     added by you
@@ -254,9 +287,7 @@ function App() {
                   <button
                     className="soft"
                     disabled={queue.pending.length > 0}
-                    onClick={() =>
-                      location.assign(location.pathname + "?claim=1")
-                    }
+                    onClick={() => resumeClaim(g.id)}
                   >
                     Sign in &amp; claim photos
                   </button>

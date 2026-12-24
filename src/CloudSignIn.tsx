@@ -1,35 +1,20 @@
 import { useState } from "react";
-import {
-  claimGuest,
-  identity,
-  register,
-  requestCode,
-  signOut,
-  verifyCode,
-} from "./cloud";
+import { identity, register, requestCode, signOut, verifyCode } from "./cloud";
 import { Logo } from "./ui";
 
-export function CloudSignIn({
-  claim,
-  profile = false,
-}: {
-  claim?: { event: string; code: string; proof: string };
-  profile?: boolean;
-}) {
+export function CloudSignIn({ profile = false }: { profile?: boolean }) {
   const [email, setEmail] = useState(""),
     [sent, setSent] = useState(false),
     [otp, setOtp] = useState("");
   const [busy, wait] = useState(false),
     [error, fail] = useState(""),
     [name, setName] = useState("");
-  const user = identity();
+  const user = profile && identity();
   const title = profile
     ? "Create your profile"
-    : claim
-      ? "Claim your photos"
-      : sent
-        ? "Check your inbox"
-        : "Sign in to Tuckbook";
+    : sent
+      ? "Check your inbox"
+      : "Sign in to Tuckbook";
   return (
     <main className="center">
       <Logo />
@@ -52,8 +37,7 @@ export function CloudSignIn({
             } else if (profile) {
               await register(name.trim());
               location.reload();
-            } else if (claim)
-              await claimGuest(claim.event, claim.proof, claim.code);
+            }
           } catch (err) {
             fail(err instanceof Error ? err.message : "Try again.");
           } finally {
@@ -106,11 +90,7 @@ export function CloudSignIn({
           </>
         ) : (
           <>
-            <p>
-              {claim
-                ? "Use your email to keep this guest’s photos."
-                : "We’ll send a one-time code to your email."}
-            </p>
+            <p>We will send a one-time code to your email.</p>
             <label>
               Email address
               <input
@@ -129,11 +109,9 @@ export function CloudSignIn({
             ? "Please wait…"
             : profile
               ? "Create profile"
-              : user
-                ? "Claim photos"
-                : sent
-                  ? "Verify code"
-                  : "Send code"}
+              : sent
+                ? "Verify code"
+                : "Send code"}
         </button>
         {!user && sent && (
           <button
@@ -153,7 +131,6 @@ export function CloudSignIn({
             Sign out
           </button>
         )}
-        {claim && <a href={"/e/" + claim.code}>Return to uploads</a>}
       </form>
     </main>
   );

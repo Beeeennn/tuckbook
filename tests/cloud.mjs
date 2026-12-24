@@ -8,6 +8,7 @@ const { output } = await build({
   logLevel: "error",
   build: { write: false },
   define: {
+    "import.meta.env.VITE_PRE_BETA": JSON.stringify("TrUe"),
     "import.meta.env.VITE_USE_CLOUD": JSON.stringify("true"),
     "import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY": JSON.stringify(
       "sb_publishable_test",
@@ -28,6 +29,7 @@ const errors = [],
 let guestToken,
   pin,
   created = false,
+  manual = false,
   claimed = false,
   count = 0,
   project,
@@ -41,7 +43,9 @@ async function profile(who, email) {
   const page = await context.newPage();
   page.setDefaultTimeout(8000);
   page.on("pageerror", (e) => errors.push(e.message));
-  let registered = who === userId;
+  let registered = who === userId,
+    issued = false;
+  const separate = who === "second-guest";
   await context.route("**/*", async (route) => {
     const req = route.request(),
       url = new URL(req.url()),
@@ -119,7 +123,7 @@ async function profile(who, email) {
             blocked: [],
             hidden: [],
             notifications: [],
-            subscriptionTier: "plus",
+            subscriptionTier: "free",
             subscriptionExpiresAt: "2099-05-01",
             projects: project && who === userId ? [project] : [],
           },
@@ -172,7 +176,7 @@ async function profile(who, email) {
         project = {
           id: data.id,
           events: data.event_ids,
-          kind: "Scrapbook",
+          kind: data.kind === "post" ? "Post" : "Scrapbook",
           title: data.title,
           caption: data.caption,
           ...data.pages_json,
@@ -196,7 +200,12 @@ async function profile(who, email) {
           return json({ eventId, pinVersion });
         }
         if (data.command.type === "claim") {
-          assert.equal(data.proof, guestToken);
+          if (data.claimCode) {
+            assert.equal(data.claimCode, "TB-EFGH-6789");
+            manual = true;
+            return json({ eventId });
+          }
+          assert.equal(data.guestSessionToken, guestToken);
           assert.equal(data.command.event, eventId);
           claimed = true;
           return json({ eventId });
@@ -220,9 +229,24 @@ async function profile(who, email) {
       }
       assert.equal(h["x-guest-token"], guestToken);
       assert.equal(data.eventId, eventId);
-      if (data.action === "guestStatus")
+      if (data.action === "deletePhoto") {
+        assert.equal(data.photoId, writes.at(-1));
+        count--;
+        return json({ deleted: true });
+      }
+      if (data.action === "guestStatus") {
+        const issue = count > 0 && !issued;
+        if (issue) issued = true;
         return json({
           guest: {
+            claimCode: issue
+              ? separate
+                ? "TB-EFGH-6789"
+                : "TB-ABCD-2345"
+              : undefined,
+            ownPhotos: count
+              ? [{ id: writes.at(-1), createdAt: new Date().toISOString() }]
+              : [],
             id: eventId,
             title: "Cloud trip",
             mode: "person",
@@ -234,6 +258,7 @@ async function profile(who, email) {
             uploaded: count,
           },
         });
+      }
       if (data.action === "reserve") {
         attempts++;
         writes.push(data.photoId);
@@ -301,12 +326,13 @@ try {
   await g.getByText("1 photo added by you").waitFor();
   assert.equal(new Set(writes).size, 1);
   assert.equal(count, 1);
+  await g.getByText("TB-ABCD-2345").waitFor();
   await g.getByText("Sign in & claim photos").click();
   await other.login();
   await g.getByLabel("Display name").fill("Guest");
   await g.getByRole("checkbox").check();
   await g.getByRole("button", { name: "Create profile" }).click();
-  await g.getByRole("button", { name: "Claim photos" }).click();
+
   await g.getByText(/1 \/ 24 photos/).waitFor();
   assert(guestRegistered && claimed);
   await g.goto(viewerLink);
@@ -314,6 +340,25 @@ try {
   await g.getByRole("button", { name: "Join", exact: true }).click();
   await g.getByText(/1 \/ 24 photos/).waitFor();
 
+  const { page: second } = await profile("second-guest", "unused@example.test");
+  count = 0;
+  await second.goto(link);
+  await second.getByLabel("Display name").fill("Other guest");
+  await second.getByLabel("Event PIN").fill(pin);
+  await second.getByText("Continue as guest").click();
+  await second.locator("input[type=file]").setInputFiles("public/photos/8.jpg");
+  assert.equal(await second.getByText("Copy code").count(), 0);
+  await second.getByText("Add photo", { exact: true }).click();
+  const crossDevice = await second.locator(".claimCode").innerText();
+  assert.equal(crossDevice, "TB-EFGH-6789");
+  second.once("dialog", (dialog) => dialog.accept());
+  await second.getByRole("button", { name: "Delete photo 1" }).click();
+  await second.getByText("0 photos added by you").waitFor();
+  assert.equal(count, 0);
+  await second.locator("input[type=file]").setInputFiles("public/photos/8.jpg");
+  await second.getByText("Add photo", { exact: true }).click();
+  await second.getByText(crossDevice).waitFor();
+  await second.close();
   await p.bringToFront();
   await p.reload();
   await p.locator(".card").first().click();
@@ -330,6 +375,18 @@ try {
   await p.reload();
   await p.locator("header .libraryButton").click();
   await p.getByRole("button", { name: "Open Recovered work" }).waitFor();
+  await click("Settings");
+  await p.getByText(/Plus unlocked/).waitFor();
+  await p.getByLabel("Have a guest claim code?").fill(crossDevice);
+  await click("Claim photos");
+  await p.locator("dialog").waitFor({ state: "detached" });
+  assert(manual);
+  await click("Post");
+  await click("Page editor");
+  await p.getByLabel("Project name").fill("Beta post");
+  await p.getByRole("button", { name: "Saved", exact: true }).waitFor();
+  assert.equal(project.title, "Beta post");
+  assert.equal(project.kind, "Post");
   assert.deepEqual(errors, []);
   console.log(
     "Cloud build passed with mock services: email OTP, QR links, guest retry, claim, media and private draft recovery",

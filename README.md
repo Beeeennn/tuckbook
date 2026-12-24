@@ -6,7 +6,7 @@ Tuckbook’s first milestone is a working local demo. Open **Tuckbook.html** in 
 
 ## Try it
 
-Swipe the bottom **Your events** strip sideways to browse your Polaroid cards. Tap the heading or swipe it down to see more of the map. Tap again or swipe up to expand it. On desktop, use the mouse wheel over the strip or the arrow buttons when there are more cards. The filter button opens search on smaller screens.
+Scroll up or down through the **Your events** grid to browse Polaroid cards. Tap its heading or swipe the heading down to collapse it. Tap again or swipe up to expand it. The filter button opens search on smaller screens.
 
 1. Open **Amalfi days**. Select a photo, mark it as your favourite and check the event and scrapbook covers. Exclude a second photo and find it at the end of Explore.
 2. Open **My scrapbook**. Turn to a page, try a different template, swap photos, add a caption and export a post or story. The cover and all personal edits belong to the current profile.

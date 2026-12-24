@@ -14,6 +14,10 @@ import {
 import { cleanProject } from "./design";
 import type { RequestData, Reply } from "./demo";
 import places from "./data/places.json";
+import { hasPendingUploads } from "./uploadStore";
+import { getEffectivePlan } from "./entitlement";
+export const preBeta =
+  getEffectivePlan("free", import.meta.env.VITE_PRE_BETA) === "plus";
 
 export const cloud =
   location.protocol !== "file:" && import.meta.env.VITE_USE_CLOUD === "true";
@@ -65,7 +69,8 @@ export function validateCloud() {
 }
 const reasons: Record<string, string> = {
   forbidden: "Access denied. Check the invitation, PIN or event membership.",
-  rate_limited: "Too many incorrect PINs. Wait 15 minutes before trying again.",
+  rate_limited:
+    "Too many failed attempts. Wait 15 minutes before trying again.",
   full: "No spaces left in this event or your allowance.",
   closed: "Uploads are closed.",
   stale: "Reservation expired. Retry this upload.",
@@ -235,20 +240,79 @@ const countryCodes = new Map(
 );
 const pinKey = (user: string, version: string) =>
   scope + user + ":pin:" + version;
-export async function claimGuest(event: string, proof: string, code: string) {
-  await edge({ action: "member", command: { type: "claim", event }, proof });
-  localStorage.removeItem(guestKey(code));
-  localStorage.removeItem(guestKey(code) + ":event");
-  sessionStorage.setItem(scope + "open", event);
-  location.replace("/");
-}
 export function takeEvent() {
   const k = scope + "open",
     id = sessionStorage.getItem(k) || "";
   sessionStorage.removeItem(k);
   return id;
 }
+const unclaimed = scope + "unclaimed:";
+// Only resume sessions present at sign-in or reload. An already open
+// account tab must not take over a guest currently uploading in another tab.
+const candidates = new Set(
+  initialUser
+    ? Object.keys(localStorage).filter((k) => k.startsWith(unclaimed))
+    : [],
+);
+function forgetGuest(event: string, code: string) {
+  localStorage.removeItem(guestKey(code));
+  localStorage.removeItem(guestKey(code) + ":event");
+  candidates.delete(unclaimed + event);
+  localStorage.removeItem(unclaimed + event);
+  sessionStorage.removeItem(unclaimed + event);
+}
+export function resumeClaim(event: string) {
+  sessionStorage.setItem(scope + "open", event);
+  location.assign("/");
+}
+async function autoClaim() {
+  let changed = false;
+  for (const name of candidates) {
+    const event = name.slice(unclaimed.length);
+    try {
+      const value = localStorage.getItem(name);
+      if (!value) {
+        candidates.delete(name);
+        continue;
+      }
+      const { token, code } = JSON.parse(value);
+      if (!token || !code || (await hasPendingUploads(queueOwner(token))))
+        continue;
+      try {
+        await edge({
+          action: "member",
+          command: { type: "claim", event },
+          guestSessionToken: token,
+        });
+        changed = true;
+        forgetGuest(event, code);
+      } catch (error) {
+        if (error instanceof HttpError && error.status === 403)
+          forgetGuest(event, code);
+        else if (error instanceof HttpError && error.status === 429) break;
+      }
+    } catch {
+      /* Offline or storage unavailable. Keep the proof for the next sync. */
+    }
+  }
+  return changed;
+}
 async function member(a: Action) {
+  if (a.type === "claimCode") {
+    try {
+      const result = await edge<{ eventId: string }>({
+        action: "member",
+        command: { type: "claim" },
+        claimCode: a.value,
+      });
+      sessionStorage.setItem(scope + "open", result.eventId);
+    } catch (error) {
+      if (error instanceof HttpError && error.status === 403)
+        throw Error("That claim code is invalid, expired or already used.");
+      throw error;
+    }
+    return;
+  }
   if (a.type === "saveProject" && a.project) {
     const p = a.project;
     await authenticated(
@@ -443,9 +507,11 @@ function unpack(state: Snapshot) {
   user.projects = projects
     .map((p) => cleanProject(p, events))
     .filter((p) => p.pages.length);
+  const plan = planFor(user, now);
+  plan.tier = getEffectivePlan(plan.tier, import.meta.env.VITE_PRE_BETA);
   return {
     user,
-    plan: planFor(user, now),
+    plan,
     events,
     accounts: [],
     today: iso(now),
@@ -459,6 +525,13 @@ export async function cloudApi(
 ): Promise<Reply> {
   validateCloud();
   const version = ++revision;
+  if (a?.type === "deletePhoto") {
+    await edge(
+      { action: "deletePhoto", eventId: a.event, photoId: a.id },
+      token,
+    );
+    a = undefined;
+  }
   if (token) {
     const k = guestKey(code) + ":event";
     if (a?.type === "guest") {
@@ -467,6 +540,7 @@ export async function cloudApi(
         token,
       );
       localStorage[k] = res.eventId;
+      localStorage[unclaimed + res.eventId] = JSON.stringify({ code, token });
     } else if (a?.type === "upload") await upload(a.event!, a.photo!, token);
     else if (a) throw Error("Guest access only.");
     if (!localStorage[k]) return { version, guest: null };
@@ -475,10 +549,14 @@ export async function cloudApi(
         { action: "guestStatus", eventId: localStorage[k] },
         token,
       );
+      const key = unclaimed + result.guest.id;
+      localStorage[key] = JSON.stringify({ code, token });
+      if (result.guest.claimCode) sessionStorage[key] = result.guest.claimCode;
+      if (result.guest.uploaded) result.guest.claimCode = sessionStorage[key];
       return { version, guest: result.guest };
     } catch (err) {
       if (err instanceof HttpError && err.status === 403) {
-        localStorage.removeItem(k);
+        forgetGuest(localStorage[k], code);
         return { version, guest: null };
       }
       throw err;
@@ -498,10 +576,15 @@ export async function cloudApi(
       }
     }
   }
-  const state = await authenticated<Snapshot | null>(
+  let state = await authenticated<Snapshot | null>(
     "/rest/v1/rpc/tuckbook_view",
     {},
   );
+  if (state && !a && (await autoClaim()))
+    state = await authenticated<Snapshot | null>(
+      "/rest/v1/rpc/tuckbook_view",
+      {},
+    );
   return { version, data: state ? unpack(state) : null };
 }
 

@@ -11,7 +11,10 @@ const eventId = crypto.randomUUID(),
 const prefix = [eventId, photoId, attempt, ""].join("/");
 const origin = "https://photos.example.org",
   token = "ab".repeat(32);
-const member = { authorization: "Bearer session" },
+const member = {
+    authorization: "Bearer session",
+    "cf-connecting-ip": "192.0.2.1",
+  },
   guest = { "x-guest-token": token };
 function setup(
   respond = () => ({ error: "forbidden" }),
@@ -83,7 +86,11 @@ test("claim requires authenticated identity and guest proof, separate from guest
 test("member joins share trusted IP protection and malformed PIN creation is rejected", async () => {
   const { send, calls } = setup(() => ({ error: "rate_limited" }));
   const command = { type: "join", id: eventId, value: "1234" };
-  assert.equal((await send("member", { command })).status, 503);
+  assert.equal(
+    (await send("member", { command }, { authorization: "Bearer session" }))
+      .status,
+    503,
+  );
   assert.equal(
     (await send("member", { command: { type: "create", pin: "bad" } })).status,
     400,
@@ -272,4 +279,59 @@ test("corrupt uploads release their own attempt and never publish", async () => 
   assert.equal(calls[1].p_action, "cancel");
   assert.equal(calls[1].p_attempt, attempt);
   assert(!signed.some((s) => s.method === "PUT"));
+});
+
+test("claim codes are generated once, normalised and never sent in plaintext to Postgres", async () => {
+  let issued = false;
+  const { send, calls } = setup((args) => {
+    if (args.p_request.type === "guestStatus") {
+      const fresh = !issued;
+      issued = true;
+      return { guest: { uploaded: 1 }, issued: fresh };
+    }
+    return { eventId };
+  });
+  const first = await (await send("guestStatus", {}, guest)).json();
+  const code = first.guest.claimCode;
+  assert.match(code, /^TB-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/);
+  assert.equal(
+    (await (await send("guestStatus", {}, guest)).json()).guest.claimCode,
+    undefined,
+  );
+  const command = { type: "claim" };
+  assert.equal(
+    (await send("member", { command, claimCode: code }, {})).status,
+    401,
+  );
+  assert.equal(
+    (await send("member", { command, claimCode: code.toLowerCase() })).status,
+    200,
+  );
+  assert.equal(calls.at(-1).p_code_hash, calls[0].p_code_hash);
+  assert.match(calls[0].p_code_hash, /^[a-f0-9]{64}$/);
+  assert(!JSON.stringify(calls).includes(code));
+});
+test("guest and member deletions require ownership checks before deleting the R2 pair", async () => {
+  const { send, signed, calls } = setup(
+    () => ({
+      full: "photos/approved/full.jpg",
+      thumb: "photos/approved/thumb.jpg",
+    }),
+    () => new Response(null, { status: 204 }),
+  );
+  for (const headers of [guest, member]) {
+    const r = await send("deletePhoto", { key: "untrusted" }, headers);
+    assert.deepEqual(await r.json(), { deleted: true });
+  }
+  assert.equal(calls[0].p_user, null);
+  assert.equal(calls[1].p_user, user);
+  assert.equal(signed.length, 4);
+  assert(
+    signed.every(
+      (x) => x.method === "DELETE" && x.key.startsWith("photos/approved/"),
+    ),
+  );
+  const denied = setup();
+  assert.equal((await denied.send("deletePhoto", {}, guest)).status, 403);
+  assert.equal(denied.signed.length, 0);
 });

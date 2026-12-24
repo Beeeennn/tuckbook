@@ -1,3 +1,4 @@
+import { getEffectivePlan } from "../src/entitlement.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -180,3 +181,13 @@ for (const tier of ["plus", "pro"]) {
     },
   );
 }
+
+test("pre-beta enables Plus only for free accounts and only for true", () => {
+  for (const flag of ["true", "TRUE", "TrUe"]) {
+    assert.equal(getEffectivePlan("free", flag), "plus");
+    assert.equal(getEffectivePlan("pro", flag), "pro");
+    assert.equal(getEffectivePlan("plus", flag), "plus");
+  }
+  for (const flag of [undefined, "false", "1", "yes", " true "])
+    assert.equal(getEffectivePlan("free", flag), "free");
+});

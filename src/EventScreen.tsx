@@ -285,7 +285,7 @@ export function EventScreen({
             <small>
               {e.members.find((x) => x.id === p.owner)?.name || "Former member"}
             </small>
-            {!cloud && (host || p.owner === me) && (
+            {(host || p.owner === me) && (
               <button
                 onClick={() => {
                   if (confirm("Delete for everyone?"))

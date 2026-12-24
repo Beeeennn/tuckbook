@@ -191,13 +191,14 @@ export async function processPhoto(
   r: number,
   x = 50,
   y = 50,
+  zoom = 1,
 ): Promise<Photo> {
   const img = await decode(url);
   function jpeg(size: number) {
     const c = document.createElement("canvas");
     c.width = Math.min(size, img.width, img.height * r, size * r);
     c.height = c.width / r;
-    draw(c.getContext("2d")!, img, 0, 0, c.width, c.height, x, y);
+    draw(c.getContext("2d")!, img, 0, 0, c.width, c.height, x, y, zoom);
     let q = 0.9,
       s = c.toDataURL("image/jpeg", q);
     while (s.length > 2000000 && q > 0.4)

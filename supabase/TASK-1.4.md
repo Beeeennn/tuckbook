@@ -14,9 +14,14 @@ npx.cmd supabase@3.8.0 migration list --remote
 npx.cmd supabase@3.8.0 db push --remote --dry-run
 ```
 
-The first three migrations cover the schema, privacy policies and photo reservations. The fourth is [20261224000400_cloud_adapter.sql](migrations/20261224000400_cloud_adapter.sql). On a project with the first three recorded, only the fourth should be pending. If you used SQL Editor to create tables manually, reconcile that history before pushing duplicate changes.
+The first three migrations cover the schema, privacy policies and photo reservations. The fourth adds the [cloud adapter](migrations/20261224000400_cloud_adapter.sql). If those four are recorded, only [20261224000500_guest_claims.sql](migrations/20261224000500_guest_claims.sql) should be pending. It adds single-use codes, seat merging, a photo cap check and photo deletion permissions. If you used SQL Editor to create tables manually, reconcile that history before pushing duplicate changes.
 
-## 2. Apply the migration and update the function
+## 2. Apply the migrations and update the function
+
+Before deploying the changed function, open **Supabase > Edge Functions > Secrets** and set these in addition to the Task 1.3 secrets.
+
+- Set `PRE_BETA=true` to allow Plus scrapbook styling during testing.
+- Set `CLAIM_CODE_SECRET` to a stable, randomly generated secret of at least 32 bytes from your password manager. Keep it server-side. Without it the function uses the service key. Changing the effective key invalidates outstanding manual codes. Same-browser claims use a separate token.
 
 Once the dry run matches the intended project and migrations, run
 
@@ -25,9 +30,9 @@ npx.cmd supabase@3.8.0 db push --remote
 npx.cmd supabase@3.8.0 functions deploy photo-access --use-api
 ```
 
-**Redeploy even if you already deployed Task 1.3.** The same function now verifies membership changes, guest status and photo claims. Its per-function JWT setting permits the guest PIN exchange. Member operations require a verified Supabase account token. Keep `tuckbook_private` outside the exposed Data API schemas.
+**Redeploy before releasing the new website.** The same function now verifies membership changes, guest status and photo claims. Its per-function JWT setting permits the guest PIN exchange. Member operations require a verified Supabase account token. Keep `tuckbook_private` outside the exposed Data API schemas.
 
-In the test project's SQL Editor run [the Task 1.4 test](tests/task_1_4_cloud.sql) as a single script. It rolls back after checking limits, different roles, guest claims, revoked access, private drafts and host isolation. If you have not run the [Task 1.1](tests/task_1_1_rls.sql) or [Task 1.3](tests/task_1_3_photo_access.sql) tests yet, run those separately too.
+In the test project's SQL Editor run [the Task 1.4 test](tests/task_1_4_cloud.sql) as a single script. It rolls back after checking limits, different roles, guest claims, revoked access, private drafts and host isolation. Run [guest_claim_codes.sql](tests/guest_claim_codes.sql) separately. It rolls back after checking one-time redemption, seat and photo ownership, caps, deletion and the five-failure limit. If you have not run the [Task 1.1](tests/task_1_1_rls.sql) or [Task 1.3](tests/task_1_3_photo_access.sql) tests yet, run those separately too.
 
 ## 3. Set up email codes
 
@@ -42,13 +47,16 @@ The default mail service restricts delivery to project team addresses. Configure
 
 ## 4. Run the cloud version locally
 
-Copy [cloud.env.example](../cloud.env.example) to `.env.cloud.local` in the project root. Replace the two placeholders using your Supabase project URL and **publishable** key. Keep the first line enabled.
+If you have no local file yet, copy [cloud.env.example](../cloud.env.example) to `.env.cloud.local` in the project root. Replace the two placeholders using your Supabase project URL and **publishable** key. Keep the first line enabled.
 
 ```dotenv
 VITE_USE_CLOUD=true
+VITE_PRE_BETA=true
 VITE_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
 VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_REPLACE_ME
 ```
+
+To end pre-beta, set `VITE_PRE_BETA=false` in the local and hosted build environments, set the function secret `PRE_BETA=false` and rebuild the site. Both flags default to off. Pre-beta grants Plus editing and export access without changing subscriptions, event caps or Pro credits.
 
 Only public configuration belongs here. [Vite embeds these values in the website](https://vite.dev/guide/env-and-mode). R2 credentials, Supabase secret keys and service role keys belong only on the server.
 
@@ -56,18 +64,19 @@ Run `npm.cmd run dev:cloud` and open `http://localhost:5173`. The new QR depende
 
 ## 5. Host the site for a two-phone test
 
-1. Build with `npm.cmd run build:cloud`. Publish **dist-cloud** to an HTTPS static host. For a hosted build, supply the three public environment variables in the build settings. An ignored local environment file will not be present on a build server.
-2. The included [Cloudflare Pages rewrite](../public/_redirects) serves the app for `/e/*` invitations. On other hosts configure the same fallback to `/index.html` and preserve the URL. See [Cloudflare routing](https://developers.cloudflare.com/pages/configuration/redirects/).
+1. Set the four public variables above in **Cloudflare Workers Builds**. Leave the R2 and Supabase server secrets in Supabase. Keep the build command `npm.cmd run build:cloud` on Windows or `npm run build:cloud` on Linux.
+2. Deploy the new build after applying the migration and updating the function. The existing [Wrangler configuration](../wrangler.jsonc) serves **dist-cloud** with a single-page fallback for `/e/*` invitations. Test a direct visit and refresh on a phone.
 3. Add the exact HTTPS origin to R2 CORS and the comma-separated `APP_ORIGINS` secret. Update the Supabase Auth site URL to your hosted site. Use the hosted address when generating QR codes. A phone scanning a localhost invitation will look for a server on that phone.
 4. On phone A, sign in by email, create an event and open **Invite**. Leave that tab open. The host PIN is visible in the tab that created or regenerated it. The database stores a hash. If the original tab is gone, regenerate the PIN before sharing.
 5. On phone B, scan the contributor QR, enter a name and PIN and upload a photo. Interrupt a second upload and retry. Confirm the first phone sees one copy of each photo. Visible tabs refresh about every ten seconds. A guest can see their upload count without browsing other photos.
-6. On B, select **Sign in & claim photos** in the same browser. Verify a different email, complete the profile if prompted, then confirm the claim. Check the guest's seat became a member seat and the remaining allowance stayed the same. A viewer invite should ask for account sign-in and should not allow uploads.
-7. Choose a favourite on one phone, then confirm the other person's selection stayed private. Create a post or scrapbook and reload while editing. The recovery copy is scoped to the account, project and site. Check the other account cannot open it. Use an entitled test account or an upgraded event for manual canvas edits. Real checkout belongs to Phase 3.
+6. On B, copy the code shown after upload, delete one of your own photos and confirm it disappears on A. Leave at least one upload. Select **Sign in & claim photos**, verify a different email and complete the profile if prompted. The claim runs automatically. Confirm the guest seat converts once and its remaining allowance stays the same. The copied code should now be invalid.
+7. For a separate guest in another browser profile, upload a photo and copy the new code. On a signed-in phone open **Settings > Have a guest claim code?**, paste it and select **Claim photos**. Verify ownership and check that retrying the same code fails. The host should be able to delete a guest photo. A viewer invite should require account sign-in and give no upload rights.
+8. Choose a favourite on one phone and check the other person's selection stayed private. With pre-beta enabled, use a Free account to edit and save a post and a scrapbook. Reload during an edit to check recovery. Check the other account cannot open the drafts.
 
 The cloud adapter retries paused uploads with the same photo ID and keeps a browser recovery copy of unsynced edits. A fresh page load needs a connection to read event membership. Avoid clearing site storage while work is pending. As with the original demo, use separate browser profiles on a shared computer.
 
 ## Validation
 
-`npm.cmd run verify` runs the local build, standalone exports, Node checks, browser regressions and `npm.cmd run test:cloud`. The cloud browser test uses two isolated browser sessions and simulated Auth, database and R2 endpoints. It does not send emails or change your project. The database test and hosted two-phone checks above are separate.
+`npm.cmd run verify` runs the local build, standalone exports, Node checks, browser regressions and `npm.cmd run test:cloud`. The cloud browser test uses isolated browser sessions and simulated Auth, database and R2 endpoints. It does not send emails or change your project. The database test and hosted two-phone checks above are separate.
 
-The cloud UI leaves simulated plan changes, account switching and demo time controls in the offline build. Cloud deletion and recovery controls are deferred to the next roadmap phase. Billing, native sharing and push notifications remain later tasks.
+The cloud UI leaves simulated plan changes, account switching and demo time controls in the offline build. Photo deletion removes the shared photo for everyone. Recently Deleted and account recovery controls remain future work. Billing, native sharing and push notifications remain later tasks.

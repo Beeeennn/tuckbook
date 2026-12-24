@@ -56,7 +56,7 @@ function paint(c: Context, i: Piece, images: Images, guides: boolean) {
         height,
         i.style?.x,
         i.style?.y,
-        i.style ? 1.15 : 1,
+        i.style?.zoom ?? (i.style ? 1.15 : 1),
       );
     else {
       c.fillStyle = "#e0dfd4";

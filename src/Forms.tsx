@@ -1,6 +1,6 @@
 import { PhotoImage } from "./PhotoImage";
 import { AddressLookup } from "./AddressLookup";
-import { cloud, signOut } from "./cloud";
+import { cloud, preBeta, signOut } from "./cloud";
 import { World } from "./World";
 import { useState } from "react";
 import { type Details, type View, type User, uid, prices } from "./domain";
@@ -366,6 +366,31 @@ export function Settings({
     event?.photos.filter((p) => !event.book.excluded.includes(p.id)) ?? [];
   return (
     <Modal title="Settings" close={close}>
+      {cloud && (
+        <form
+          className="planSummary"
+          onSubmit={async (ev) => {
+            ev.preventDefault();
+            const value = String(
+              new FormData(ev.currentTarget).get("claimCode"),
+            ).trim();
+            if (await send({ type: "claimCode", value })) close();
+          }}
+        >
+          <label>
+            Have a guest claim code?
+            <input
+              required
+              name="claimCode"
+              placeholder="TB-XXXX-XXXX"
+              autoCapitalize="characters"
+              maxLength={20}
+              autoComplete="off"
+            />
+          </label>
+          <button className="soft">Claim photos</button>
+        </form>
+      )}
       <form
         onSubmit={async (ev) => {
           ev.preventDefault();
@@ -521,7 +546,11 @@ export function Settings({
       <div className="planSummary">
         <h3>Plans &amp; usage</h3>
         {cloud ? (
-          <strong>Current plan · {data.plan.tier}</strong>
+          <strong>
+            {preBeta && data.plan.tier === "plus"
+              ? "Pre-Beta · Plus unlocked"
+              : "Current plan · " + data.plan.tier}
+          </strong>
         ) : (
           <label>
             Demo plan
