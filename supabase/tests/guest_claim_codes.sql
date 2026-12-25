@@ -1,4 +1,4 @@
--- Run in the Supabase SQL Editor after migration 20261224000500.
+-- Run in the Supabase SQL Editor after all migrations.
 begin;
 set local plpgsql.check_asserts=on;
 insert into auth.users(id) values
@@ -35,7 +35,7 @@ begin
   r:=public.tuckbook_action(null,status_req,proof,null,false,digest);
   assert r ? 'guest' and not (r ? 'issued');
   r:=public.photo_slot('reserve',ev,ph,null,proof,12,10);
-  assert public.photo_slot('finish',ev,ph,null,proof,null,null,(r->>'attempt')::uuid,1)->>'state'='complete';
+  assert public.photo_slot('finish',ev,ph,null,proof,12,null,(r->>'attempt')::uuid,1)->>'state'='complete';
   r:=public.tuckbook_action(null,status_req,proof,null,false,digest);
   assert r->>'issued'='true' and r#>>'{guest,ownPhotos,0,id}'=ph::text;
   assert not (public.tuckbook_action(null,status_req,proof,null,false,repeat('5',64)) ? 'issued');
@@ -44,9 +44,9 @@ begin
   update public.events set photo_limit=1 where id=ev;
   assert public.photo_slot('reserve',ev,extra,h,null,12,10)->>'error'='full';
   assert public.photo_slot('reserve',ev,extra,null,proof,12,10)->>'error'='full';
-  update public.events set photo_limit=24 where id=ev;
+  update public.events set photo_limit=30 where id=ev;
   r:=public.photo_slot('reserve',ev,extra,null,proof,12,10);
-  assert public.photo_slot('finish',ev,extra,null,proof,null,null,(r->>'attempt')::uuid,1)->>'state'='complete';
+  assert public.photo_slot('finish',ev,extra,null,proof,12,null,(r->>'attempt')::uuid,1)->>'state'='complete';
   del:=jsonb_build_object('type','deletePhoto','event',ev,'id',extra);
   assert public.tuckbook_action(a,del,null,null)->>'error'='forbidden';
   assert public.tuckbook_action(null,del,proof,null) ? 'full';

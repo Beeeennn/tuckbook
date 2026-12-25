@@ -520,9 +520,9 @@ function App() {
               </button>
             ) : (
               <>
-                {u.past < 2 && (
+                {(cloud || u.past < 2) && (
                   <button className="soft" onClick={() => show("past")}>
-                    Add up to 2 past memories
+                    {cloud ? "Add past memory" : "Add up to 2 past memories"}
                   </button>
                 )}
                 <button className="primary" onClick={() => show("new")}>

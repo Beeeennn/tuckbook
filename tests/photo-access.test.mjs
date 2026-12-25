@@ -19,6 +19,7 @@ const member = {
 function setup(
   respond = () => ({ error: "forbidden" }),
   storage = () => new Response(null, { status: 404 }),
+  otp,
 ) {
   const calls = [],
     signed = [];
@@ -38,6 +39,7 @@ function setup(
         return options.headers.authorization === member.authorization
           ? Response.json({ id: user })
           : new Response(null, { status: 401 });
+      if (url.endsWith("/auth/v1/otp")) return otp(options);
       assert.equal(options.headers.get("apikey"), "secret");
       const params = JSON.parse(options.body);
       calls.push(params);
@@ -143,8 +145,8 @@ test("authentication, CORS and object ownership fail closed", async () => {
   );
   assert.equal((await send("finish")).status, 400);
   assert.equal(
-    (await send("reserve", { bytes: 4194305, thumbBytes: 13 })).status,
-    400,
+    (await send("reserve", { bytes: 614401, thumbBytes: 13 })).status,
+    413,
   );
   assert.equal(calls.length, 0);
   assert.equal((await send("get", get)).status, 403);
@@ -267,6 +269,10 @@ test("completion validates both objects before publication and is retryable", as
   );
   assert.equal(signed.length, count);
   assert.equal(calls.filter((x) => x.p_action === "finish").length, 1);
+  assert.equal(
+    calls.find((x) => x.p_action === "finish").p_bytes,
+    cleanJpeg(tagged, 2048).bytes.length,
+  );
 });
 test("corrupt uploads release their own attempt and never publish", async () => {
   const { send, calls, signed } = setup(
@@ -397,4 +403,91 @@ test("snapshot references prevent R2 deletes and only the service can sweep rele
     signed.map((s) => s.method),
     ["DELETE", "DELETE"],
   );
+});
+
+test("600 KB ceiling applies before signing and again to pending uploads", async () => {
+  const { send, signed, calls } = setup(() => ({
+    prefix,
+    attempt,
+    expiresAt: new Date(Date.now() + 300000).toISOString(),
+    bytes: 614401,
+  }));
+  const response = await send("reserve", { bytes: 614401, thumbBytes: 100 });
+  assert.equal(response.status, 413);
+  assert.match((await response.json()).message, /600 KB/);
+  assert.equal(calls.length, 0);
+  assert.equal((await send("complete", { attempt })).status, 413);
+  assert.equal(signed.length, 0);
+  assert.equal(
+    (await send("reserve", { bytes: 614400, thumbBytes: 100 })).status,
+    200,
+  );
+  assert.equal(signed[0].headers["Content-Length"], "614400");
+});
+test("bulk downloads use the server gate, single saves remain available", async () => {
+  const { send, signed } = setup((args) =>
+    args.p_action === "get" ? { full: "single" } : { error: "plan_required" },
+  );
+  assert.equal(
+    (await send("get", { variant: "full", bulk: true, preBeta: true })).status,
+    403,
+  );
+  assert.equal(signed.length, 0);
+  assert.equal((await send("get", { variant: "full" })).status, 200);
+});
+test("an invite email requires an event OTP slot before contacting Auth", async () => {
+  let sent = 0,
+    full = false;
+  const { send, calls } = setup(
+    () => (full ? { error: "event_otp_limit" } : {}),
+    undefined,
+    (options) => {
+      assert.equal(options.headers.apikey, "public");
+      assert.equal(JSON.parse(options.body).email, "a@example.org");
+      sent++;
+      return Response.json({});
+    },
+  );
+  const data = { inviteCode: attempt, email: "a@example.org" };
+  assert.equal((await send("eventOtp", data, {})).status, 200);
+  assert.deepEqual(calls[0], { p_invite: attempt });
+  full = true;
+  assert.equal((await send("eventOtp", data, {})).status, 429);
+  assert.equal(sent, 1);
+});
+
+test("legacy size backfill is service-only, reads R2 metadata and skips missing objects", async () => {
+  const items = [
+    { id: user, r2_key: "known" },
+    { id: photoId, r2_key: "missing" },
+  ];
+  const { send, signed, calls } = setup(
+    (args) => ({ items: args.p_after ? [] : items }),
+    (url, init) => {
+      assert.equal(init.method, "HEAD");
+      return url.endsWith("known")
+        ? new Response(null, { headers: { "Content-Length": "799999" } })
+        : new Response(null, { status: 404 });
+    },
+  );
+  assert.equal((await send("measure")).status, 403);
+  assert.equal(calls.length, 0);
+  const response = await send(
+    "measure",
+    { bytes: 1, key: "fake" },
+    { "x-cleanup-token": "scheduled-only" },
+  );
+  assert.deepEqual(await response.json(), {
+    measured: 1,
+    failed: 1,
+    next: null,
+  });
+  assert.deepEqual(
+    signed.map((s) => s.key),
+    ["known", "missing"],
+  );
+  assert.deepEqual(calls[1], {
+    p_after: photoId,
+    p_measured: [{ id: user, bytes: 799999 }],
+  });
 });

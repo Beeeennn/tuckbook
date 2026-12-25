@@ -4,18 +4,21 @@ import { build } from "vite";
 import { readFileSync, mkdirSync } from "node:fs";
 const app = "https://tuckbook.test",
   root = "https://cloud.test";
-const { output } = await build({
-  logLevel: "error",
-  build: { write: false },
-  define: {
-    "import.meta.env.VITE_PRE_BETA": JSON.stringify("TrUe"),
-    "import.meta.env.VITE_USE_CLOUD": JSON.stringify("true"),
-    "import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY": JSON.stringify(
-      "sb_publishable_test",
-    ),
-    "import.meta.env.VITE_SUPABASE_URL": JSON.stringify(root),
-  },
-});
+const buildApp = (beta) =>
+  build({
+    logLevel: "error",
+    build: { write: false },
+    define: {
+      "import.meta.env.VITE_PRE_BETA": JSON.stringify(beta),
+      "import.meta.env.VITE_USE_CLOUD": JSON.stringify("true"),
+      "import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY": JSON.stringify(
+        "sb_publishable_test",
+      ),
+      "import.meta.env.VITE_SUPABASE_URL": JSON.stringify(root),
+    },
+  });
+let { output } = await buildApp("TrUe");
+let eventOtps = 0;
 const browser = await launch();
 const userId = crypto.randomUUID(),
   otherId = crypto.randomUUID(),
@@ -125,6 +128,12 @@ async function profile(who, email) {
       assert.equal(url.origin, root);
       assert.equal(h.apikey, "sb_publishable_test");
       const data = req.postDataJSON();
+      if (data.action === "eventOtp") {
+        assert.equal(data.inviteCode, links[0]);
+        assert.equal(data.email, email);
+        eventOtps++;
+        return json({ sent: true });
+      }
       if (path === "/auth/v1/otp") {
         assert.equal(data.email, email);
         return json({});
@@ -165,6 +174,8 @@ async function profile(who, email) {
                     joinCode: eventCode,
                     invitePaused: paused,
                     title: "Cloud trip",
+                    planTier: "free",
+                    photoLimit: 30,
                     city: "London",
                     country: "UK",
                     venue: "",
@@ -204,6 +215,8 @@ async function profile(who, email) {
                           id: snapId,
                           snapshotAt: "2026-12-24T03:00:00Z",
                           title: "Cloud trip",
+                          planTier: "free",
+                          photoLimit: 30,
                           date: "2026-12-01",
                           end: "",
                           lat: 51,
@@ -315,6 +328,8 @@ async function profile(who, email) {
           guest: {
             id: eventId,
             title: "Cloud trip",
+            planTier: "free",
+            photoLimit: 30,
             mode: "person",
             passes: 0,
             members: [
@@ -354,6 +369,8 @@ async function profile(who, email) {
               : [],
             id: eventId,
             title: "Cloud trip",
+            planTier: "free",
+            photoLimit: 30,
             mode: "person",
             members: [
               { id: guestId, name: "Guest", role: "contributor", left: 12 },
@@ -512,12 +529,13 @@ try {
   await g.getByRole("checkbox").check();
   await g.getByRole("button", { name: "Create profile" }).click();
 
-  await g.getByText(/1 \/ 24 photos/).waitFor();
+  await g.getByText(/1 \/ 30 photos/).waitFor();
   assert(guestRegistered && claimed);
+  assert.equal(eventOtps, 1);
   await g.goto(viewerLink);
   await g.getByLabel("PIN", { exact: true }).fill(pin);
   await g.getByRole("button", { name: "Join", exact: true }).click();
-  await g.getByText(/1 \/ 24 photos/).waitFor();
+  await g.getByText(/1 \/ 30 photos/).waitFor();
 
   const { page: second } = await profile("second-guest", "unused@example.test");
   count = 0;
@@ -596,6 +614,27 @@ try {
   await p.getByRole("button", { name: "Saved", exact: true }).waitFor();
   assert.equal(project.title, "Beta post");
   assert.equal(project.kind, "Post");
+  ({ output } = await buildApp("false"));
+  frozen = false;
+  project = undefined;
+  const free = await profile(userId, "free@example.test");
+  const page = free.page;
+  await page.goto(app);
+  await free.login();
+  await page.locator(".card").first().click();
+  await page.locator(".grid img").first().waitFor();
+  for (const name of ["Save private snapshot", "Download all photos"])
+    assert.equal(
+      await page.getByRole("button", { name, exact: true }).count(),
+      0,
+    );
+  for (const name of ["My scrapbook", "Page editor"])
+    await page.getByRole("button", { name, exact: true }).click();
+  await page.getByLabel("Project name").fill("Free book");
+  await page.getByRole("button", { name: "Saved", exact: true }).waitFor();
+  assert.equal(project.title, "Free book");
+  await page.getByRole("button", { name: "Export", exact: true }).click();
+  await page.getByText(/Includes photos from a Free event/).waitFor();
   assert.deepEqual(errors, []);
   console.log(
     "Mock cloud passed OTP, map selection, codes, QR uploads, claims, private snapshots, ZIP and drafts",

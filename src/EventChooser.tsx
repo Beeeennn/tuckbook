@@ -1,4 +1,4 @@
-import {PhotoImage} from "./PhotoImage";
+import { PhotoImage } from "./PhotoImage";
 import { useState } from "react";
 import { uid, cover, canEditPage, type EventData, type View } from "./domain";
 import { captions, eventPages, rangeLabel, type Project } from "./design";
@@ -80,7 +80,7 @@ export function EventChooser({
         <>
           {project.fromScratch && (
             <small>
-              {data.user.developer || data.plan.tier !== "free"
+              {data.cloud || data.user.developer || data.plan.tier !== "free"
                 ? "Choose the events you want to use for photos and dates."
                 : "Choose events with an Event Pass, or select Plus or Pro in Settings to use any event."}
             </small>

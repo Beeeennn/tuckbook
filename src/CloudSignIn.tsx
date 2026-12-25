@@ -30,7 +30,8 @@ export function EntryHeader({
             field.scrollIntoView({ block: "center" });
             return;
           }
-          if (guest) resumeClaim(guest);
+          if (guest || location.pathname.startsWith("/e/"))
+            resumeClaim(guest || "");
           else location.assign("/");
         }}
       >

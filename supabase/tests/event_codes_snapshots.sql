@@ -1,4 +1,4 @@
--- Run after all seven migrations in a development project's SQL Editor.
+-- Run after all migrations in a development project's SQL Editor.
 begin;
 set local plpgsql.check_asserts=on;
 insert into auth.users(id) values
@@ -28,6 +28,7 @@ begin
   insert into public.events(title,event_date,country_code,location_city,latitude,longitude,pin_hash,category)
     values('Frozen trip',current_date,'GB','York',54,-1,'test','General')
     returning id,upload_invite,join_code into ev,invite,code;
+  update public.events set uploader_limit=4 where id=ev; -- exercise a smaller custom cap
   assert code ~ '^[0-9]{8}$';
   insert into public.event_members(event_id,user_id,role,remaining_slots) values(ev,h,'host',24);
   assert public.tuckbook_action(b,jsonb_build_object('type','rotateCode','event',ev),null,null)->>'error'='forbidden';
@@ -54,17 +55,17 @@ begin
   assert public.join_event_by_code(c,'192.0.2.16',code)->>'error'='seats_full';
   assert public.join_event_by_code(a,'192.0.2.11',code)->>'eventId'=ev::text;
   r:=public.photo_slot('reserve',ev,ph,null,proof,12,10);
-  assert public.photo_slot('finish',ev,ph,null,proof,null,null,(r->>'attempt')::uuid,1)->>'state'='complete';
+  assert public.photo_slot('finish',ev,ph,null,proof,12,null,(r->>'attempt')::uuid,1)->>'state'='complete';
   perform public.tuckbook_action(h,jsonb_build_object('type','rotate','event',ev,'id','0'),null,null);
   assert public.photo_guest(invite,null,'192.0.2.14',proof,null)->>'error'='forbidden';
   assert public.photo_slot('reserve',ev,later,null,proof,12,10)->>'error'='forbidden';
   select r2_key into k from public.photos where id=ph;
-  assert public.tuckbook_action(c,jsonb_build_object('type','snapshot','event',ev),null,null)->>'error'='forbidden';
-  snap:=(public.tuckbook_action(a,jsonb_build_object('type','snapshot','event',ev),null,null)->>'eventId')::uuid;
+  assert public.tuckbook_action(c,jsonb_build_object('type','snapshot','event',ev),null,null,true)->>'error'='forbidden';
+  snap:=(public.tuckbook_action(a,jsonb_build_object('type','snapshot','event',ev),null,null,true)->>'eventId')::uuid;
   assert snap is not null;
   update public.events set title='Changed live title' where id=ev;
   r:=public.photo_slot('reserve',ev,later,h,null,12,10);
-  assert public.photo_slot('finish',ev,later,h,null,null,(r->>'attempt')::uuid,1)->>'state'='complete';
+  assert public.photo_slot('finish',ev,later,h,null,12,null,(r->>'attempt')::uuid,1)->>'state'='complete';
   assert public.photo_slot('get',snap,later,a,null)->>'error'='forbidden';
   assert public.tuckbook_action(h,jsonb_build_object('type','deletePhoto','event',ev,'id',ph),null,null)->>'retained'='true';
   perform public.tuckbook_action(a,jsonb_build_object('type','leave','event',ev),null,null);

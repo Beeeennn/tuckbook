@@ -1,4 +1,4 @@
--- Run as postgres in SQL Editor on a development project after all migrations, including guest claims.
+-- Run as postgres in SQL Editor on a development project after all migrations, including plan foundations.
 -- Exercise real grants, membership, privacy, retry and claim transitions in a rollback.
 begin;
 set local plpgsql.check_asserts=on;
@@ -51,7 +51,7 @@ begin
   result:=public.photo_slot('reserve',ev,p,null,proof,12,10);
   claim:=jsonb_build_object('type','claim','event',ev);
   assert public.tuckbook_action(a,claim,proof,'192.0.2.81')->>'error'='pending';
-  assert public.photo_slot('finish',ev,p,null,proof,null,null,(result->>'attempt')::uuid,1)->>'state'='complete';
+  assert public.photo_slot('finish',ev,p,null,proof,12,null,(result->>'attempt')::uuid,1)->>'state'='complete';
   select id,remaining_slots into seat,places from public.event_members where event_id=ev and guest_session_id is not null;
   assert public.tuckbook_action(a,claim,repeat('e',64),'192.0.2.81')->>'error'='forbidden';
   assert public.tuckbook_action(a,claim,proof,'192.0.2.81')->>'eventId'=ev::text;

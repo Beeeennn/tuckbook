@@ -1,4 +1,11 @@
-import { getEffectivePlan } from "../src/entitlement.ts";
+import {
+  getEffectivePlan,
+  canUseMonthlyPlusUpgrade,
+  canUseBulkZip,
+  canCreatePrivateSnapshot,
+  canExportWatermarkFree,
+  selectedPhotoEvents,
+} from "../src/lib/entitlements.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -190,4 +197,72 @@ test("pre-beta enables Plus only for free accounts and only for true", () => {
   }
   for (const flag of [undefined, "false", "1", "yes", " true "])
     assert.equal(getEffectivePlan("free", flag), "free");
+});
+
+test("cloud perks follow the source tier, active subscription and trusted preview", () => {
+  const now = Date.parse("2026-12-31T23:59:59Z");
+  const free = { planTier: "free" },
+    trip = { planTier: "trip" },
+    big = { planTier: "event" },
+    upgraded = { planTier: "plus" };
+  const user = { subscriptionTier: "free" };
+  const plus = {
+    subscriptionTier: "plus",
+    plusPeriodEnd: "2027-01-01T00:00:00Z",
+  };
+  for (const check of [canUseBulkZip, canCreatePrivateSnapshot]) {
+    for (const event of [free, trip, big, upgraded]) {
+      assert.equal(
+        check(event, user, false, now),
+        event === big || event === upgraded,
+      );
+      assert(check(event, user, true, now));
+      assert(check(event, plus, false, now));
+    }
+    assert(!check(free, plus, false, now + 1000));
+  }
+  assert(canExportWatermarkFree(user, [trip, big, upgraded], false, now));
+  assert(!canExportWatermarkFree(user, [], false, now));
+  assert(!canExportWatermarkFree(user, [trip, free], false, now));
+  assert(canExportWatermarkFree(user, [trip, free], true, now));
+  assert(canExportWatermarkFree(plus, [free], false, now));
+  assert(!canExportWatermarkFree(plus, [free], false, now + 1000));
+});
+test("monthly upgrade resets once at the start of the UTC month", () => {
+  const now = Date.parse("2026-12-31T23:59:59Z");
+  const user = {
+    subscriptionTier: "plus",
+    plusPeriodEnd: "2027-01-02",
+    monthlyUpgradeMonth: "2026-12",
+    monthlyUpgradesUsed: 1,
+  };
+  assert(!canUseMonthlyPlusUpgrade(user, now));
+  assert(canUseMonthlyPlusUpgrade(user, now + 1000));
+  assert(!canUseMonthlyPlusUpgrade(user, Date.parse(user.plusPeriodEnd)));
+  assert(!canUseMonthlyPlusUpgrade({ subscriptionTier: "free" }, now));
+});
+test("unused sources, empty frames and excluded photos do not affect a mixed project", () => {
+  const source = (id, planTier) => ({
+    id,
+    planTier,
+    book: { order: [id], excluded: [] },
+    photos: [{ id }],
+  });
+  const paid = source("a", "trip"),
+    free = source("b", "free");
+  const page = {
+    event: "a",
+    items: [{ photos: ["a"] }, { source: "b", photos: [""] }, {}],
+  };
+  const allowed = () =>
+    canExportWatermarkFree(
+      {},
+      selectedPhotoEvents([page], [paid, free]),
+      false,
+    );
+  assert(allowed());
+  page.items.push({ source: "b", photos: ["b"] });
+  assert(!allowed());
+  free.book.excluded.push("b");
+  assert(allowed());
 });

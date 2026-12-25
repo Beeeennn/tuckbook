@@ -1,3 +1,4 @@
+import type { EventTier } from "./lib/entitlements.ts";
 import {
   cleanProject,
   eventPages,
@@ -58,6 +59,12 @@ export type Book = {
   interest: boolean;
 };
 export type EventData = Details & {
+  planTier?: EventTier;
+  uploaderLimit?: number | null;
+  byteSizeTotal?: number;
+  graceUntil?: string;
+  isArchived?: boolean;
+  upgradedFromTrip?: boolean;
   joinCode?: string;
   invitePaused?: boolean;
   snapshotAt?: string;
@@ -106,12 +113,17 @@ export type User = {
   created: number[];
   // Optional for profiles saved before plans existed. Dates use UTC.
   subscriptionTier?: Tier;
+  plusPeriodEnd?: string | null;
+  monthlyUpgradeMonth?: string;
+  monthlyUpgradesUsed?: number;
+  activeFreeEvents?: number;
   subscriptionExpiresAt?: string;
   monthlyProCreditsUsed?: number;
   proCreditPeriod?: string;
   past: number;
 };
 export type View = {
+  cloud?: boolean;
   plan: ReturnType<typeof planFor>;
   user: User;
   accounts: Pick<User, "id" | "name">[];
@@ -189,7 +201,7 @@ export function premium(e: EventData, tier: Tier) {
   return tier !== "free" || e.passes > 0;
 }
 export function canEditPage(e: EventData, data: View) {
-  return !!data.user.developer || premium(e, data.plan.tier);
+  return !!data.cloud || !!data.user.developer || premium(e, data.plan.tier);
 }
 const expiry = (now: number) => {
   const t = new Date(now);

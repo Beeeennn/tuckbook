@@ -1,3 +1,8 @@
+import {
+  canExportWatermarkFree,
+  selectedPhotoEvents,
+  watermarkNote,
+} from "./lib/entitlements";
 import { PhotoImage } from "./PhotoImage";
 import { useState, useRef, useEffect } from "react";
 import { cloud, remember } from "./cloud";
@@ -290,13 +295,18 @@ export function Workshop({ initial, start, data, send, close }: Props) {
       wait(false);
     }
   }
-  const markPost =
-    project.kind === "Post" &&
-    postNeedsWatermark(project.pages, events, data.plan.tier);
+  const photoEvents = selectedPhotoEvents(project.pages, events);
+  const cloudClear = canExportWatermarkFree(data.user, photoEvents);
+  const markPost = cloud
+    ? !cloudClear
+    : project.kind === "Post" &&
+      postNeedsWatermark(project.pages, events, data.plan.tier);
   const isHD = (s: Sheet) =>
-    project.kind === "Post"
-      ? !markPost
-      : scrapbookPageHD(s, events, data.plan.tier);
+    cloud
+      ? cloudClear
+      : project.kind === "Post"
+        ? !markPost
+        : scrapbookPageHD(s, events, data.plan.tier);
   async function output(all: boolean, story: boolean) {
     wait(true);
     try {
@@ -942,15 +952,21 @@ export function Workshop({ initial, start, data, send, close }: Props) {
         {modal === "Export" && (
           <Modal title="Export project" close={closeModal}>
             <p>
-              {data.plan.tier !== "free"
-                ? "Your plan includes watermark-free HD exports for every page."
-                : project.kind === "Post"
-                  ? markPost
-                    ? "This post includes a Tuckbook watermark. Add a photo from a paid event or choose Plus or Pro for HD without a watermark."
-                    : "A photo from a paid event makes this whole post watermark-free in HD."
-                  : project.pages.every(isHD)
-                    ? "HD · No watermark"
-                    : "Pages using free events export at standard resolution with a Tuckbook watermark. Plus and Pro unlock HD across all events."}
+              {cloud
+                ? cloudClear
+                  ? "Your export is watermark-free."
+                  : photoEvents.length
+                    ? watermarkNote
+                    : "Exports without photos include a small Tuckbook watermark."
+                : data.plan.tier !== "free"
+                  ? "Your plan includes watermark-free HD exports for every page."
+                  : project.kind === "Post"
+                    ? markPost
+                      ? "This post includes a Tuckbook watermark. Add a photo from a paid event or choose Plus or Pro for HD without a watermark."
+                      : "A photo from a paid event makes this whole post watermark-free in HD."
+                    : project.pages.every(isHD)
+                      ? "HD · No watermark"
+                      : "Pages using free events export at standard resolution with a Tuckbook watermark. Plus and Pro unlock HD across all events."}
             </p>
             <button
               className="primary"

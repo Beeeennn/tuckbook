@@ -1,3 +1,4 @@
+import { displayByteLimit } from "../supabase/functions/_shared/limits.ts";
 import { native, post } from "./native";
 import { imageUrl } from "./cloud";
 import { cleanJpeg } from "../supabase/functions/_shared/jpeg";
@@ -199,10 +200,18 @@ export async function processPhoto(
     c.width = Math.min(size, img.width, img.height * r, size * r);
     c.height = c.width / r;
     draw(c.getContext("2d")!, img, 0, 0, c.width, c.height, x, y, zoom);
-    let q = 0.9,
-      s = c.toDataURL("image/jpeg", q);
-    while (s.length > 2000000 && q > 0.4)
-      s = c.toDataURL("image/jpeg", (q -= 0.1));
+    // Keep JPEG quality steady for detailed photos. Reduce dimensions for
+    // noisy images instead of forcing the encoder down to poor quality.
+    let s = c.toDataURL("image/jpeg", 0.82);
+    const limit = size === 300 ? 524288 : displayByteLimit;
+    while (s.length > 23 + 4 * Math.floor(limit / 3)) {
+      const factor = Math.min(0.9, Math.sqrt((limit * 4) / 3 / s.length));
+      c.width = Math.max(1, Math.floor(c.width * factor));
+      c.height = Math.max(1, Math.floor(c.height * factor));
+      draw(c.getContext("2d")!, img, 0, 0, c.width, c.height, x, y, zoom);
+      s = c.toDataURL("image/jpeg", 0.78);
+      if (c.width <= 1 && c.height <= 1) throw Error("JPEG encoding failed");
+    }
     const prefix = "data:image/jpeg;base64,";
     if (!s.startsWith(prefix)) throw Error("JPEG encoding failed");
     const raw = Uint8Array.from(atob(s.slice(prefix.length)), (ch) =>
@@ -214,5 +223,5 @@ export async function processPhoto(
       binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
     return prefix + btoa(binary);
   }
-  return { id: uid(), url: jpeg(2048), thumb: jpeg(300), owner: "" };
+  return { id: uid(), url: jpeg(1920), thumb: jpeg(300), owner: "" };
 }

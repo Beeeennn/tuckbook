@@ -1,3 +1,9 @@
+import {
+  eventPlans,
+  tripUpgradePrice,
+  canUseMonthlyPlusUpgrade,
+  freeSlots,
+} from "./lib/entitlements";
 import { PhotoImage } from "./PhotoImage";
 import { LocationPicker, placeAt } from "./LocationPicker";
 import { AddressLookup } from "./AddressLookup";
@@ -44,9 +50,16 @@ export function Editor({
   const coords = lat !== "" && lng !== "";
   const { freeRemaining, proRemaining } = data.plan;
   const [useCredit, spend] = useState(false);
+  const available = cloud
+    ? canUseMonthlyPlusUpgrade(data.user)
+    : proRemaining > 0;
   const credit =
-    !d && !past && proRemaining > 0 && (useCredit || !freeRemaining);
-  const paid = !d && !past && !credit && !freeRemaining;
+    !d &&
+    (!past || cloud) &&
+    available &&
+    (useCredit || (!freeRemaining && !(cloud && preBeta)));
+  const paid =
+    !d && (!past || cloud) && !credit && !freeRemaining && !(cloud && preBeta);
   return (
     <Modal
       title={d ? "Edit event" : past ? "Add a past memory" : "New event"}
@@ -92,15 +105,13 @@ export function Editor({
               details,
               value: d
                 ? ""
-                : past
-                  ? "past"
-                  : credit
-                    ? "credit"
-                    : cloud && paid
-                      ? "Your allowance resets on the first day of next month (UTC)."
-                      : paid
-                        ? "event_pass"
-                        : "free",
+                : credit
+                  ? "credit"
+                  : past
+                    ? "past"
+                    : !cloud && paid
+                      ? "event_pass"
+                      : "free",
               id: paid ? uid() : "",
             })
           )
@@ -351,7 +362,35 @@ export function Editor({
         </details>
         {!d && (
           <div className="planSummary">
-            {past ? (
+            {cloud ? (
+              <>
+                {preBeta ? (
+                  <strong>
+                    Pre-Beta &middot; Free event slots are unlimited
+                  </strong>
+                ) : (
+                  <strong>
+                    {freeRemaining} of {freeSlots} Free event slots available
+                  </strong>
+                )}
+                {(!past || cloud) && available && (
+                  <label className="row">
+                    Use this month's Tuckbook+ upgrade
+                    <input
+                      type="checkbox"
+                      checked={credit}
+                      disabled={!freeRemaining && !preBeta}
+                      onChange={(ev) => spend(ev.target.checked)}
+                    />
+                  </label>
+                )}
+                <small>
+                  {credit
+                    ? "500 photos, unlimited uploaders and 10 years of storage."
+                    : "30 photos, 6 uploaders including you and 2 years of storage."}
+                </small>
+              </>
+            ) : past ? (
               <small>
                 Past memory · This won’t use a monthly event or credit.
               </small>
@@ -390,11 +429,13 @@ export function Editor({
           {d
             ? "Save changes"
             : cloud && paid
-              ? "Monthly allowance used"
+              ? "Free event slots in use"
               : paid
                 ? "Simulate " + prices.eventPass + " pass & create"
                 : credit
-                  ? "Use credit & create"
+                  ? cloud
+                    ? "Use upgrade & create"
+                    : "Use credit & create"
                   : "Create event"}
         </button>
       </form>
@@ -652,7 +693,8 @@ export function Settings({
           <strong>
             {preBeta && data.plan.tier === "plus"
               ? "Pre-Beta · Plus unlocked"
-              : "Current plan · " + data.plan.tier}
+              : "Current plan · " +
+                (data.plan.tier === "plus" ? "Tuckbook+" : "Free")}
           </strong>
         ) : (
           <label>
@@ -669,26 +711,73 @@ export function Settings({
             </select>
           </label>
         )}
-        <strong>
-          {data.plan.freeRemaining} of 2 free events left this month
-        </strong>
-        {data.plan.tier === "pro" && (
-          <strong>
-            {data.plan.proRemaining} of 2 Premium Event credits left
-          </strong>
+        {cloud ? (
+          <>
+            {!preBeta && (
+              <strong>
+                {data.plan.freeRemaining} of {freeSlots} Free event slots
+                available
+              </strong>
+            )}
+            <small>
+              Editing and saving scrapbooks and posts is free on every plan.
+            </small>
+            {canUseMonthlyPlusUpgrade(data.user) && (
+              <strong>One Tuckbook+ upgrade available this month</strong>
+            )}
+            {!preBeta && (
+              <>
+                {Object.values(eventPlans).map((plan) => (
+                  <div key={plan.name}>
+                    <b>
+                      {plan.name} &middot; {plan.price}
+                    </b>
+                    <br />
+                    <small>
+                      {plan.photos} photos &middot;{" "}
+                      {plan.uploaders ?? "Unlimited"} uploaders &middot;{" "}
+                      {plan.years} years
+                    </small>
+                  </div>
+                ))}
+                <small>
+                  Trip Pass credit reduces a Big Event upgrade to{" "}
+                  {tripUpgradePrice}. Tuckbook+ includes one event upgrade each
+                  UTC month. Unused upgrades expire.
+                </small>
+                <small>
+                  Big Event and Tuckbook+ events include ZIP downloads and
+                  private snapshots for everyone. Subscribers get both across
+                  all events.
+                </small>
+              </>
+            )}
+          </>
+        ) : (
+          <>
+            <strong>
+              {data.plan.freeRemaining} of 2 free events left this month
+            </strong>
+            {data.plan.tier === "pro" && (
+              <strong>
+                {data.plan.proRemaining} of 2 Premium Event credits left
+              </strong>
+            )}
+            <small>
+              Monthly allowances reset on the first day of each month (UTC).
+            </small>
+            <p>
+              Plus unlocks the page editor, all templates and fonts, and
+              watermark-free HD exports across your events. Pro adds two
+              120-photo Premium Events each month.
+            </p>
+            <p>
+              An Event Pass ({prices.eventPass}) upgrades one event for
+              everyone. The first pass allows 120 photos. Each additional pass
+              adds 120.
+            </p>
+          </>
         )}
-        <small>
-          Monthly allowances reset on the first day of each month (UTC).
-        </small>
-        <p>
-          Plus unlocks the page editor, all templates and fonts, and
-          watermark-free HD exports across your events. Pro adds two 120-photo
-          Premium Events each month.
-        </p>
-        <p>
-          An Event Pass ({prices.eventPass}) upgrades one event for everyone.
-          The first pass allows 120 photos. Each additional pass adds 120.
-        </p>
         {!cloud && (
           <small>
             Simulated plans only · No charge
@@ -733,9 +822,11 @@ export function Settings({
           </button>
         </>
       )}
-      {u.past < 2 && (
+      {(cloud || u.past < 2) && (
         <button className="soft" onClick={past}>
-          Add past memory ({2 - u.past} left)
+          {cloud
+            ? "Add past memory"
+            : "Add past memory (" + (2 - u.past) + " left)"}
         </button>
       )}
       {!cloud && (

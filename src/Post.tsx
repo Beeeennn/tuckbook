@@ -1,3 +1,4 @@
+import { watermarkNote } from "./lib/entitlements";
 import { PhotoImage } from "./PhotoImage";
 import { useEffect, useRef, useState } from "react";
 import { cloud, remember } from "./cloud";
@@ -180,6 +181,7 @@ export function Post({
     return (
       <div className="studio postStudio">
         <div className="paper">
+          {e.planTier && !hd && <small>{watermarkNote}</small>}
           {image ? (
             <PhotoImage alt="Instagram post preview" src={image.url} />
           ) : (

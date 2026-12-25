@@ -4,7 +4,7 @@ import { native, post } from "./native";
 import { cloud, cancelUpload } from "./cloud";
 import { useState, useEffect, useRef } from "react";
 import type { Action, Photo, UploadEvent } from "./domain";
-import { slots } from "./domain";
+import { cap, slots } from "./domain";
 import { I, Modal, processPhoto } from "./ui";
 export type Send = (a: Action) => Promise<boolean>;
 type Pending = {
@@ -190,7 +190,7 @@ export function Upload({
             {i.error
               ? e.closed
                 ? "Closed"
-                : (e.total ?? 0) >= (e.passes * 120 || 24)
+                : (e.total ?? 0) >= cap(e)
                   ? "Event full"
                   : !left
                     ? "Allowance reached"

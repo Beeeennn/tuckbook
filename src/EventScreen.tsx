@@ -1,3 +1,10 @@
+import {
+  canExportWatermarkFree,
+  canCreatePrivateSnapshot,
+  canUseBulkZip,
+  eventPlans,
+  canUseMonthlyPlusUpgrade,
+} from "./lib/entitlements";
 import { MiniMap } from "./MiniMap";
 import { BulkDownload } from "./BulkDownload";
 import { PhotoImage } from "./PhotoImage";
@@ -76,7 +83,9 @@ export function EventScreen({
     matrix.make();
     return matrix.createDataURL(5, 20);
   }, [host, url, modal]);
-  const hd = premium(e, data.plan.tier);
+  const hd = cloud
+    ? canExportWatermarkFree(data.user, [e])
+    : premium(e, data.plan.tier);
   function switchPhoto(i: number) {
     if (pics[i]) select(pics[i].id);
   }
@@ -192,9 +201,9 @@ export function EventScreen({
         {[e.address, e.city, e.postcode, e.country].filter(Boolean).join(", ")}
         　·　{date(e)}
       </p>
-      {cloud && (
+      {cloud && canUseBulkZip(e, data.user) && (
         <div className="bar wrap keepsakes">
-          {!frozen && (
+          {!frozen && canCreatePrivateSnapshot(e, data.user) && (
             <button
               className="soft"
               disabled={saving}
@@ -543,7 +552,32 @@ export function EventScreen({
                 {e.tag} · {e.mode === "overall" ? "Shared" : "Per person"} ·
                 Expires {e.expires}
               </small>
+              {cloud && e.planTier && (
+                <small>
+                  {eventPlans[e.planTier].name} &middot; {cap(e)} photos
+                  &middot; {e.uploaderLimit ?? "Unlimited"} uploaders
+                </small>
+              )}
               {members}
+              {host &&
+                cloud &&
+                !e.isArchived &&
+                e.planTier === "free" &&
+                canUseMonthlyPlusUpgrade(data.user) && (
+                  <button
+                    className="soft"
+                    onClick={() => {
+                      if (
+                        confirm(
+                          "Use this month's Tuckbook+ upgrade for this event?",
+                        )
+                      )
+                        act({ type: "monthlyUpgrade" });
+                    }}
+                  >
+                    Use monthly Tuckbook+ upgrade
+                  </button>
+                )}
               {host && (
                 <>
                   <button

@@ -2,7 +2,6 @@
 import {
   blank,
   iso,
-  planFor,
   uid,
   type Action,
   type EventData,
@@ -15,9 +14,8 @@ import { cleanProject } from "./design";
 import type { RequestData, Reply } from "./demo";
 import places from "./data/places.json";
 import { hasPendingUploads } from "./uploadStore";
-import { getEffectivePlan } from "./entitlement";
-export const preBeta =
-  getEffectivePlan("free", import.meta.env.VITE_PRE_BETA) === "plus";
+import { cloudPlan } from "./lib/entitlements";
+export { preBeta } from "./lib/entitlements";
 
 export const cloud =
   location.protocol !== "file:" && import.meta.env.VITE_USE_CLOUD === "true";
@@ -79,7 +77,14 @@ const reasons: Record<string, string> = {
   full: "No spaces left in this event or your allowance.",
   closed: "Uploads are closed.",
   stale: "Reservation expired. Retry this upload.",
-  limit: "You have used this event allowance.",
+  limit: "Both Free event slots are in use.",
+  upgrade_used: "No Tuckbook+ upgrade is available this month.",
+  plan_required: "This needs a Big Event Pass or Tuckbook+.",
+  photo_too_large:
+    "This image exceeds the optimised 600 KB photo limit. Reframe it and try again.",
+  otp_unavailable: "Could not send the email code. Try again later.",
+  event_otp_limit:
+    "Lots of sign-in requests for this event. Try again in 15 minutes.",
   pending: "Finish your uploads before claiming.",
   invalid_session: "Please sign in again.",
   no_trusted_ip: "The invitation service could not verify your connection.",
@@ -142,8 +147,14 @@ function storeSession(s: Session) {
   s.expires_at ||= Math.floor(Date.now() / 1000) + s.expires_in;
   localStorage.setItem(sessionKey, JSON.stringify(s));
 }
-export const requestCode = (email: string) =>
-  transport("/auth/v1/otp", { email, create_user: true });
+const signInInvite = scope + "signInInvite";
+export function requestCode(email: string) {
+  const invite =
+    location.pathname.split("/e/")[1] || sessionStorage.getItem(signInInvite);
+  return invite
+    ? transport(endpoint, { action: "eventOtp", inviteCode: invite, email })
+    : transport("/auth/v1/otp", { email, create_user: true });
+}
 export async function verifyCode(email: string, token: string) {
   const s = await transport<Session>("/auth/v1/verify", {
     type: "email",
@@ -151,6 +162,7 @@ export async function verifyCode(email: string, token: string) {
     token,
   });
   storeSession(s);
+  sessionStorage.removeItem(signInInvite);
 }
 if (cloud)
   window.addEventListener("storage", (e) => {
@@ -161,6 +173,7 @@ if (cloud)
       location.reload();
   });
 export async function signOut() {
+  sessionStorage.removeItem(signInInvite);
   const session = stored();
   localStorage.removeItem(sessionKey);
   if (session)
@@ -267,7 +280,9 @@ function forgetGuest(event: string, code: string) {
   sessionStorage.removeItem(unclaimed + event);
 }
 export function resumeClaim(event: string) {
-  sessionStorage.setItem(scope + "open", event);
+  const invite = location.pathname.split("/e/")[1];
+  if (invite && !identity()) sessionStorage.setItem(signInInvite, invite);
+  if (event) sessionStorage.setItem(scope + "open", event);
   location.assign("/");
 }
 async function autoClaim() {
@@ -496,6 +511,8 @@ function unpack(state: Snapshot) {
       else projects.unshift(a.project);
     }
   for (const e of events) {
+    e.planTier ??= e.passes ? "event" : "free";
+    e.editable = true;
     e.pin = e.pinVersion
       ? sessionStorage[pinKey(user.id, e.pinVersion)] || ""
       : "";
@@ -523,10 +540,10 @@ function unpack(state: Snapshot) {
   user.projects = projects
     .map((p) => cleanProject(p, events))
     .filter((p) => p.pages.length);
-  const plan = planFor(user, now);
-  plan.tier = getEffectivePlan(plan.tier, import.meta.env.VITE_PRE_BETA);
+  const plan = cloudPlan(user, now);
   return {
     user,
+    cloud: true,
     plan,
     events,
     accounts: [],
@@ -632,7 +649,13 @@ export async function downloadBlob(src: string, signal: AbortSignal) {
     const [, owner, eventId, photoId, variant] = src.split(":");
     if (owner !== identity()?.id) throw Error("Sign in to view this photo.");
     url = (
-      await edge<{ url: string }>({ action: "get", eventId, photoId, variant })
+      await edge<{ url: string }>({
+        action: "get",
+        bulk: true,
+        eventId,
+        photoId,
+        variant,
+      })
     ).url;
   }
   const response = await fetch(url, {

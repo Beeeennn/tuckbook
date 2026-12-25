@@ -1,5 +1,7 @@
 # Deploy event codes, the new map picker and private snapshots
 
+> For the current release, follow [Phase 1 deployment](PLAN-FOUNDATIONS.md) for migration 008 and the Edge Function deployment order. The steps below describe the earlier release through migration 007.
+
 Use the existing linked development project first. Keep the live website on its current version until the database and Edge Function are ready. The offline HTML demo keeps its old invitations.
 
 ## 1. Review the migration history

@@ -47,11 +47,11 @@ insert into public.event_members (event_id,user_id,role) values
   ('20000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','host'),
   ('20000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002','viewer'),
   ('20000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000002','contributor');
-insert into public.photos (id,event_id,uploaded_by,r2_key,thumb_r2_key,aspect_ratio) values
+insert into public.photos (id,event_id,uploaded_by,r2_key,thumb_r2_key,aspect_ratio,byte_size) values
   ('30000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001',
-   '10000000-0000-4000-8000-000000000001','test/1','test/thumb1',1),
+   '10000000-0000-4000-8000-000000000001','test/1','test/thumb1',1,1234),
   ('30000000-0000-4000-8000-000000000002','20000000-0000-4000-8000-000000000001',
-   null,'test/2','test/thumb2',1);
+   null,'test/2','test/thumb2',1,1234);
 
 -- Switch away from the privileged SQL Editor role before testing policies.
 set local role authenticated;

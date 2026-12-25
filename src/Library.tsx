@@ -1,5 +1,9 @@
+import {
+  canExportWatermarkFree,
+  selectedPhotoEvents,
+} from "./lib/entitlements";
 import { useState, useEffect, useRef } from "react";
-import { uid, type View, type EventData, type Tier } from "./domain";
+import { uid, type View, type EventData } from "./domain";
 import { postNeedsWatermark, type Project } from "./design";
 import { BookActions } from "./Reader";
 import { loadImages, sources, paintSheet } from "./art";
@@ -12,16 +16,21 @@ import "./library.css";
 function Cover({
   project,
   events,
-  tier,
+  data,
 }: {
   project: Project;
   events: EventData[];
-  tier: Tier;
+  data: View;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const page = project.pages[0];
-  const watermark =
-    project.kind === "Post" && postNeedsWatermark(project.pages, events, tier);
+  const watermark = data.cloud
+    ? !canExportWatermarkFree(
+        data.user,
+        selectedPhotoEvents(project.pages, events),
+      )
+    : project.kind === "Post" &&
+      postNeedsWatermark(project.pages, events, data.plan.tier);
   useEffect(() => {
     const canvas = ref.current!,
       ctx = canvas.getContext("2d")!;
@@ -164,7 +173,7 @@ export function Library({
                     : open(p)
                 }
               >
-                <Cover project={p} events={data.events} tier={data.plan.tier} />
+                <Cover project={p} events={data.events} data={data} />
                 <small>
                   <I n={p.kind === "Post" ? "camera" : "book"} s={14} />
                   {p.kind} · {p.pages.length}{" "}

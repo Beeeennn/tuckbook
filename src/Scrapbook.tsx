@@ -1,3 +1,4 @@
+import { watermarkNote } from "./lib/entitlements";
 import { CropFrame } from "./CropFrame";
 import { PhotoImage } from "./PhotoImage";
 import { native, post } from "./native";
@@ -36,6 +37,7 @@ export function Scrapbook({
   update: (b: Book) => void;
   upgrade: () => void;
 }) {
+  const canStyle = hd || !!e.planTier;
   const b = e.book,
     [index, set] = useState(0),
     [slot, select] = useState(-1),
@@ -163,17 +165,17 @@ export function Scrapbook({
                     key={t}
                     className={b.template === i ? "primary" : "soft"}
                     onClick={() => {
-                      if (i > 1 && !hd) return upgrade();
+                      if (i > 1 && !canStyle) return upgrade();
                       update({ ...b, template: i });
                       if (!page) jump(1);
                     }}
                   >
                     {t}
-                    {i > 1 && !hd && <I n="lock" s={14} />}
+                    {i > 1 && !canStyle && <I n="lock" s={14} />}
                   </button>
                 ))}
               </div>
-              {hd ? (
+              {canStyle ? (
                 <div className="bar">
                   {["#fff9ec", "#e3ecdc", "#f6ded4", "#dceafa", "#ffffff"].map(
                     (bg) => (
@@ -328,7 +330,11 @@ export function Scrapbook({
                   ))}
                 </div>
                 <p>
-                  {hd ? "HD · No watermark" : "Standard · Tuckbook watermark"}
+                  {hd
+                    ? "HD · No watermark"
+                    : e.planTier
+                      ? watermarkNote
+                      : "Standard · Tuckbook watermark"}
                 </p>
                 <button
                   className="primary"

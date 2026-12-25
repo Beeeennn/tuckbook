@@ -1,7 +1,8 @@
+import { displayByteLimit } from "../_shared/limits.ts";
 import { cleanJpeg } from "../_shared/jpeg.ts";
 
 export type Sign = (
-  method: "GET" | "PUT" | "DELETE",
+  method: "GET" | "PUT" | "DELETE" | "HEAD",
   key: string,
   seconds: number,
   headers: Record<string, string>,
@@ -107,7 +108,9 @@ export function photoAccess(settings: Settings) {
       | "photo_slot"
       | "tuckbook_action"
       | "join_event_by_code"
-      | "photo_cleanup",
+      | "photo_sizes"
+      | "photo_cleanup"
+      | "event_otp_slot",
     params: Fields,
   ) {
     const headers = new Headers({
@@ -128,6 +131,9 @@ export function photoAccess(settings: Settings) {
       const status: Record<string, number> = {
         forbidden: 403,
         rate_limited: 429,
+        event_otp_limit: 429,
+        photo_too_large: 413,
+        plan_required: 403,
         invalid: 400,
       };
       throw new Failure(status[data.error] ?? 409, data.error);
@@ -146,10 +152,18 @@ export function photoAccess(settings: Settings) {
   }
   // Only pending/ is writable by clients. Never sign a public PUT to photos/.
   async function staged(key: string, size: number, maxEdge: number) {
+    if (maxEdge === 2048)
+      check(size <= displayByteLimit, 413, "photo_too_large");
     const r = await request(await sign("GET", "pending/" + key, 60, {}), {
       redirect: "error",
     });
     check(r.status !== 404, 409, "incomplete");
+    if (maxEdge === 2048)
+      check(
+        Number(r.headers.get("content-length")) <= displayByteLimit,
+        413,
+        "photo_too_large",
+      );
     check(r.ok, 502, "storage_unavailable");
     check(
       r.headers.get("content-type") === "image/jpeg" &&
@@ -218,8 +232,29 @@ export function photoAccess(settings: Settings) {
       400,
       "ambiguous_session",
     );
-    if (action === "cleanup") {
-      // Scheduled server-side sweeps after account and event cascades.
+    if (action === "eventOtp") {
+      check(
+        !guest && !req.headers.has("authorization"),
+        400,
+        "ambiguous_session",
+      );
+      check(
+        typeof data.email === "string" &&
+          data.email.length <= 320 &&
+          /^[^\s@]+@[^\s@]+$/.test(data.email),
+      );
+      await rpc("event_otp_slot", { p_invite: id(data.inviteCode) });
+      const response = await request(supabase + "/auth/v1/otp", {
+        method: "POST",
+        headers: { apikey: publicKey, "Content-Type": "application/json" },
+        body: JSON.stringify({ email: data.email, create_user: true }),
+        redirect: "error",
+      });
+      check(response.status !== 429, 429, "event_otp_limit");
+      check(response.ok, 502, "otp_unavailable");
+      return { sent: true };
+    }
+    if (action === "cleanup" || action === "measure") {
       check(
         !guest &&
           !!settings.cleanupSecret &&
@@ -227,6 +262,45 @@ export function photoAccess(settings: Settings) {
         403,
         "forbidden",
       );
+      if (action === "measure") {
+        const after = data.after == null ? null : id(data.after);
+        const { items } = await rpc("photo_sizes", {
+          p_after: after,
+          p_measured: [],
+        });
+        if (!items.length) return { measured: 0, failed: 0, next: null };
+        const measured: { id: string; bytes: number }[] = [];
+        // Neither object keys nor byte counts come from the caller.
+        for (const item of items) {
+          try {
+            const url = await sign("HEAD", item.r2_key, 60, {});
+            const response = await request(url, {
+              method: "HEAD",
+              redirect: "error",
+            });
+            const bytes = Number(response.headers.get("content-length"));
+            if (
+              response.status === 200 &&
+              Number.isInteger(bytes) &&
+              bytes > 0 &&
+              bytes <= 2147483647
+            )
+              measured.push({ id: item.id, bytes });
+          } catch {
+            // Missing objects stay unmeasured and can be retried later.
+          }
+        }
+        const last = items[items.length - 1].id;
+        const more = await rpc("photo_sizes", {
+          p_after: last,
+          p_measured: measured,
+        });
+        return {
+          measured: measured.length,
+          failed: items.length - measured.length,
+          next: more.items.length ? last : null,
+        };
+      }
       const batch = await rpc("photo_cleanup", { p_done: [] });
       const done: string[] = [];
       for (const item of batch.items) {
@@ -390,7 +464,9 @@ export function photoAccess(settings: Settings) {
       rpc("photo_slot", { ...actor, p_action, ...extra });
     if (action === "get") {
       check(data.variant === "full" || data.variant === "thumb");
-      const row = await slot("get");
+      const row = await slot(
+        data.bulk === true && !settings.preBeta ? "bulk" : "get",
+      );
       return {
         url: await sign("GET", row[data.variant], 60, {}),
         expiresIn: 60,
@@ -399,18 +475,14 @@ export function photoAccess(settings: Settings) {
     if (action === "reserve") {
       const size = Number(data.bytes),
         thumb = Number(data.thumbBytes);
-      check(
-        Number.isInteger(size) &&
-          size === data.bytes &&
-          size >= 1 &&
-          size <= 4194304,
-      );
+      check(Number.isInteger(size) && size === data.bytes && size >= 1);
       check(
         Number.isInteger(thumb) &&
           thumb === data.thumbBytes &&
           thumb >= 1 &&
           thumb <= 524288,
       );
+      check(size <= displayByteLimit, 413, "photo_too_large");
       const row = await slot("reserve", {
         p_bytes: size,
         p_thumb_bytes: thumb,
@@ -442,11 +514,13 @@ export function photoAccess(settings: Settings) {
     try {
       const image = await staged(full, row.bytes, 2048);
       const small = await staged(thumb, row.thumbBytes, 300);
+      check(image.bytes.length <= displayByteLimit, 413, "photo_too_large");
       await publish(full, image.bytes);
       await publish(thumb, small.bytes);
       return await slot("finish", {
         ...lease,
         p_ratio: image.width / image.height,
+        p_bytes: image.bytes.length,
       });
     } catch (error) {
       // Missing uploads can be retried. Invalid immutable objects need a new attempt.
@@ -481,7 +555,15 @@ export function photoAccess(settings: Settings) {
         error instanceof Failure ? error : new Failure(502, "unavailable");
       if (failure.status === 429) headers.set("Retry-After", "900");
       return Response.json(
-        { error: failure.message },
+        {
+          error: failure.message,
+          ...(failure.message === "photo_too_large"
+            ? {
+                message:
+                  "Photo exceeds the optimised upload limit of 600 KB (614400 bytes). Please resize it and retry.",
+              }
+            : {}),
+        },
         { status: failure.status, headers },
       );
     }

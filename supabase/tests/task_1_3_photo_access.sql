@@ -52,10 +52,10 @@ begin
   assert public.photo_slot('cancel',event,photo,host_id,null,null,null,lease)->>'state'='cancelled';
   result := public.photo_slot('reserve',event,photo,host_id,null,100,20);
   assert result->>'attempt'<>lease::text;
-  assert public.photo_slot('finish',event,photo,host_id,null,null,null,lease,1)->>'error'='stale';
+  assert public.photo_slot('finish',event,photo,host_id,null,100,null,lease,1)->>'error'='stale';
   lease := (result->>'attempt')::uuid;
   for i in 1..2 loop
-    assert public.photo_slot('finish',event,photo,host_id,null,null,null,lease,1)->>'state'='complete';
+    assert public.photo_slot('finish',event,photo,host_id,null,100,null,lease,1)->>'state'='complete';
   end loop;
   assert (select count(*) from public.photos where event_id=event)=1;
   assert (select remaining_slots from public.event_members where user_id=host_id)=0;
