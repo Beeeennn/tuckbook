@@ -4,11 +4,11 @@
   background: var(--paper);
   --ink: #202f2b;
   --green: #205644;
-  --muted: #68736e;
-  --line: #e6e5dc;
+  --muted: #626c63;
+  --line: #d8cfc0;
   --paper: #fffcf6;
-  --card: #fffefb;
-  --soft: #f1f0e9;
+  --card: #fbf8f1;
+  --soft: #efe9dc;
   --accent: #be4e2f;
   --land: #e7e9cf;
   --tree: #a1c797;
@@ -22,27 +22,6 @@
   --paper-image:
     linear-gradient(rgb(255 249 234 / 79%), rgb(255 249 234 / 79%)),
     url("./data/paper.jpg");
-}
-:root[data-theme="dark"] {
-  color-scheme: dark;
-  --paper-image:
-    linear-gradient(rgb(22 34 31 / 93%), rgb(22 34 31 / 93%)),
-    url("./data/paper.jpg");
-  --ink: #faf6e9;
-  --green: #addac5;
-  --muted: #aab9b1;
-  --line: #344640;
-  --paper: #192622;
-  --card: #20312d;
-  --soft: #2d403a;
-  --accent: #ff977c;
-  --land: #384b40;
-  --water: #233846;
-  --border: #617361;
-  --state-line: #92ab98;
-  --road: #46584b;
-  --tree: #488463;
-  --shore: #526959;
 }
 * {
   box-sizing: border-box;
@@ -182,7 +161,7 @@ header {
   padding: 0 14px;
   height: 44px;
   border: 1px solid var(--line);
-  border-radius: 24px;
+  border-radius: var(--control-radius);
   background: var(--card);
   white-space: nowrap;
   color: var(--green);
@@ -192,7 +171,9 @@ header {
   background: var(--soft);
 }
 .dateButton span {
-  white-space: normal;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   line-height: 1.15;
 }
 .presets {
@@ -202,7 +183,7 @@ header {
 .presets button {
   background: var(--soft);
   padding: 9px 5px;
-  border-radius: 20px;
+  border-radius: var(--control-radius);
   font-size: 13px;
   flex: 1;
 }
@@ -230,31 +211,36 @@ header {
 }
 .calendar button.edge,
 .presets button[aria-pressed="true"] {
-  color: white;
-  background: #205644;
-  border-radius: 24px;
+  color: var(--card);
+  background: var(--green);
+  border-radius: var(--control-radius);
 }
 .switch {
-  padding: 4px;
+  flex: none;
+  border: 1px solid var(--line);
+  height: 44px;
+  box-shadow: inset 0 1px 3px #40311814;
+  padding: 3px;
   background: var(--soft);
-  border-radius: 32px;
+  border-radius: var(--control-radius);
   gap: 1px;
 }
 .switch button {
-  border-radius: 25px;
+  border-radius: var(--control-radius);
   color: var(--muted);
-  padding: 9px 20px;
+  padding: 0 18px;
+  height: 100%;
 }
 .switch .on {
   background: var(--card);
-  box-shadow: 0 1px 5px #42321825;
+  box-shadow: var(--shadow);
   color: var(--green);
 }
 .icon,
 .avatar {
   width: 40px;
   height: 40px;
-  border-radius: 50%;
+  border-radius: var(--control-radius);
   flex: none;
 }
 .icon:hover {
@@ -274,6 +260,7 @@ header {
   border: 2px solid var(--paper);
 }
 .avatar {
+  border-radius: 50%;
   overflow: hidden;
   background: #f5c1a6;
   color: #4f342b;
@@ -287,19 +274,20 @@ header {
 .danger {
   min-height: 43px;
   padding: 11px 19px;
-  border-radius: 24px;
+  border-radius: var(--control-radius);
   text-align: center;
 }
 .primary {
-  background: #205644;
-  color: #fff;
+  background: var(--green);
+  color: var(--card);
 }
 .primary:hover {
-  background: #133f30;
-  color: white;
+  background: var(--primary-hover);
+  color: var(--card);
 }
 .soft {
-  background: var(--soft);
+  border: 1px solid var(--line);
+  background: var(--card);
 }
 .soft:hover {
   background: var(--line);
@@ -337,7 +325,7 @@ aside {
     600 14px "Segoe UI",
     sans-serif;
   padding: 4px 9px;
-  border-radius: 14px;
+  border-radius: var(--control-radius);
   background: var(--soft);
   color: var(--green);
 }
@@ -351,7 +339,7 @@ aside {
   align-items: center;
   gap: 10px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--control-radius);
   padding: 0 14px;
   margin: 0 26px 15px;
   background: var(--card);
@@ -395,7 +383,7 @@ aside {
 .placeholder {
   width: 78px;
   height: 78px;
-  border-radius: 13px;
+  border-radius: var(--photo-radius);
   flex: none;
   background: var(--soft);
 }
@@ -449,7 +437,12 @@ footer button {
 }
 .list .card {
   display: block;
-  padding: 0 0 16px;
+  min-width: 0;
+  padding: 10px 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--photo-radius);
+  background: var(--print);
+  box-shadow: var(--shadow);
 }
 .list .card > svg {
   display: none;
@@ -462,7 +455,7 @@ footer button {
   margin-bottom: 12px;
 }
 .list .card strong {
-  font: bold 21px Georgia;
+  font: bold 21px var(--heading);
 }
 .empty {
   display: grid;
@@ -514,14 +507,14 @@ footer button {
   position: absolute;
   display: flex;
   flex-direction: column;
-  border-radius: 5px;
+  border-radius: var(--photo-radius);
   padding: 6px 6px 4px;
-  background: #fffef8;
+  background: var(--print);
   box-shadow:
     0 3px 6px #283a3233,
     0 8px 18px #383e2d22;
   gap: 2px;
-  color: #203b30;
+  color: var(--ink);
   width: 103px;
   transition: scale 0.2s;
   transform-origin: 50% 65%;
@@ -530,7 +523,7 @@ footer button {
 .marker > svg {
   width: 100%;
   height: 80px;
-  border-radius: 2px;
+  border-radius: var(--photo-radius);
   pointer-events: none;
 }
 .marker strong {
@@ -549,16 +542,16 @@ footer button {
   top: -10px;
   right: -10px;
   border-radius: 50%;
-  background: #e57048;
+  background: var(--stamp);
   color: white;
   font-size: 13px;
   width: 26px;
   height: 26px;
   line-height: 22px;
-  border: 2px solid white;
+  border: 2px solid var(--print);
 }
 .marker:hover {
-  box-shadow: 0 5px 18px #14322255;
+  box-shadow: var(--shadow);
   z-index: 3;
 }
 .picker {
@@ -566,7 +559,7 @@ footer button {
   min-height: 355px;
 }
 .picker .world {
-  border-radius: 14px;
+  border-radius: var(--control-radius);
 }
 .picker .controls {
   top: 8px;
@@ -590,24 +583,25 @@ footer button {
   position: absolute;
   bottom: 28px;
   right: 25px;
+  border: 1px solid var(--line);
   display: grid;
   background: var(--card);
-  box-shadow: 0 2px 9px #14322229;
-  border-radius: 16px;
+  box-shadow: var(--shadow);
+  border-radius: var(--control-radius);
   padding: 3px;
 }
 .controls button {
-  border-radius: 12px;
+  border-radius: 0;
 }
 .controls button + button {
   border-top: 1px solid var(--line);
 }
 dialog {
   color: var(--ink);
-  background: var(--paper);
-  border: 0;
-  box-shadow: 0 16px 60px #0002;
-  border-radius: 24px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  box-shadow: var(--elevation);
+  border-radius: var(--panel-radius);
   width: min(450px, 94vw);
   max-height: 90dvh;
   padding: 0;
@@ -636,7 +630,7 @@ section,
   padding: 26px;
 }
 .panel {
-  border-radius: 22px;
+  border-radius: var(--panel-radius);
   background: var(--card);
   width: min(440px, 94vw);
   border: 1px solid var(--line);
@@ -653,17 +647,17 @@ label {
   font-size: 14px;
   min-width: 0;
 }
-input:not([type="checkbox"]),
+input:where(:not([type="checkbox"], [type="radio"], [type="range"])),
 select {
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--control-radius);
   background: var(--card);
   width: 100%;
   padding: 11px;
   font-size: 15px;
   color: var(--ink);
 }
-label > input:not([type="checkbox"]),
+label > input:where(:not([type="checkbox"], [type="radio"], [type="range"])),
 label > select {
   margin-top: 6px;
 }
@@ -679,7 +673,7 @@ input[type="range"] {
 .planSummary {
   display: grid;
   gap: 10px;
-  border-radius: 14px;
+  border-radius: var(--panel-radius);
   padding: 16px;
   background: var(--soft);
   font-size: 14px;
@@ -703,9 +697,10 @@ input[type="range"] {
   bottom: 20px;
   left: 50%;
   transform: translateX(-50%);
-  background: #833624;
+  background: var(--stamp);
+  box-shadow: var(--shadow);
   color: white;
-  border-radius: 14px;
+  border-radius: var(--control-radius);
   z-index: 9999;
   padding: 14px 24px;
 }
@@ -732,14 +727,14 @@ body:has(dialog[open]) .toast {
 .pending img {
   width: 72px;
   height: 72px;
-  border-radius: 9px;
+  border-radius: var(--photo-radius);
 }
 .strip button {
   flex: none;
 }
 .selected {
   border: 3px solid var(--accent);
-  border-radius: 12px;
+  border-radius: var(--photo-radius);
 }
 .pending {
   flex-wrap: wrap;
@@ -762,10 +757,10 @@ body:has(dialog[open]) .toast {
 .tabs {
   margin: 20px 0 22px;
   border-bottom: 1px solid var(--line);
-  gap: 25px;
+  gap: 10px;
 }
 .tabs button {
-  padding: 14px 0;
+  padding: 12px;
   color: var(--muted);
   border-bottom: 3px solid transparent;
 }
@@ -787,7 +782,7 @@ body:has(dialog[open]) .toast {
 .grid button,
 .slides button {
   position: relative;
-  border-radius: 14px;
+  border-radius: var(--photo-radius);
   overflow: hidden;
 }
 .grid img,
@@ -812,7 +807,7 @@ body:has(dialog[open]) .toast {
   right: 10px;
   padding: 4px 9px;
   background: var(--paper);
-  border-radius: 14px;
+  border-radius: var(--control-radius);
   color: var(--accent);
 }
 .lightbox {
@@ -853,17 +848,17 @@ body:has(dialog[open]) .toast {
   grid-template-columns: repeat(3, 1fr);
   padding: 4px;
   background: var(--soft);
-  border-radius: 13px;
+  border-radius: var(--panel-radius);
 }
 .postLayouts button {
   padding: 10px 0;
-  border-radius: 10px;
+  border-radius: var(--control-radius);
   color: var(--muted);
 }
 .postLayouts [aria-pressed="true"] {
   background: var(--card);
   color: var(--green);
-  box-shadow: 0 1px 4px #0002;
+  box-shadow: var(--shadow);
 }
 .postThumbs {
   display: flex;
@@ -873,7 +868,7 @@ body:has(dialog[open]) .toast {
 .postThumbs img {
   width: min(22%, 46px);
   aspect-ratio: 1;
-  border-radius: 7px;
+  border-radius: var(--photo-radius);
 }
 .postPicker.pinChoices {
   max-height: 48vh;
@@ -895,7 +890,7 @@ body:has(dialog[open]) .toast {
   background: var(--card);
   color: var(--ink);
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--control-radius);
   padding: 12px;
   font: inherit;
   line-height: 1.45;
@@ -939,7 +934,7 @@ body:has(dialog[open]) .toast {
 }
 .paper {
   background: var(--soft);
-  border-radius: 20px;
+  border-radius: var(--panel-radius);
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -949,7 +944,7 @@ body:has(dialog[open]) .toast {
 }
 .paper img {
   width: min(90%, 420px);
-  box-shadow: 0 3px 14px #0002;
+  box-shadow: var(--shadow);
   aspect-ratio: 4/5;
 }
 .tools {
@@ -959,7 +954,7 @@ body:has(dialog[open]) .toast {
   width: 27px;
   height: 27px;
   border: 1px solid #aaa;
-  border-radius: 50%;
+  border-radius: var(--control-radius);
   color: #253e30;
   flex: none;
 }
@@ -969,9 +964,6 @@ body:has(dialog[open]) .toast {
   }
   .actions {
     gap: 5px;
-  }
-  .create span {
-    display: none;
   }
   .create {
     padding: 10px;
@@ -1025,13 +1017,13 @@ body:has(dialog[open]) .toast {
   }
   .dateButton,
   .switch {
-    box-shadow: 0 2px 9px #14282122;
+    box-shadow: var(--shadow);
   }
   .dateButton {
     font-size: 12px;
     gap: 5px;
     padding: 0 10px;
-    height: 42px;
+    height: 44px;
   }
   .switch button {
     padding: 8px 12px;
@@ -1090,7 +1082,7 @@ body:has(dialog[open]) .toast {
     gap: 5px;
   }
   .grid button {
-    border-radius: 7px;
+    border-radius: var(--photo-radius);
   }
   .tabs {
     gap: 14px;
@@ -1159,15 +1151,15 @@ body:has(dialog[open]) .toast {
   place-items: center;
   height: 108px;
   background: var(--shore);
-  border-radius: 12px;
+  border-radius: var(--control-radius);
 }
 .mapSizePreview > div {
-  background: #fffef8;
+  background: var(--print);
   width: 52px;
   padding: 4px;
-  color: #203b30;
-  box-shadow: 0 3px 8px #283a3233;
-  border-radius: 4px;
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  border-radius: var(--photo-radius);
 }
 .mapSizePreview img,
 .mapSizePreview svg {
@@ -1212,7 +1204,7 @@ body:has(dialog[open]) .toast {
 .pinChoices button {
   padding: 3px;
   border: 2px solid transparent;
-  border-radius: 10px;
+  border-radius: var(--photo-radius);
 }
 .pinChoices button[aria-pressed="true"] {
   border-color: var(--accent);
@@ -1220,7 +1212,7 @@ body:has(dialog[open]) .toast {
 .pinChoices img {
   width: 100%;
   aspect-ratio: 1;
-  border-radius: 6px;
+  border-radius: var(--photo-radius);
 }
 
 details[open] > * + * {
@@ -1241,7 +1233,7 @@ summary {
   text-align: left;
   padding: 12px;
   background: var(--soft);
-  border-radius: 10px;
+  border-radius: var(--control-radius);
 }
 
 .atlas .cityDot {
@@ -1264,9 +1256,9 @@ summary {
   height: 26px;
   padding: 0;
   border-radius: 50%;
-  background: #205644;
-  border: 2px solid #fffcf6;
-  color: white;
+  background: var(--green);
+  border: 2px solid var(--print);
+  color: var(--card);
   font-size: 12px;
 }
 .marker.compact span {
@@ -1283,10 +1275,11 @@ summary {
 }
 .eventTray {
   width: 100%;
-  border-radius: 24px 24px 0 0;
+  border-radius: var(--panel-radius) var(--panel-radius) 0 0;
   margin-top: -16px;
   background: var(--paper);
-  box-shadow: 0 -4px 16px #17352b14;
+  border-top: 1px solid var(--line);
+  box-shadow: var(--tray-shadow);
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 .trayTop,
@@ -1335,9 +1328,7 @@ summary {
 }
 .trayToggle {
   min-height: 44px;
-  font:
-    bold 25px Georgia,
-    serif;
+  font: bold 25px var(--heading);
   letter-spacing: -0.9px;
   gap: 10px;
   justify-content: flex-start;
@@ -1346,7 +1337,7 @@ summary {
   position: absolute;
   content: "";
   width: 40px;
-  border-radius: 10px;
+  border-radius: var(--control-radius);
   height: 4px;
   top: 7px;
   left: calc(50% - 20px);
@@ -1356,7 +1347,7 @@ summary {
   transform: translateY(-6px);
 }
 .trayToggle span {
-  border-radius: 20px;
+  border-radius: var(--control-radius);
   padding: 3px 9px;
   color: var(--green);
   background: var(--soft);
@@ -1374,6 +1365,7 @@ summary {
 }
 .eventTray .cards:not([hidden]) {
   display: grid;
+  grid-auto-rows: max-content;
   grid-template-columns: repeat(
     auto-fill,
     minmax(min(100%, var(--print-width)), 1fr)
@@ -1408,7 +1400,7 @@ summary {
   justify-self: center;
   padding: 8px 8px 11px;
   border: 1px solid var(--line);
-  border-radius: 3px;
+  border-radius: var(--photo-radius);
   background: var(--card);
   box-shadow:
     0 1px 3px #40311814,
@@ -1428,7 +1420,7 @@ summary {
 @media (hover: hover) {
   .eventTray .card:hover {
     transform: translateY(-3px);
-    box-shadow: 0 5px 14px #40311826;
+    box-shadow: var(--shadow);
   }
 }
 .eventTray .card img,
@@ -1436,7 +1428,7 @@ summary {
   width: 100%;
   height: auto;
   aspect-ratio: 1.24;
-  border-radius: 1px;
+  border-radius: var(--photo-radius);
   margin-bottom: 7px;
   background: var(--soft);
 }
@@ -1634,7 +1626,7 @@ dialog:not(.wide),
   user-select: none;
   background: #21332e;
   box-shadow: 0 0 0 5px #20302924;
-  border-radius: 2px;
+  border-radius: var(--photo-radius);
 }
 .cropFrame:active {
   cursor: grabbing;
@@ -1668,7 +1660,7 @@ dialog:not(.wide),
   position: absolute;
   width: 21px;
   height: 21px;
-  border: solid white;
+  border: solid var(--print);
   border-width: 4px 0 0 4px;
   filter: drop-shadow(0 0 2px #0007);
 }
@@ -1689,7 +1681,7 @@ dialog:not(.wide),
   height: 40px;
   width: 40px;
   background: var(--soft);
-  border-radius: 50%;
+  border-radius: var(--control-radius);
   font-size: 21px;
 }
 .framing output {
@@ -1745,20 +1737,6 @@ header.entryHeader {
 .entryBody {
   padding: 4dvh 0 max(24px, env(safe-area-inset-bottom));
 }
-.homeActions {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  flex-wrap: wrap;
-  padding: 4px clamp(12px, 4vw, 26px);
-}
-.homeActions button {
-  min-height: 36px;
-  font-size: 14px;
-}
-.homeActions .link[aria-pressed="true"] {
-  text-decoration: underline;
-}
 .locationPicker {
   display: flex;
   flex-direction: column;
@@ -1777,17 +1755,17 @@ header.entryHeader {
   height: 108px;
   background: var(--water);
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: var(--photo-radius);
   overflow: hidden;
   pointer-events: none;
 }
-.miniMap > svg:not(.atlas) {
+.pushpin {
   position: absolute;
   top: 50%;
   left: 50%;
-  transform: translate(-50%, -90%);
-  color: #ac411e;
-  filter: drop-shadow(0 1px 2px white);
+  transform: translate(-50%, -95%);
+  color: var(--stamp);
+  filter: drop-shadow(2px 3px 2px #40311855);
 }
 .eventInfo > .miniMap {
   height: 82px;
@@ -1813,16 +1791,19 @@ header.entryHeader {
 }
 .codePrint {
   position: relative;
-  background: linear-gradient(140deg, #fffefa, #fffaf1);
-  color: #205644;
+  background: var(--print);
+  color: var(--green);
   width: min(226px, 100%);
   padding: 9px 9px 1px;
   box-shadow:
     0 1px 2px #37261736,
     1px 4px 8px #42250525;
   transform: rotate(-1.6deg);
-  border-radius: 2px;
+  border-radius: var(--photo-radius);
 }
+.grid button:nth-child(7n + 2)::before,
+.eventInfo > .miniMap::before,
+.eventInfo > .miniMap::after,
 .codePrint::before {
   content: "";
   position: absolute;
@@ -1917,14 +1898,11 @@ header.entryHeader {
   .keepsakes {
     gap: 6px;
   }
-  .keepsakes button,
-  .homeActions button {
+  .keepsakes button {
     font-size: 13px;
     padding: 9px;
   }
-  .homeActions {
-    justify-content: space-between;
-  }
+
   .entryBody .panel {
     padding: 20px;
   }
@@ -1933,7 +1911,6 @@ header.entryHeader {
   }
 }
 @media (max-width: 360px) {
-  .homeActions button,
   .keepsakes button {
     font-size: 12px;
     padding: 8px 5px;
@@ -1961,7 +1938,7 @@ header.entryHeader {
 .cropTarget {
   position: absolute;
   cursor: pointer;
-  border-radius: 1px;
+  border-radius: var(--photo-radius);
 }
 .cropTarget span {
   position: absolute;
@@ -1974,8 +1951,8 @@ header.entryHeader {
   color: white;
   background: #152b23ae;
   border: 1px solid #ffffff9c;
-  border-radius: 50%;
-  box-shadow: 0 1px 4px #0002;
+  border-radius: var(--control-radius);
+  box-shadow: var(--shadow);
 }
 .cropTarget:is(:hover, :focus-visible) {
   box-shadow:
@@ -1983,7 +1960,8 @@ header.entryHeader {
     0 0 0 2px #205644;
 }
 .cropTarget:is(:hover, :focus-visible) span {
-  background: #205644;
+  color: var(--card);
+  background: var(--green);
 }
 .privateCrop {
   gap: 12px;
@@ -1997,15 +1975,15 @@ header.entryHeader {
   gap: 2px;
   background: var(--soft);
   padding: 3px;
-  border-radius: 12px;
+  border-radius: var(--panel-radius);
 }
 .frameModes .link {
   padding: 9px 12px;
   font-size: 13px;
-  border-radius: 10px;
+  border-radius: var(--panel-radius);
 }
 .frameModes .link[aria-pressed="true"] {
   color: var(--ink);
   background: var(--card);
-  box-shadow: 0 1px 4px #10281920;
+  box-shadow: var(--shadow);
 }

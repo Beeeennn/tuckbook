@@ -1,79 +1,86 @@
-# Tuckbook — roadmap
+# spoolbox roadmap
 
-**Proposed sequence · 23 December 2026**
+**25 December 2026 · One plan for product, engineering and founder work**
 
-Start with the online foundation for a mobile-first web app. Keep the [working local demo](CURRENT-STATE.md) available for design experiments. Reuse its screens, editor and layout model in the production app. Test the highest-risk phone features early, then build the full mobile experience on the same accounts, events and photos. The public marketing site comes later.
+**Next action** — Complete the [hosted Phase 1 checks](CURRENT-STATE.md). The next feature task is [2.1](#task-21-admin-and-moderation).
 
-## The next milestone
+| Phase | Outcome | Status |
+| --- | --- | --- |
+| 1 | Two people can collect shared photos and build separate private projects online. | Implemented locally, hosted verification pending |
+| 2 | Invited groups can run events independently, with support and moderation. | Planned |
+| 3 | The public website can take payments, export books and handle expiring events. | Planned |
+| 4 | iOS and Android share accounts, purchases and projects with the web app. | Planned after web validation |
 
-**Two people on separate phones can make different private scrapbooks from the same event.**
-
-1. The host signs in, creates an event and sends an invitation.
-2. A friend opens a link or scans a QR code in their phone browser, enters the PIN and contributes photos without installing an app.
-3. The host sees those photos. The friend can create an account and claim their uploads without consuming another seat.
-4. Both members choose different favourites, exclude different photos and create personal scrapbooks.
-5. Each closes and reopens the app, recovers their own work and exports it. Neither can retrieve the other’s private choices, even if one is the host.
-
-Use this as the first end-to-end test. Keep the focus on collecting photos and making something worth keeping.
+This is the single phase sequence for spoolbox. The plans and retention brief described payment work as its own second step. That work is **Task 3.1** in the product roadmap. The [product specification](scrapbooking-app-v1-specification.md) owns pricing, limits, privacy and retention rules. Use the [status checklist](CURRENT-STATE.md) for deployment and test evidence.
 
 ## Phase 1 — Online foundation
 
-**Goal** — Get the shared event and private project journey working across devices.
-
-- [ ] Establish a separate online development environment. Keep the sample database, account switcher, fixed verification code, demo clock, developer unlock and simulated purchases isolated from production.
-- [ ] Implement real accounts, email verification, session recovery and account deletion. Add the planned Apple and Google sign-in paths.
-- [ ] Create the shared database and private image storage. Store photos and thumbnails once. Reference them from private favourites, exclusions, post drafts, projects and presets. Extend the original single-event schema to cover multi-event pages and layers.
-- [ ] Enforce host, contributor, viewer and guest permissions on the service. Test access with separate accounts, including revocation, blocked members and deleted photos.
-- [ ] Implement stable invitation URLs, QR codes, PIN checks, link rotation, guest uploads and verified ownership claims. Keep the guest uploader usable without installation.
-- [ ] Enforce creation limits, photo allocation and seat counts across simultaneous requests. Reserve slots during uploads, handle retries safely and add duplicate-photo detection.
-- [ ] Add automatic draft saving, a visible save state, recovery after interruption and a plan for conflicting edits across devices. Retain the explicit option to save a named project.
-- [ ] Design Recently Deleted while defining storage and retention. Decide who can restore photos, for how long, and how deletion affects capacity, existing layouts and access. Implement backups and test restoration.
-- [ ] Run an early iOS and Android experiment with the existing mobile shell. Check large photo batches, HEIC conversion, two-finger editing, memory use, camera roll saving and sharing.
-
-**Ready for beta when** the two-phone milestone works on a hosted test build, a failed upload can resume without duplication, and privacy checks pass using real sessions.
-
-The [V1 specification](scrapbooking-app-v1-specification.md) proposes Supabase Auth and Postgres, private Cloudflare R2 storage and RevenueCat for purchases. These are proposed integrations. The demo has no provisioned cloud services.
+- [x] **1.1 · Database and privacy.** Supabase schema, row-level security, event roles, private preferences and projects, and rollback tests.
+- [x] **1.2 · Plans and entitlements.** Cloud Free, Trip Pass, Big Event Pass and spoolbox+ rules. The latest implementation covers active slots, monthly upgrades, retention, free editing, watermark decisions and beta access.
+- [x] **1.3 · Photo storage.** Private R2, signed uploads and reads, atomic capacity reservations, metadata stripping, JPEG limits, measured byte totals and protection for snapshot references.
+- [x] **1.4 · Cloud client and phone UX.** Email sign-in, QR uploads, event and claim codes, map picker, mobile framing, guest deletion, private projects, recovery, snapshots and ZIP downloads.
+- [ ] **Hosted acceptance.** Follow [the checklist](CURRENT-STATE.md). Confirm real sessions, privacy, retry without duplicates, measured uploads and two independent private exports. Record the result before marking this phase complete.
 
 ## Phase 2 — Private web beta
 
-**Goal** — Learn whether groups can use Tuckbook independently at real events.
+### Task 2.1 Admin and moderation
 
-- [ ] Host the mobile-first web app and guest uploader at stable HTTPS addresses. Give invited testers access to premium features without charging them or exposing developer controls.
-- [ ] Add a short first-use flow explaining shared photos, private edits, passes, invitations and the option to start with past memories.
-- [ ] Improve upload progress, cancellation, retry and handling of poor connections. Warn when a crop or low-resolution image may look blurry in an export.
-- [ ] Add the Recently Deleted screen and recovery controls. Exercise the complete restore and permanent deletion process with test data.
-- [ ] Provide a working support contact, privacy information and a way to handle reports before asking testers to contribute personal photos.
-- [ ] Recruit roughly 20–30 people across several groups as an initial target. Include hosts, guests and people who only want to view photos. Test a trip, party or family gathering.
-- [ ] Observe how many invitees upload, how many people complete and reopen a scrapbook, which exports they keep, and where they ask for help. Review failed uploads, abandoned edits and requests for clearer controls.
+- [ ] Protect `/admin` and every admin operation. Verify the signed-in identity against `admin_users` in the Edge Function. Exclude user-editable profile flags from authorization. Test unauthenticated, ordinary member, host and admin requests directly.
+- [ ] **Reports and moderation** — Review reported photos through short-lived URLs. Support dismissal, photo removal and suspension. Define how safety removals affect frozen copies and recovery before implementing permanent deletion. Protect unrelated private projects.
+- [ ] **Preset publisher** — Publish, unpublish and label reusable layouts from the editor. Keep sample photos and personal content out of published layouts. Keep the core editor free. Confirm which curated presets, if any, require Plus.
+- [ ] **Feedback and print interest** — Collect feedback and bug reports, and display recorded print interest.
+- [ ] **Usage and costs** — Show users, weekly events, photos, active subscriptions and storage. Distinguish measured display bytes, missing measurements, thumbnails and objects retained solely by snapshots.
 
-**Ready for the next phase when** hosts can run an event without coaching, guests can contribute from a link, and members can return to their work without lost edits or privacy issues.
+### Task 2.2 Recovery and beta experience
 
-## Phase 3 — iOS and Android
+- [ ] Define who may restore photos, how long recovery lasts and how pending deletion affects capacity. Add `deleted_at`, Recently Deleted, restore and permanent deletion. Recheck live, recovery and snapshot references before removing objects. Test deleted covers and mixed-event projects.
+- [ ] Complete the hosted account-deletion and host-departure flows in [the specification](scrapbooking-app-v1-specification.md#7-leaving-deletion-and-retention). Decide how a hostless group regains management. Test revoked sessions, ownerless photos and backup restoration.
+- [ ] Add skippable onboarding, upload progress and cancellation improvements, duplicate-selection handling, poor-connection recovery and low-resolution crop warnings. Test conflicting draft edits on different devices and long books on small screens.
+- [ ] Check mobile Safari and Android browsers with HEIC files, large batches, map gestures, save/share controls and split ZIPs. Record browser limitations for the native phase.
 
-**Goal** — Make the shared product reliable on real phones.
+**Founder work** — Connect the chosen domain, support inbox and transactional email service. Check delivery, storage alerts and backups. Grant the first admin through a trusted database operation. Provide privacy information and a reporting route. Invite roughly 20–30 testers across two or three events. Try two or three new presets. Observe invite completion, uploads, saved and reopened projects, exports and support requests without collecting private page contents.
 
-- [ ] Connect the mobile project to the same production-ready accounts, event data, private storage and project sync as the web app.
-- [ ] Validate camera roll access, image import and conversion, device maps, deep links, saved exports and the native share sheet on physical iPhones and Android phones.
-- [ ] Refine touch gestures, keyboard handling, the full-screen reader and the editor on small screens. Test long books and large photo collections.
-- [ ] Connect transactional push notifications and email. Schedule event expiry warnings and cleanup. Test foreground queue recovery after interruption.
-- [ ] Implement real event pass purchases, localised pricing, transaction verification and restoration. Test failures, retries and stacked passes in the store sandboxes.
+**Ready for public launch work when** hosts can run an event without coaching, members can recover their work, moderation is usable and the hosted privacy checks still pass.
 
-**Ready for release preparation when** the two-phone journey works across web, iOS and Android, including purchases, restores and permission-denied cases.
+## Phase 3 — Public web launch
 
-## Phase 4 — Public launch
+### Task 3.1 Stripe payments
 
-**Goal** — Give people a dependable way to discover Tuckbook, create a book and keep a copy.
+- [ ] Implement checkout for the [current plan ladder](scrapbooking-app-v1-specification.md#3-plans-and-entitlements), including Trip credit toward Big Event. Confirm who may buy a pass, direct paid creation and refund handling. Support eligible Apple Pay and Google Pay flows.
+- [ ] Verify webhook signatures and process each transaction once. Record receipts, update the event tier and expiry, and sync subscription periods. Keep the existing monthly upgrade lock. Test duplicate and delayed deliveries, cancellation, failed payment, refunds and restoration.
+- [ ] Add subscription management, renewal and cancellation disclosures and the required purchase consent for each target market after review. Check that ending a subscription preserves upgraded events and saved projects.
+- [ ] Test in Stripe’s sandbox with both pre-beta flags off. Keep the flags aligned when switching production to normal entitlements.
 
-- [ ] Add whole-scrapbook PDF export alongside JPEG pages and stories. Check page order, crops, font rendering, image quality and large files.
-- [ ] Curate polished presets using the existing editor. Continue making and testing layouts during earlier phases.
-- [ ] Publish the marketing website, support pages, store links, screenshots and App Store and Google Play listings.
-- [ ] Finalise terms, privacy disclosures, retention and deletion controls, moderation and customer support. Prepare review accounts and test data.
-- [ ] Add privacy-conscious product analytics, error reporting and service monitoring. Test backup recovery, review storage costs and prepare a staged rollout.
+### Task 3.2 PDF export and scheduled retention
 
-**Launch when** people can sign up, invite, contribute, save, pay, restore and export on supported devices, and the team can respond to data loss, reports and support requests.
+- [ ] Export whole books as multi-page PDFs. Verify order, crops, font rendering, exclusions, watermark rules and memory use alongside existing JPEG exports.
+- [ ] Send expiry warnings at 90, 30 and 7 days. Recheck extensions before each notice. Respect the grace window and check every retained reference before a purge. Rehearse with disposable data, including a renewed event and a snapshot that outlives its parent.
+- [ ] Review [renewal and archive proposals](scrapbooking-app-v1-specification.md#renewal-proposals) before building renewal screens or billing. Confirm duration, size boundaries and treatment of snapshots and storage over 50 GB.
 
-## Decisions and later ideas
+**Founder work** — Review name availability, privacy and data protection, online safety, tax, digital purchase terms and subscription requirements for the launch markets. Confirm current obligations and costs. Configure Stripe products, email reminders and the customer portal. Publish terms, privacy, pricing, support and marketing pages. Test monitoring, error reporting, recovery and a staged rollout.
 
-- **Free editing experiment.** The current manual editor requires paid events outside developer mode. Test whether letting free users create and save private drafts before asking for an upgrade improves completion and willingness to pay. No change to the current pricing model is assumed.
-- **Access and retention.** Confirm the restore window, what happens when the last eligible host leaves and how a saved book should represent photos that become unavailable. Preserve unrelated edits.
-- **Later candidates.** Physical ordering and fulfilment, AI-assisted layouts, animated books, video, annual recaps, collaborative editing and uploads while the app is fully closed. Collaborative editing would require an explicit change to the private-by-default model.
+**Ready to launch when** a real user can sign up, invite, contribute, pay, restore access, export and get support. Verify that billing retries cannot grant duplicate upgrades and retention jobs cannot remove content still in use.
+
+## Phase 4 — Native iOS and Android
+
+### Task 4.1 Expo and native services
+
+- [ ] Connect [the Expo shell](../mobile/app/index.tsx) to the same Supabase accounts, private R2 objects, event rules and project data. Add Apple and Google sign-in, invitation deep links and transactional notifications.
+- [ ] Use system photo pickers, HEIC conversion and a durable foreground upload queue. Test permission refusal, device maps, native gestures, memory pressure, camera roll saves and share sheets on physical iOS and Android devices.
+- [ ] Integrate RevenueCat and verified purchase updates with the same account and event entitlements as Stripe. Exercise sandbox purchases, localized prices, restores and cross-platform access.
+
+**Founder work** — Set up developer accounts and store products once web usage warrants them. Check current store testing requirements, recruit testers, prepare screenshots and privacy forms, and supply separate review data with two populated events and a viewer PIN.
+
+**Ready for release when** the two-phone journey works across web and native clients, including denied permissions, interrupted uploads, purchase recovery and private edits.
+
+## Working with Codex
+
+Use task numbers from this page. Keep strict TypeScript, protect the offline demo in `src/local.ts` and keep service keys and R2 credentials on the server. For implementation work, run `npm.cmd run verify` and `npm.cmd run build:cloud`. Add rollback tests for database changes. Distinguish tests run locally from live checks that still need evidence.
+
+> Read instructions/ROADMAP.md, instructions/scrapbooking-app-v1-specification.md and instructions/CURRENT-STATE.md. Implement Task 2.1 only. Preserve the offline demo, test server-side admin permissions and update the status checklist with the results and any deployment steps.
+
+> Review Task 2.2 against the current specification. Identify missing behaviour, privacy risks and untested recovery cases. Report the evidence for each finding.
+
+## Later ideas
+
+Physical ordering and fulfilment, assisted layouts, animated books, video, annual recaps, translations and uploads while the app is closed remain outside the current release. Collaborative editing would require a separate decision about sharing private work.

@@ -251,7 +251,7 @@ export function World({
                 ? "translate(-50%,-50%)"
                 : plain
                   ? "translate(-50%,-92%)"
-                  : `translate(-50%,-65%) scale(${photoScale}) rotate(${[-6, 6, 4, -5, 7][i % 5]}deg)`,
+                  : `translate(-50%,-65%) scale(${photoScale}) rotate(var(--pin-angle, ${[-6, 6, 4, -5, 7][i % 5]}deg))`,
             }}
             title={
               group.length > 1

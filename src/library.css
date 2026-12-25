@@ -11,7 +11,7 @@
 }
 .workNav .newPage {
   width: auto;
-  border-radius: 20px;
+  border-radius: var(--control-radius);
   padding: 0 12px;
   gap: 3px;
 }
@@ -49,7 +49,7 @@
   background:
     radial-gradient(var(--line) 1px, transparent 1px) 0 0/18px 18px,
     var(--soft);
-  border-radius: 22px;
+  border-radius: var(--panel-radius);
   display: grid;
   text-align: center;
   justify-items: center;
@@ -66,7 +66,7 @@
 .kindChoice {
   background: var(--card);
   border: 1px solid var(--line);
-  border-radius: 16px;
+  border-radius: var(--panel-radius);
   padding: 18px 15px;
   gap: 14px;
   text-align: left;
@@ -77,7 +77,7 @@
 }
 .kindChoice span {
   flex: 1;
-  font: bold 21px Georgia;
+  font: bold 21px var(--heading);
 }
 .kindChoice small {
   margin-top: 5px;
@@ -101,7 +101,7 @@
   text-align: left;
 }
 .projectTile strong {
-  font: bold 21px Georgia;
+  font: bold 21px var(--heading);
   overflow-wrap: anywhere;
   max-width: 100%;
 }
@@ -114,19 +114,19 @@
   aspect-ratio: 1/1.1;
   place-items: center;
   background: var(--soft);
-  border-radius: 16px;
+  border-radius: var(--photo-radius);
   overflow: hidden;
 }
 .coverPreview canvas {
   width: 65%;
   aspect-ratio: 4/5;
   transform: rotate(-4deg);
-  box-shadow: 0 4px 10px #2f261d2e;
+  box-shadow: var(--shadow);
   transition: transform 0.2s;
 }
 .coverPreview.bound canvas {
   border-left: 5px solid #255c48;
-  border-radius: 3px 6px 6px 3px;
+  border-radius: var(--photo-radius);
   box-shadow:
     1px 2px #fff9ec,
     2px 3px #ccc1ab,
@@ -136,7 +136,7 @@
 }
 .coverPreview.print canvas {
   transform: rotate(4deg);
-  border: 5px solid white;
+  border: 5px solid var(--print);
 }
 .projectTile:hover canvas {
   transform: rotate(0) scale(1.04);
@@ -148,7 +148,7 @@
   background: var(--card);
   width: 30px;
   height: 30px;
-  border-radius: 50%;
+  border-radius: var(--control-radius);
 }
 @media (max-width: 720px) {
   .library {

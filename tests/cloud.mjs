@@ -53,7 +53,8 @@ async function profile(who, email) {
   const page = await context.newPage();
   page.setDefaultTimeout(8000);
   page.on("pageerror", (e) => errors.push(e.message));
-  let registered = who === userId,
+  let dark = false,
+    registered = who === userId,
     issued = false;
   const separate = who === "second-guest";
   await context.route("**/*", async (route) => {
@@ -157,6 +158,7 @@ async function profile(who, email) {
           user: {
             id: who,
             name: "Tester",
+            dark,
             avatar: "",
             created: [],
             past: 0,
@@ -268,6 +270,10 @@ async function profile(who, email) {
         return json({ eventId });
       }
       if (data.action === "member") {
+        if (data.command.type === "dark") {
+          dark = !dark;
+          return json({});
+        }
         if (data.command.type === "snapshot") {
           frozen = true;
           return json({ eventId: snapId });
@@ -427,6 +433,45 @@ try {
   await login();
   await p.getByText("Join with event code", { exact: true }).waitFor();
   await p.screenshot({ path: ".local/ux-home.png" });
+  for (const [mode, width] of [
+    ["Light", 1280],
+    ["Dark", 320],
+    ["Scrapbook", 390],
+  ]) {
+    await p.setViewportSize({ width, height: 844 });
+    await click("Settings");
+    await p.getByRole("radio", { name: mode, exact: true }).check();
+    await p.waitForSelector(".appearance:enabled");
+    await click("Close");
+    assert.equal(
+      await p.locator("html").getAttribute("data-theme"),
+      mode.toLowerCase(),
+    );
+    for (const view of ["List", "Map"]) {
+      await click(view);
+      const actions = p.locator(".homeActions");
+      assert(
+        await actions.evaluate((el) => {
+          const [join, saved] = Array.from(el.children, (b) =>
+            b.getBoundingClientRect(),
+          );
+          return (
+            join.left >= 0 &&
+            saved.right <= innerWidth &&
+            saved.left - join.right >= 8 &&
+            saved.y === join.y &&
+            [...el.children].every((b) => b.scrollWidth <= b.clientWidth)
+          );
+        }),
+        mode + " " + view + " should keep both actions separate and visible",
+      );
+      assert(
+        await p
+          .locator(".dateButton span")
+          .evaluate((el) => el.clientWidth >= el.scrollWidth),
+      );
+    }
+  }
   const world = p.locator(".world");
   const area = await world.boundingBox();
   await p.mouse.move(area.x + 88, area.y + 144);

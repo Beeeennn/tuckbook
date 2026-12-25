@@ -1,0 +1,741 @@
+/* Shared materials. The unqualified palette is the default during startup. */
+:root {
+  --control-radius: 5px;
+  --panel-radius: 8px;
+  --photo-radius: 1px;
+  --print: #fffdf6;
+  --stamp: #b5492b;
+  --primary-hover: #133f30;
+  --reader: #172821;
+  --heading: Georgia, serif;
+  --shadow: 0 1px 2px #3c302017, 0 4px 10px #3c30201c;
+  --elevation: 0 4px 9px #3c302018, 0 16px 48px #3c302036;
+  --tray-shadow: 0 -4px 14px #3c302019;
+  --thumb: #b9ae9c;
+  --field-edge: #948976;
+  accent-color: var(--green);
+}
+:root:is([data-theme="light"], [data-theme="dark"]) {
+  --paper-image: none;
+  --pin-angle: 0deg;
+  --print: var(--card);
+  --heading: "Segoe UI", system-ui, sans-serif;
+  --control-radius: 11px;
+  --panel-radius: 18px;
+  --photo-radius: 10px;
+}
+:root[data-theme="light"] {
+  --paper: #f5f7fa;
+  --soft: #e9eff3;
+  --card: #fff;
+  --line: #d9e1e7;
+  --green: #096658;
+  --primary-hover: #04493e;
+  --ink: #192634;
+  --muted: #526578;
+  --accent: #b4422d;
+  --reader: #253443;
+  --thumb: #adbdc9;
+  --field-edge: #788899;
+  --shadow: 0 2px 6px #1c304311, 0 6px 22px #1c304309;
+  --elevation: 0 16px 60px #0d203633;
+  --tray-shadow: 0 -4px 20px #213e5514;
+  --water: #bddfed;
+  --land: #e8f0e9;
+  --tree: #a1d7bd;
+  --border: #a7bdaf;
+  --shore: #f3f8fa;
+  --state-line: #91a799;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #10161d;
+  --card: #1c252f;
+  --soft: #273442;
+  --line: #394858;
+  --green: #76ddbf;
+  --primary-hover: #a7efda;
+  --ink: #f2f6fa;
+  --muted: #b0bfce;
+  --accent: #ffa48d;
+  --reader: #090d13;
+  --thumb: #566776;
+  --field-edge: #8698ab;
+  --shadow: 0 2px 8px #02081038;
+  --elevation: 0 12px 48px #02060c80;
+  --tray-shadow: 0 -4px 20px #02081033;
+  --land: #2d4748;
+  --water: #172b3e;
+  --border: #54726d;
+  --state-line: #88a6a1;
+  --road: #495e65;
+  --tree: #437464;
+  --shore: #405865;
+}
+[data-theme="dark"] .atlas .cityDot {
+  fill: #c3d8db;
+}
+[data-theme="dark"] .atlas .sea {
+  fill: #9bc9db;
+  stroke: none;
+}
+[data-theme="dark"] .marker.plain > svg {
+  fill: #78d5b9;
+  color: #142b26;
+}
+[data-theme="dark"] .marker.plain:hover > svg {
+  fill: var(--accent);
+}
+[data-theme="dark"] .cross {
+  color: var(--accent);
+}
+[data-theme="dark"] dialog::backdrop {
+  background: #03091399;
+}
+h1,
+h2 {
+  font-family: var(--heading);
+}
+header {
+  box-shadow: 0 2px 6px #30210b0a;
+}
+.create.primary {
+  width: 40px;
+  height: 40px;
+  min-height: 40px;
+  padding: 0;
+  flex: none;
+  box-shadow: var(--shadow);
+}
+.create svg {
+  width: 23px;
+  height: 23px;
+}
+.asideTitle .icon,
+.joinTray {
+  background: var(--card);
+  border-radius: var(--control-radius);
+  border: 1px solid var(--line);
+}
+.asideTitle .icon:hover,
+.joinTray:hover {
+  background: var(--soft);
+}
+.switch button {
+  border-radius: calc(var(--control-radius) - 2px);
+}
+.dateButton {
+  min-width: 114px;
+}
+.controls {
+  overflow: hidden;
+}
+.eventTray .card {
+  background: var(--print);
+}
+.list .card:hover,
+.eventTray .card:hover {
+  border-color: var(--thumb);
+}
+.homeActions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 5px 26px 8px;
+}
+.homeActions button {
+  color: var(--green);
+  min-height: 39px;
+  padding: 7px 13px;
+  gap: 7px;
+  border-radius: var(--control-radius);
+  border: 1px solid var(--line);
+  white-space: nowrap;
+  background: var(--soft);
+}
+.homeActions .joinTicket {
+  background: var(--card);
+  border: 1px dashed var(--green);
+}
+.homeActions button:hover {
+  border-color: var(--green);
+  box-shadow: var(--shadow);
+}
+.snapshotTag b {
+  min-width: 21px;
+  padding-inline: 4px;
+  line-height: 21px;
+  font-size: 12px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  border-radius: 50%;
+  background: var(--green);
+  color: var(--card);
+}
+.snapshotTag[aria-pressed="true"] {
+  border-color: var(--green);
+}
+.eventInfo > .miniMap {
+  overflow: visible;
+  margin: 16px 0;
+  border: 4px solid var(--print);
+  box-shadow: var(--shadow);
+}
+.eventInfo > .miniMap::before,
+.eventInfo > .miniMap::after,
+.grid button:nth-child(7n + 2)::before {
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0.85;
+  height: 16px;
+}
+.eventInfo > .miniMap::before,
+.eventInfo > .miniMap::after {
+  width: 54px;
+  left: -16px;
+  top: 3px;
+  transform: rotate(-34deg);
+}
+.eventInfo > .miniMap::after {
+  left: auto;
+  right: -16px;
+  top: auto;
+  bottom: 3px;
+}
+.grid button:nth-child(7n + 2)::before {
+  width: 38%;
+  left: 31%;
+  top: -6px;
+  transform: rotate(-5deg);
+}
+.grid {
+  gap: clamp(10px, 1.8vw, 21px);
+  padding-block: 5px;
+}
+.grid button {
+  background: var(--print);
+  padding: clamp(3px, 0.55vw, 6px);
+  overflow: visible;
+  box-shadow: var(--shadow);
+  transform: rotate(-1deg);
+  transition:
+    transform 0.18s,
+    box-shadow 0.18s;
+}
+.grid button:nth-child(even) {
+  transform: rotate(1.2deg);
+}
+.grid button:nth-child(3n) {
+  transform: rotate(-0.45deg);
+}
+.grid button:nth-child(5n) {
+  transform: rotate(0.65deg);
+}
+.grid button:is(:hover, :focus-visible) {
+  transform: translateY(-2px);
+  box-shadow: var(--elevation);
+  z-index: 1;
+}
+.grid img {
+  border-radius: var(--photo-radius);
+}
+.grid small,
+.slides small,
+.grid b,
+.slides b {
+  background: var(--card);
+  box-shadow: var(--shadow);
+}
+.keepsakes,
+.bulkDownload {
+  gap: 10px;
+}
+.keepsakes > .soft {
+  border-style: dashed;
+  border-color: var(--field-edge);
+}
+.tabs button,
+.libraryTabs button {
+  border-radius: var(--control-radius) var(--control-radius) 0 0;
+}
+.libraryTabs button {
+  padding-inline: 10px;
+}
+.tabs .chosen,
+.libraryTabs button[aria-pressed="true"] {
+  background: var(--soft);
+}
+.tabs button:hover,
+.libraryTabs button:hover {
+  color: var(--green);
+}
+.projectBar,
+.bookActions {
+  gap: 8px;
+}
+.projectBar button,
+.artTools button,
+.kindChoice {
+  box-shadow: 0 1px 2px #30210b0b;
+}
+.eventChoices img,
+.eventChoices .placeholder,
+.mapSizePreview img {
+  border-radius: var(--photo-radius);
+}
+.toast {
+  overflow-wrap: anywhere;
+}
+.panel {
+  box-shadow: var(--shadow);
+}
+
+/* Native input semantics and keyboard operation, with shared control colours. */
+* {
+  scrollbar-color: var(--thumb) transparent;
+  scrollbar-width: thin;
+}
+::-webkit-scrollbar {
+  height: 8px;
+  width: 8px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--thumb);
+  border-radius: 4px;
+}
+:focus-visible,
+.search:focus-within,
+.appearance label:has(:focus-visible) {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+.search input:focus-visible {
+  outline: none;
+}
+.controls button:focus-visible,
+.readerRail:focus-visible {
+  outline-offset: -3px;
+}
+input::placeholder,
+textarea::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  list-style: none;
+  min-height: 32px;
+}
+summary::-webkit-details-marker {
+  display: none;
+}
+summary::after {
+  content: "";
+  margin: 0 5px 4px auto;
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border: solid var(--green);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+details[open] > summary::after {
+  transform: rotate(225deg);
+  margin-block: 4px 0;
+}
+select,
+.workNav select {
+  appearance: none;
+  cursor: pointer;
+  padding-right: 32px;
+  text-overflow: ellipsis;
+  background-image:
+    linear-gradient(45deg, transparent 49%, var(--green) 51%),
+    linear-gradient(135deg, var(--green) 49%, transparent 51%);
+  background-size: 6px 6px;
+  background-repeat: no-repeat;
+  background-position:
+    calc(100% - 17px) center,
+    calc(100% - 11px) center;
+}
+input:is([type="checkbox"], [type="radio"]) {
+  appearance: none;
+  width: 19px;
+  height: 19px;
+  flex: none;
+  margin: 0;
+  background: var(--card);
+  border: 1px solid var(--field-edge);
+  border-radius: 3px;
+  cursor: pointer;
+  display: inline-grid;
+  place-items: center;
+  vertical-align: middle;
+}
+input[type="checkbox"]:checked {
+  border-color: var(--green);
+  background: var(--green);
+}
+input[type="checkbox"]:checked::after {
+  content: "";
+  width: 5px;
+  height: 10px;
+  border: solid var(--card);
+  border-width: 0 2px 2px 0;
+  transform: translateY(-1px) rotate(45deg);
+}
+input[type="radio"] {
+  border-radius: 50%;
+}
+input[type="radio"]:checked {
+  background: var(--green);
+  border-color: var(--green);
+  box-shadow: inset 0 0 0 3px var(--card);
+}
+input[type="range"] {
+  appearance: none;
+  width: 100%;
+  min-width: 0;
+  height: 32px;
+  padding: 0;
+  cursor: pointer;
+  background: linear-gradient(var(--thumb), var(--thumb)) center/100% 4px
+    no-repeat;
+}
+input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  width: 19px;
+  height: 19px;
+  border-radius: var(--control-radius);
+  border: 2px solid var(--card);
+  background: var(--green);
+  box-shadow: 0 0 0 1px var(--green);
+}
+input[type="range"]::-moz-range-thumb {
+  width: 15px;
+  height: 15px;
+  border-radius: var(--control-radius);
+  border: 2px solid var(--card);
+  background: var(--green);
+  box-shadow: 0 0 0 1px var(--green);
+}
+.appearance {
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+  border: 0;
+}
+.appearance legend {
+  font-size: 16px;
+  font-weight: bold;
+  padding: 0;
+  margin-bottom: 10px;
+}
+.appearance > div {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.appearance label {
+  position: relative;
+  cursor: pointer;
+  border: 1px solid var(--line);
+  border-radius: var(--control-radius);
+  padding: 4px 4px 8px;
+  display: grid;
+  text-align: center;
+  gap: 6px;
+  font-size: 13px;
+  background: var(--card);
+}
+.appearance label:has(:checked) {
+  color: var(--green);
+  border-color: var(--green);
+  box-shadow: inset 0 0 0 1px var(--green);
+}
+.appearance input[type="radio"] {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  width: 15px;
+  height: 15px;
+  outline: none;
+}
+.sample {
+  height: 50px;
+  display: grid;
+  place-items: center;
+  border-radius: calc(var(--control-radius) - 3px);
+}
+.sample.light {
+  background: #e9eff3;
+  color: #096658;
+}
+.sample.dark {
+  background: #273442;
+  color: #76ddbf;
+}
+.sample.scrapbook {
+  background: #efe6d2;
+  color: #205644;
+}
+.sample.scrapbook svg {
+  transform: rotate(-8deg);
+  background: #fffdf6;
+  box-shadow: 0 2px 3px #3c302030;
+  padding: 2px 2px 6px;
+  width: 28px;
+  height: 32px;
+}
+@media (forced-colors: active) {
+  input:is([type="checkbox"], [type="radio"], [type="range"]),
+  select {
+    appearance: auto;
+  }
+  .appearance label:has(:checked) {
+    outline: 2px solid Highlight;
+  }
+}
+
+/* Modern views use straight photo tiles, flat working surfaces and clean type.
+   Keep presentation styles away from the actual book and post artwork. */
+:root:is([data-theme="light"], [data-theme="dark"]) {
+  & header,
+  & .eventTray {
+    background: var(--card);
+  }
+  & .eventTray .card,
+  & .list .card {
+    transform: none;
+    padding: 0 0 12px;
+    overflow: hidden;
+    border-radius: var(--panel-radius);
+    text-align: left;
+    box-shadow: var(--shadow);
+  }
+  & .card:hover {
+    transform: translateY(-2px);
+  }
+  & .card > div:not(.placeholder, .miniMap) {
+    padding: 0 11px;
+  }
+  & .card img,
+  & .card .placeholder {
+    border-radius: 0;
+  }
+  & .eventTray .card strong,
+  & .marker strong,
+  & .mapSizePreview strong {
+    font-family: var(--heading);
+    letter-spacing: -0.25px;
+  }
+  & .marker img {
+    border-radius: 6px;
+  }
+  & .miniMap {
+    overflow: hidden;
+    box-shadow: none;
+    border: 0;
+  }
+  & .eventInfo > .miniMap {
+    height: 94px;
+  }
+  & .joinTicket,
+  & .keepsakes > .soft {
+    border-style: solid;
+    border-color: var(--line);
+  }
+  & .codePrint {
+    transform: none;
+    border: 1px solid var(--line);
+    border-radius: var(--panel-radius);
+    padding: 6px;
+  }
+  & .codePhoto {
+    background: var(--soft);
+    border-radius: var(--control-radius);
+    color: var(--ink);
+    box-shadow: none;
+  }
+  & .codePhoto b {
+    color: var(--muted);
+  }
+  & .codePrint .link:hover {
+    color: var(--accent);
+  }
+  & .miniMap::before,
+  & .miniMap::after,
+  & .codePrint::before,
+  & .grid button::before {
+    content: none;
+  }
+  & .grid button {
+    transform: none;
+    padding: 0;
+    overflow: hidden;
+    box-shadow: none;
+  }
+  & .grid button:hover {
+    opacity: 0.9;
+  }
+  & .workStage,
+  & .emptyLibrary,
+  & .postStudio .paper {
+    background: var(--soft);
+  }
+  & .eventChoices img,
+  & .coverPreview canvas {
+    transform: none;
+    border: 0;
+    box-shadow: var(--shadow);
+    border-radius: 6px;
+  }
+  & .projectTile:hover canvas {
+    transform: scale(1.035);
+  }
+  & .sample.scrapbook {
+    border-radius: 7px;
+  }
+  & .tabs .chosen,
+  & .libraryTabs button[aria-pressed="true"] {
+    background: none;
+  }
+  & .atlas > rect[filter] {
+    display: none;
+  }
+}
+@media (max-width: 930px) {
+  .switch button {
+    padding-inline: 11px;
+    gap: 5px;
+  }
+  .homeTools {
+    gap: 8px;
+  }
+}
+@media (max-width: 720px) {
+  .eventTray .empty h2 {
+    flex-basis: 100%;
+  }
+  .eventTray .empty button {
+    flex: auto;
+    padding-inline: 8px;
+  }
+  .homeActions {
+    padding: 4px 16px 8px;
+    gap: 8px;
+  }
+  .homeActions button {
+    flex: 1 0 auto;
+    font-size: 13px;
+    padding: 7px;
+    gap: 5px;
+  }
+  .event .tabs {
+    gap: 6px;
+  }
+  .tabs button {
+    padding: 12px 8px;
+  }
+  .tabs .viewToggle {
+    padding-inline: 4px;
+  }
+  .event .keepsakes {
+    justify-content: flex-start;
+    gap: 8px;
+  }
+  .grid small,
+  .grid b {
+    font-size: 11px;
+    padding: 3px 5px;
+    bottom: 6px;
+    right: 6px;
+  }
+  .eventInfo > .miniMap::before {
+    left: -10px;
+  }
+  .eventInfo > .miniMap::after {
+    right: -10px;
+  }
+  .event .projectBar {
+    gap: 6px;
+  }
+  .libraryTabs {
+    gap: 8px;
+  }
+}
+@media (max-width: 430px) {
+  .homeActions button {
+    font-size: 12px;
+    padding-inline: 5px;
+    gap: 4px;
+  }
+  .homeActions {
+    padding-inline: 12px;
+  }
+  .appearance label {
+    font-size: 12px;
+  }
+  .appearance input[type="radio"] {
+    top: 7px;
+    right: 7px;
+  }
+  .tabs button {
+    padding-inline: 6px;
+  }
+  .event .tabs {
+    gap: 4px;
+  }
+  .dateButton {
+    max-width: calc(100vw - 185px);
+  }
+}
+@media (max-width: 365px) {
+  .homeActions {
+    padding-inline: 8px;
+  }
+  .homeActions button {
+    font-size: 11.5px;
+    padding-inline: 3px;
+  }
+  .homeActions svg {
+    width: 14px;
+  }
+  .snapshotTag b {
+    font-size: 11px;
+    line-height: 18px;
+    min-width: 18px;
+  }
+  .switch button {
+    padding-inline: 8px;
+  }
+  .appearance > div {
+    gap: 5px;
+  }
+  .appearance label {
+    font-size: 11.5px;
+  }
+  .appearance input[type="radio"] {
+    width: 13px;
+    height: 13px;
+  }
+  .event .tabs button {
+    padding-inline: 4px;
+    font-size: 12px;
+  }
+  .create.primary {
+    width: 36px;
+    height: 36px;
+    min-height: 36px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  button,
+  .coverPreview canvas,
+  .eventTray .card,
+  .grid button {
+    transition: none;
+  }
+}

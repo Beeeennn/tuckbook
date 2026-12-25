@@ -36,10 +36,26 @@ try {
   await p.getByText(/5 \/ 24 photos/).waitFor();
   await click("Your events");
   await p.getByLabel("Settings", { exact: true }).click();
-  await click("Dark mode");
+  const appearance = (name) => p.getByRole("radio", { name, exact: true });
+  assert(await appearance("Scrapbook").isChecked());
+  for (const name of ["Light", "Dark", "Scrapbook", "Light", "Dark"]) {
+    await appearance(name).check();
+    await p.waitForSelector("html[data-theme=" + name.toLowerCase() + "]");
+    await p.waitForSelector(".appearance:enabled");
+  }
+  await p.reload();
+  await p.locator(".card").first().waitFor();
   await p.waitForSelector("html[data-theme=dark]");
-  await p.getByLabel("Switch account").selectOption("leo");
+  await p.getByLabel("Settings", { exact: true }).click();
+  await appearance("Light").check();
+  await p.waitForSelector(".appearance:enabled");
+  await p.reload();
+  await p.locator(".card").first().waitFor();
   await p.waitForSelector("html[data-theme=light]");
+  await p.getByLabel("Settings", { exact: true }).click();
+  assert(await appearance("Light").isChecked());
+  await p.getByLabel("Switch account").selectOption("leo");
+  await p.waitForSelector("html[data-theme=scrapbook]");
   await click("Barcelona weekend");
   assert.equal(await p.locator(".grid button").count(), 5);
   await click("Your events");
@@ -52,7 +68,7 @@ try {
   await click("Create event");
   await p.getByText("Outside the city list", { exact: true }).waitFor();
   console.log(
-    "File guest upload, shared photos, account switch, dark mode and map picker passed",
+    "File guest upload, shared photos, account switch, appearance preferences and map picker passed",
   );
 } finally {
   await b.close();

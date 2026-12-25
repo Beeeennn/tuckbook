@@ -15,7 +15,7 @@ import {
 } from "./cloud";
 import { MiniMap } from "./MiniMap";
 import { EntryHeader, CloudSignIn } from "./CloudSignIn";
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useLayoutEffect, useState, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
   type Action,
@@ -38,7 +38,10 @@ import {
   matchesRange,
   allDates,
 } from "./DateRange";
+import { post } from "./native";
+import type { Theme } from "./Forms";
 import "./style.css";
+import "./themes.css";
 const params = new URLSearchParams(location.search);
 const viewer = cloud && inviteCode && params.has("viewer");
 const code = viewer ? "" : inviteCode;
@@ -52,7 +55,9 @@ const api: typeof localApi = cloud
   ? (payload) => cloudApi(payload, code)
   : localApi;
 const actor = sessionStorage.account ?? "mia";
-const mapSizeKey = "tuckbook:mapPhotoSize:" + (cloud ? identity()?.id : actor);
+const account = cloud ? identity()?.id : actor;
+const mapSizeKey = "tuckbook:mapPhotoSize:" + account;
+const themeKey = "spoolbox:appearance:" + account;
 import type { Reply } from "./demo";
 function App() {
   const [mapPhotoSize, setMapPhotoSize] = useState(() => {
@@ -169,9 +174,42 @@ function App() {
       return () => clearTimeout(t);
     }
   }, [error]);
+  // Keep the account's existing dark-mode setting. The two daylight
+  // styles are a per-device choice, like the map photo size.
+  const [initialTheme] = useState<Theme>(() => {
+    const saved = localStorage.getItem(themeKey);
+    return saved === "light" || saved === "dark" ? saved : "scrapbook";
+  });
+  const [dayTheme, setDayTheme] = useState<Theme>(
+    initialTheme === "light" ? "light" : "scrapbook",
+  );
+  const [pendingTheme, setPendingTheme] = useState<Theme>();
+  const theme =
+    pendingTheme ?? (!u ? initialTheme : u.dark ? "dark" : dayTheme);
+  async function changeTheme(next: Theme) {
+    if (next === theme || pendingTheme) return;
+    if ((next === "dark") !== !!u?.dark) {
+      setPendingTheme(next);
+      const updated = await send({ type: "dark" });
+      setPendingTheme(undefined);
+      if (!updated) return;
+    }
+    if (next !== "dark") setDayTheme(next);
+  }
   useEffect(() => {
-    document.documentElement.dataset.theme = u?.dark ? "dark" : "light";
-  }, [u?.dark]);
+    // Cache the last confirmed style for the loading screen.
+    if (!u || pendingTheme) return;
+    try {
+      if (localStorage.getItem(themeKey) !== theme)
+        localStorage.setItem(themeKey, theme);
+    } catch {
+      warn("Appearance changed for this session only.");
+    }
+  }, [!!u, pendingTheme, theme]);
+  useLayoutEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    post({ type: "theme", theme });
+  }, [theme]);
   function login(id: string) {
     sessionStorage.account = id;
     location.replace(
@@ -431,11 +469,12 @@ function App() {
   const snapshots = data.events.filter((e) => e.snapshotAt);
   const homeActions = cloud ? (
     <div className="homeActions">
-      <button className="soft" onClick={() => show("Event code")}>
-        Join with event code
+      <button className="joinTicket" onClick={() => show("Event code")}>
+        <I n="ticket" s={17} />
+        <span>Join with event code</span>
       </button>
       <button
-        className="link"
+        className="snapshotTag"
         aria-pressed={saved}
         onClick={() => {
           showSaved(!saved);
@@ -444,8 +483,9 @@ function App() {
           setRange(allDates);
         }}
       >
-        {saved ? "Your events" : "Saved Snapshots"}{" "}
-        <span>{saved ? live.length : snapshots.length}</span>
+        <I n={saved ? "map" : "camera"} s={17} />
+        <span>{saved ? "Your events" : "Saved Snapshots"}</span>
+        <b>{saved ? live.length : snapshots.length}</b>
       </button>
     </div>
   ) : null;
@@ -473,6 +513,7 @@ function App() {
             layout(!!i);
             open("");
           }}
+          aria-pressed={!!i === list}
           className={!!i === list ? "on" : ""}
         >
           <I n={i ? "list" : "map"} s={17} />
@@ -511,6 +552,7 @@ function App() {
             </h2>
             {(saved ? snapshots : live).length ? (
               <button
+                className="soft"
                 onClick={() => {
                   search("");
                   filter("All");
@@ -569,11 +611,11 @@ function App() {
   const create = (
     <button
       className="primary create"
+      title="New event"
       aria-label="New event"
       onClick={() => show("new")}
     >
       <I n="plus" />
-      <span>New event</span>
     </button>
   );
   return (
@@ -740,6 +782,9 @@ function App() {
       )}
       {modal === "Settings" && (
         <Settings
+          theme={theme}
+          changeTheme={changeTheme}
+          themePending={!!pendingTheme}
           data={data}
           mapPhotoSize={mapPhotoSize}
           changeMapPhotoSize={(value) => {

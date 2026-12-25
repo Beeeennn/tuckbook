@@ -66,6 +66,25 @@ try {
   assert(!(await rail.isVisible()));
   await toggle.tap();
   assert(await rail.isVisible());
+  for (const name of ["Light", "Dark", "Scrapbook"]) {
+    await click("Settings");
+    await p.getByRole("radio", { name, exact: true }).check();
+    await p.waitForSelector(".appearance:enabled");
+    await click("Close");
+    assert(
+      await rail.locator(".card").evaluateAll((cards) =>
+        cards.every((card) => {
+          const lines = card.querySelectorAll("strong,small");
+          return (
+            lines.length === 3 &&
+            lines[2].getBoundingClientRect().bottom <=
+              card.getBoundingClientRect().bottom
+          );
+        }),
+      ),
+      name + " should show each title, location and date",
+    );
+  }
   const cdp = await p.context().newCDPSession(p);
   const box = await toggle.boundingBox();
   const drag = async (type, y) =>

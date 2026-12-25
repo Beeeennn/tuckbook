@@ -8,6 +8,7 @@ import {
   Pressable,
   Share,
   StyleSheet,
+  StatusBar,
   Text,
   View,
   ScrollView,
@@ -40,21 +41,41 @@ type Pin = {
   photoScale?: number;
   image?: string;
 };
+const palettes = {
+  scrapbook: {
+    paper: "#fffcf6",
+    ink: "#202f2b",
+    green: "#205644",
+    print: "#fffdf6",
+  },
+  light: { paper: "#f5f7fa", ink: "#192634", green: "#096658", print: "#fff" },
+  dark: {
+    paper: "#10161d",
+    ink: "#f2f6fa",
+    green: "#76ddbf",
+    print: "#1c252f",
+  },
+};
+type Theme = keyof typeof palettes;
 type Message =
+  | { type: "theme"; theme: Theme }
   | { type: "map"; pins: Pin[] }
   | { type: "pick" }
   | { type: "invite"; text: string }
   | { type: "save" | "share"; url: string };
 function Pins({
+  theme,
   pins,
   close,
   open,
 }: {
+  theme: Theme;
   pins: Pin[];
   close: () => void;
   open: (id: string) => void;
 }) {
   const map = useRef<MapView>(null);
+  const styles = themeStyles[theme];
 
   const [span, zoom] = useState({ x: 80, y: 80 });
   const [size, layout] = useState({ width: 400, height: 700 });
@@ -78,6 +99,7 @@ function Pins({
           </Pressable>
         </View>
         <MapView
+          userInterfaceStyle={theme === "dark" ? "dark" : "light"}
           style={{ flex: 1 }}
           ref={map}
           onLayout={({ nativeEvent: { layout: rect } }) => {
@@ -110,7 +132,10 @@ function Pins({
                   />
                   <Text
                     numberOfLines={1}
-                    style={[styles.label, { fontSize: 11 * scale, maxWidth: 65 * scale }]}
+                    style={[
+                      styles.label,
+                      { fontSize: 11 * scale, maxWidth: 65 * scale },
+                    ]}
                   >
                     {items.length > 1
                       ? items.length + " events"
@@ -130,7 +155,7 @@ function Pins({
                 style={styles.header}
               >
                 <Text style={styles.link}>{p.title}</Text>
-                <Text>{p.venue || p.city}</Text>
+                <Text style={styles.text}>{p.venue || p.city}</Text>
               </Pressable>
             ))}
             <Pressable
@@ -151,7 +176,7 @@ function Pins({
                 select([]);
               }}
             >
-              <Text>Zoom to location</Text>
+              <Text style={styles.link}>Zoom to location</Text>
             </Pressable>
           </ScrollView>
         )}
@@ -160,6 +185,8 @@ function Pins({
   );
 }
 export default function Home() {
+  const [theme, setTheme] = useState<Theme>("scrapbook");
+  const styles = themeStyles[theme];
   const ref = useRef<WebView>(null),
     [pins, setPins] = useState<Pin[] | null>(null);
   function post(type: string, value: unknown) {
@@ -180,7 +207,12 @@ export default function Home() {
     if (!ev.nativeEvent.url.startsWith(origin + "/")) return;
     try {
       const msg = JSON.parse(ev.nativeEvent.data) as Message;
-      if (msg.type === "map") setPins(msg.pins);
+      if (
+        msg.type === "theme" &&
+        Object.prototype.hasOwnProperty.call(palettes, msg.theme)
+      )
+        setTheme(msg.theme);
+      else if (msg.type === "map") setPins(msg.pins);
       else if (msg.type === "invite") await Share.share({ message: msg.text });
       else if (msg.type === "pick") {
         const result = await Picker.launchImageLibraryAsync({
@@ -242,7 +274,11 @@ export default function Home() {
   }
   return (
     <SafeAreaView style={styles.root}>
+      <StatusBar
+        barStyle={theme === "dark" ? "light-content" : "dark-content"}
+      />
       <WebView
+        style={styles.root}
         ref={ref}
         source={{ uri: origin + "/" }}
         onMessage={receive}
@@ -256,6 +292,7 @@ export default function Home() {
       />
       {pins && (
         <Pins
+          theme={theme}
           pins={pins}
           close={() => setPins(null)}
           open={(id) => {
@@ -267,21 +304,39 @@ export default function Home() {
     </SafeAreaView>
   );
 }
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: "#fffcf6" },
-  header: {
-    padding: 18,
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-  title: {
-    fontFamily: Platform.OS === "ios" ? "Georgia" : "serif",
-    fontSize: 26,
-    fontWeight: "bold",
-    color: "#205644",
-  },
-  link: { fontSize: 16, fontWeight: "600", color: "#205644" },
-  pin: { padding: 5, backgroundColor: "white", borderRadius: 5 },
-  label: { fontSize: 11, textAlign: "center", color: "#205644" },
-});
+function makeStyles(theme: Theme) {
+  const palette = palettes[theme];
+  return StyleSheet.create({
+    text: { color: palette.ink },
+    root: { flex: 1, backgroundColor: palette.paper },
+    header: {
+      padding: 18,
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+    },
+    title: {
+      fontFamily:
+        theme === "scrapbook"
+          ? Platform.OS === "ios"
+            ? "Georgia"
+            : "serif"
+          : undefined,
+      fontSize: 26,
+      fontWeight: "bold",
+      color: palette.green,
+    },
+    link: { fontSize: 16, fontWeight: "600", color: palette.green },
+    pin: {
+      padding: 5,
+      backgroundColor: palette.print,
+      borderRadius: theme === "scrapbook" ? 1 : 8,
+    },
+    label: { fontSize: 11, textAlign: "center", color: palette.green },
+  });
+}
+const themeStyles = {
+  scrapbook: makeStyles("scrapbook"),
+  light: makeStyles("light"),
+  dark: makeStyles("dark"),
+};

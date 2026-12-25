@@ -8,6 +8,7 @@ import { uid, type EventData, type Photo } from "./domain";
 const paths = {
   copy: "M10 8h9a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2ZM4 16H3V3h12v1",
   crop: "M6 2v14a2 2 0 0 0 2 2h14M2 6h14a2 2 0 0 1 2 2v14",
+  ticket: "M2 5h20v4a3 3 0 0 0 0 6v4H2v-4a3 3 0 0 0 0-6z M15 5v2m0 4v2m0 4v2",
   camera:
     "M8 5l2-2h4l2 2h3a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3z M16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0",
   calendar:

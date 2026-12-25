@@ -1,91 +1,56 @@
-# Tuckbook — what’s built
+# spoolbox status and release checklist
 
-**23 December 2026 · Version 0.1.0 · Local demo**
+**25 December 2026 · Phase 1 implemented locally · Hosted checks outstanding**
 
-Tuckbook lets a group collect photos from an event. Each member can turn the shared photos into their own scrapbook or Instagram post. The browser demo supports this journey with sample accounts and local storage. There is no hosted production service or released mobile app.
+Start with the [roadmap](ROADMAP.md) for the next task and the [product specification](scrapbooking-app-v1-specification.md) for behaviour and prices. The original briefs, handovers and reference images are in `instructions/completed/` in the local workspace. Some archive files describe earlier plans. Open work from those files is in the roadmap or the checklist below.
 
-This is a snapshot of the implementation. See the [roadmap](ROADMAP.md) for future work, the [README](README.md) for setup and the [V1 specification](scrapbooking-app-v1-specification.md) for the original requirements. Section 11 of the specification still lists freeform editing and cross-event projects as future work. Both are in this build.
+## What is confirmed
 
-## How to run it
-
-| Version | How to open it | Where changes live |
-| --- | --- | --- |
-| Standalone browser demo | Run `Open Tuckbook.cmd` on Windows. It opens `Tuckbook-Demo.htm` in Edge or Chrome, with `Tuckbook.html` as a fallback. | IndexedDB in that browser profile. Keep the same file path and browser. Clearing site data can erase the demo. Invitations rely on the same local storage. |
-| Shared local demo | Run `npm.cmd run dev` and open [the local service](http://127.0.0.1:4173) in separate browser profiles. | The Node service stores state in `.local/demo.json`. It listens on loopback by default. This store is separate from the standalone demo. |
-| Mobile development project | See [mobile setup](README.md#ios-and-android-project). | An Expo Router shell loads the shared React screens in a WebView. Native builds and device behaviour remain unverified. |
-
-**Use sample data.** The demo trusts the selected identity. Anyone with access can switch profiles. The app separates each profile’s work in its normal screens, but the demo cannot guarantee privacy against someone who controls the browser or service.
-
-## What someone can do today
-
-### Accounts and home
-
-- Try six sample events using Mia as host, Leo as contributor or Ivy as viewer. Switch accounts, try an empty account, edit a display name and avatar, sign out or delete a demo account.
-- Try simulated Apple, Google and email sign-in, a demo terms checkbox and the fixed email code `246810`. The settings screen includes a demo clock, reset, developer mode and a simulated purchase restore.
-- Browse in English with Tuckbook’s wordmark, icon, warm paper colours, Polaroid cards and light or dark interface. The interface theme leaves project paper and export colours alone.
-- Switch between Map and List. Search event names and places, filter by tag and sort by date. The header calendar supports inclusive date overlap, open-ended ranges, quick presets and clearing. The map and list use the same date filter.
-- Collapse or expand **Your events** across the bottom of the map. Scroll horizontally through photo cards with title, location and dates. The tray remembers its scroll position when returning from an event.
-
-### Map and locations
-
-- Pan, pinch, use the zoom controls, show the world or fit all events. The bundled atlas includes worldwide country and city labels, borders and US state lines. Geography is approximate.
-- Browse grouped pins, preview event photos, open an event, view other events in the country or zoom toward a particular location. Grouping changes with zoom. Each event retains its own coordinates.
-- Choose photo markers or plain pins in Settings. Pick a private marker image independently of the event favourite.
-- Set a city, country, venue, street address, postcode and coordinates. Select a city suggestion, place a pin manually or explicitly request an online Photon address search. Choosing a search result moves the pin. A typed address alone does not. Event members can see saved location details. The guest upload screen omits them.
-
-### Events, invitations and limits
-
-- Create and edit events with a title, start and optional end date, location, tag and upload allocation. Hosts manage roles, remove members, rotate invitation links or the PIN, and close or reopen uploads.
-- Contributor and viewer invitations use separate links and a four-digit PIN. The sample PIN is `2468`. A guest can use a contributor invitation, enter a name and PIN, upload within their allowance, see and delete their own uploads, and claim them with a demo account. Guests do not get the shared gallery, map or private projects.
-- Hosts and contributors can upload and simulate buying a pass. Viewers can browse, download and make private projects. Hosts can delete any event photo. Other members can delete their own photos.
-- Leaving or removal revokes access while accepted photos remain. When the host leaves, the first eligible registered contributor becomes host. Without a successor, the demo closes uploads and keeps the event until expiry. Account deletion removes the profile and personal work and clears ownership on retained photos.
-
-| Rule | Current demo behaviour |
+| Area | Evidence |
 | --- | --- |
-| Event creation | Four free creations per rolling 30 days, plus up to two exempt past memories per account. Another creation can use a simulated pass. |
-| Free event | 24 photos, up to four contributors including host and guests, plus two viewers. |
-| Full Scrapbook Pass | Simulated £1.99 per pass for the event. One pass gives 120 photos and removes the participant caps. Further passes add 120 photos each. Duplicate transaction IDs are rejected. |
-| Per-person allocation | Divide remaining slots among current contributors. Earlier joiners get the remainder. Recalculate on membership or mode changes. Viewers receive no upload slots. |
-| Overall allocation | Contributors draw from one shared pool. Deleting a photo frees capacity. Excluding it privately does not. |
-| Retention | Demo events expire after five years. A pass resets the expiry. The demo checks for a 30-day warning and expired events when it runs its cleanup logic. |
+| Code | Local commit `a01aaa0` includes [migration 008](../supabase/migrations/20261225000800_plan_foundations.sql), the [photo-access service](../supabase/functions/photo-access/handler.ts) and [cloud entitlements](../src/lib/entitlements.ts). |
+| Local checks | The last Phase 1 run of `npm.cmd run verify` passed 38 unit tests and the browser suites. The cloud browser tests used simulated services with pre-beta enabled and disabled. `npm.cmd run build:cloud` passed with a bundle-size warning. |
+| Hosting | The bucket and CORS setup were reported complete. Supabase commands and a test were reported, without a full migration or test record. The running function, database version, deployed website and two-phone result still need confirmation. |
 
-### Photos and Explore
+## Finish Phase 1
 
-- Select one or several photos. Frame as square, portrait or landscape, adjust the crop and apply it to one image or the batch. The browser creates a compressed JPEG and thumbnail. Format support depends on the browser.
-- A foreground IndexedDB upload queue survives reloads. It supports Wi-Fi-only uploads, retry and removal. It waits while offline or hidden. Wi-Fi-only uploads may wait if the device cannot identify the connection. Upload retries reuse photo IDs.
-- Browse a grid or horizontal swipe view, open a photo, move between photos and download individual images.
-- Pick one favourite per event for the default cover. Exclude or re-include photos. Exclusions move to the end of Explore and stay out of that member’s automatic layouts and photo selections.
-- Report a photo or block a member. The demo records reports locally and filters affected photos for the reporting or blocking profile. There is no staffed moderation service.
+**Check what is live before changing anything.** Record versions and test results here. Skip steps already confirmed. Keep credentials and private invite links out of these notes.
 
-### Scrapbooks and posts
+### 1. Check storage and configuration
 
-| Entry point | What happens |
-| --- | --- |
-| **My scrapbook** inside an event | Generate a cover and pages. Swipe or use arrows. The standard scrapbook controls open after the host first closes uploads and stay available after reopening. Swap photos, adjust framing and add photo or page captions. Classic grid and Polaroids are basic templates. Film strip, Editorial, paper colours and title fonts use a pass. |
-| **Post** inside an event | Generate a 4:5 image using Postcard, Mosaic or Single. Start with the favourite, choose up to four included photos, edit or cycle through local caption suggestions, copy the caption and save or share the image where supported. Publishing on Instagram is manual. |
-| **Add events** inside either tab | Combine a date range, country, attendee and text search. Select individual events or all matches across searches. Generated books include each event’s cover and pages. Generated posts start with one slide per event. Adding events appends pages without rebuilding previous edits. |
-| **Book icon → My projects → Create new** | Choose Scrapbook or Post and select eligible events. Start with one blank page. Adding events supplies more photos and dates. **+ Page** inserts another blank page after the current page. |
-| **My projects** | Browse private saved work with first-page previews and All, Scrapbooks and Posts filters. Reopen, rename, edit or delete projects. Selecting a saved scrapbook reveals **View scrapbook** and **Edit scrapbook**. Saved posts open in the editor. |
+- [ ] Verify that the R2 bucket is private. Check for a one-day object deletion rule scoped **only to `pending/`**. A blank prefix could delete published photos. The incomplete multipart upload rule covers a different case.
+- [ ] Match the exact website origin in R2 CORS and `APP_ORIGINS`. Check the Supabase Auth site URL and both new and returning user templates for six-digit email codes.
+- [ ] Verify the Edge Function secrets for the R2 endpoint, bucket and S3 credentials, plus `CLAIM_CODE_SECRET`, `MEDIA_CLEANUP_SECRET` and `PRE_BETA`. See [R2 setup](../supabase/TASK-1.3.md) and [Auth setup](../supabase/TASK-1.4.md) for setup details.
+- [ ] Check the two Vault entries `tuckbook_photo_access_url` and `tuckbook_media_cleanup` and the existing cleanup job described in [Keepsakes](../supabase/KEEPSAKES.md). This job processes removed references. Scheduled event expiry is separate Phase 3 work.
 
-**Reading.** View scrapbook opens a full-window, read-only horizontal reader with page snapping, a counter, touch, wheel, arrow buttons and keyboard navigation. Tapping a page toggles the controls.
+### 2. Verify the backend before the website
 
-**Editing.** Add photos, Polaroids, horizontal or vertical film strips, text, fonts, dates, tape, shapes, freehand pen marks and strings pinned to photos. Drag, pinch, rotate, resize, adjust colours, move layers to the front or back, undo and redo. Tap a photo or film frame to replace it from its source event. Change paper colour, move a page earlier or delete it.
+Use [the Phase 1 rollout guide](../supabase/PLAN-FOUNDATIONS.md) for the current deployment order. From the repository root, inspect the linked project first.
 
-**Access.** Manual editing requires paid source events. Generated projects can include locked free pages. Developer mode unlocks free events for testing and lets that profile save private layout presets. Applying a preset fills photo slots and event fields from the destination event while retaining custom text and artwork.
+```powershell
+npx.cmd supabase@3.8.0 migration list --remote
+npx.cmd supabase@3.8.0 db push --remote --dry-run
+```
 
-**Saving.** Per-event choices and post drafts persist locally. Named projects use **Save project** and warn before discarding unsaved edits through the editor’s close control. Full project autosave, crash recovery and cloud sync remain open. Layouts reference photos by ID. Removing access or excluding a photo removes the affected references from the member’s available project data.
+- [ ] Confirm the project and reconcile any missing earlier migrations. If versions 001–007 are present, expect only `20261225000800` to be pending. Back up live data before applying changes.
+- [ ] Confirm the current `photo-access` function is deployed before applying 008. It supplies the sanitized JPEG byte length. Follow the guide if both are pending.
+- [ ] In the development Supabase SQL Editor, run [the new rollback test](../supabase/tests/plan_foundations.sql) and the other [SQL regression scripts](../supabase/tests/) separately. Record any failures. These tests were not run locally.
+- [ ] Check for old photos with missing sizes. Follow the guide’s one-time R2 measurement procedure if needed. Totals remain incomplete until the missing sizes are recorded.
+- [ ] Verify the Cloudflare Workers deployment includes `a01aaa0` or a later commit containing it. Confirm the build uses `npm run build:cloud`, serves `dist-cloud` and accepts direct visits to `/e/<token>`. Use the four public settings in [cloud.env.example](../cloud.env.example). Match `VITE_PRE_BETA` with the server’s `PRE_BETA`.
 
-**Exporting.** Save individual pages or sets of JPEGs. Portrait exports use 4:5, with 9:16 story output available in the editor. Standard portrait output is 1080 × 1350. Eligible HD output is 2160 × 2700. A post carries a Tuckbook watermark unless at least one slide contains an included photo from a paid event. One qualifying photo removes it across that post. Selecting the event alone does not qualify. Scrapbooks retain their separate page-based pass rules. Whole-book PDF and physical ordering are unavailable. Print interest is recorded locally.
+### 3. Test two phones over HTTPS
 
-## Implementation and verification
+Use disposable photos and two different accounts. The [two-phone walkthrough](../supabase/TASK-1.4.md) covers the individual screens.
 
-- [React screens](src/main.tsx), [demo actions](src/domain.ts), [local storage](src/local.ts) and [local service](server.mjs) use TypeScript, React, Vite and Node. [The standalone build script](scripts/standalone.mjs) embeds the sample photos and produces both browser files.
-- [The project library](src/Library.tsx), [editor](src/Workshop.tsx), [gesture handling](src/CanvasEditor.tsx), [reader](src/Reader.tsx) and [renderer](src/art.ts) share the same project and page data.
-- [The Expo shell](mobile/app/index.tsx) contains device map, image selection and conversion, connectivity, file sharing and camera-roll bridges. Mobile dependencies, device permissions, simulator builds and physical iOS and Android behaviour have not been verified.
-- The demo includes local notifications, purchase and restore screens, guest sessions and an account switcher. Production authentication, verified purchases, remote photo storage, cross-device invitations, scheduled cloud cleanup, email and push delivery are still outstanding.
+- [ ] A creates an event. B scans its contributor QR without signing in or entering a PIN. B uploads two photos, interrupts one and retries. A sees each photo once. B can delete their own upload and cannot browse the gallery as a guest.
+- [ ] B signs in on the same browser and claims the remaining upload. Check the seat and remaining allowance. In a separate guest session, test a cross-device claim and reject reuse of its code.
+- [ ] Test an eight-digit join, repeat join, a viewer link with PIN, a paused contributor link, regenerated credentials and a full roster.
+- [ ] Choose different favourites, exclusions and pin photos. Save different books and posts, reload and export. Confirm neither person, including the host, can access the other’s private work. Verify draft recovery and map pin placement.
+- [ ] Test a snapshot after a live deletion and after leaving. Open the downloaded ZIP. Check progress, cancellation and a large event on a phone.
+- [ ] In a separate development build with both preview flags off, check the two active Free slots, watermark on mixed projects, free editing, single saves and restricted ZIP and snapshot actions.
 
-### Verification record
+**Record the result** with the date, site revision, database version, function deployment, device/browser pair and any issues. Move to [Task 2.1](ROADMAP.md#task-21-admin-and-moderation) once the hosted checks pass.
 
-On 23 December 2026 the shared TypeScript check, all 13 domain tests and all 11 browser test scripts passed against the workspace and existing browser builds. Coverage includes roles and limits, local persistence, guest flows, queue recovery, maps, dates, the event tray, JPEG output, watermark changes, private projects, presets, simulated touch gestures and the scrapbook reader.
+## Run locally
 
-Use `npm.cmd run verify` to rebuild the browser outputs and run the automated suite. The browser tests use the real standalone file or a routed demo dispatcher. Live HTTP transport, external address search, production services and native phones are outside that coverage.
+Use `npm.cmd run dev:cloud` with the public cloud settings for the connected client. Use `Tuckbook.html` or `Tuckbook-Demo.htm` for sample data and simulated plans. These files run offline. Their demo accounts, purchase controls and invitation links cannot verify hosted behaviour.

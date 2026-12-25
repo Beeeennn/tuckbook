@@ -443,7 +443,12 @@ export function Editor({
     </Modal>
   );
 }
+const themes = ["scrapbook", "light", "dark"] as const;
+export type Theme = (typeof themes)[number];
 export function Settings({
+  theme,
+  changeTheme,
+  themePending,
   data,
   mapPhotoSize,
   changeMapPhotoSize,
@@ -453,6 +458,9 @@ export function Settings({
   past,
 }: {
   data: View;
+  theme: Theme;
+  changeTheme: (value: Theme) => void;
+  themePending: boolean;
   mapPhotoSize: number;
   changeMapPhotoSize: (value: number) => void;
   send: Send;
@@ -536,6 +544,26 @@ export function Settings({
           <button className="soft">Save</button>
         </div>
       </form>
+      <fieldset className="appearance" disabled={themePending}>
+        <legend>Appearance</legend>
+        <div>
+          {themes.map((value) => (
+            <label key={value}>
+              <input
+                type="radio"
+                name="appearance"
+                value={value}
+                checked={theme === value}
+                onChange={() => changeTheme(value)}
+              />
+              <span className={"sample " + value} aria-hidden="true">
+                <I n="photo" s={24} />
+              </span>
+              {value[0].toUpperCase() + value.slice(1)}
+            </label>
+          ))}
+        </div>
+      </fieldset>
       <h3>Map pins</h3>
       <div className="choices">
         {["Photos", "Plain pins"].map((text, i) => (
@@ -556,7 +584,7 @@ export function Settings({
           <div className="mapSizePreview" aria-hidden="true">
             <div
               style={{
-                transform: `rotate(-6deg) scale(${mapPhotoSize / 100})`,
+                transform: `rotate(var(--pin-angle, -6deg)) scale(${mapPhotoSize / 100})`,
               }}
             >
               {preview ? (
@@ -640,16 +668,14 @@ export function Settings({
           )}
         </details>
       )}
-      {(["dark", "wifi"] as const).map((k) => (
-        <label key={k} className="row">
-          {k === "dark" ? "Dark mode" : "Upload on Wi-Fi only"}
-          <input
-            type="checkbox"
-            checked={u[k]}
-            onChange={() => send({ type: k })}
-          />
-        </label>
-      ))}
+      <label className="row">
+        Upload on Wi-Fi only
+        <input
+          type="checkbox"
+          checked={u.wifi}
+          onChange={() => send({ type: "wifi" })}
+        />
+      </label>
       {u.wifi && (
         <small>Uploads wait if this browser cannot confirm Wi-Fi.</small>
       )}
