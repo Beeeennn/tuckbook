@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Btn, I } from "./ui";
 
 type Props = {
@@ -28,16 +28,52 @@ export function EventTray({
 }: Props) {
   const rail = useRef<HTMLDivElement>(null);
   const start = useRef<number | null>(null);
+  const [edges, setEdges] = useState({ left: false, right: false });
   useLayoutEffect(() => {
     const el = rail.current;
     if (!el || collapsed) return;
-    el.scrollTop = position.current;
     const update = () => {
-      position.current = el.scrollTop;
+      position.current = el.scrollLeft;
+      const left = el.scrollLeft > 1;
+      const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 1;
+      setEdges((prev) =>
+        prev.left === left && prev.right === right ? prev : { left, right },
+      );
     };
+    // Let touch and horizontal trackpads scroll natively. A mouse wheel
+    // can move along the strip, without intercepting browser zoom.
+    const wheel = (event: WheelEvent) => {
+      if (event.ctrlKey || event.shiftKey || event.deltaX || !event.deltaY)
+        return;
+      const unit =
+        event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? el.clientWidth : 1;
+      const before = el.scrollLeft;
+      el.scrollLeft += event.deltaY * unit;
+      if (el.scrollLeft !== before) event.preventDefault();
+    };
+    el.scrollLeft = position.current;
+    update();
+    const resize = new ResizeObserver(update);
+    resize.observe(el);
+    if (el.firstElementChild) resize.observe(el.firstElementChild);
     el.addEventListener("scroll", update);
-    return () => el.removeEventListener("scroll", update);
-  }, [collapsed, count, position]);
+    el.addEventListener("wheel", wheel, { passive: false });
+    return () => {
+      resize.disconnect();
+      el.removeEventListener("scroll", update);
+      el.removeEventListener("wheel", wheel);
+    };
+  }, [collapsed, count, position, saved]);
+  function page(direction: number) {
+    const el = rail.current;
+    if (el)
+      el.scrollBy({
+        left: direction * el.clientWidth * 0.8,
+        behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+          ? "instant"
+          : "smooth",
+      });
+  }
   return (
     <aside
       className={"eventTray" + (collapsed ? " folded" : "")}
@@ -71,6 +107,28 @@ export function EventTray({
             <button className="joinTray" onClick={join}>
               Join with link
             </button>
+          )}
+          {!collapsed && (edges.left || edges.right) && (
+            <div className="trayArrows">
+              <button
+                className="icon"
+                aria-label="Scroll events left"
+                aria-controls="event-strip"
+                disabled={!edges.left}
+                onClick={() => page(-1)}
+              >
+                <I n="left" />
+              </button>
+              <button
+                className="icon"
+                aria-label="Scroll events right"
+                aria-controls="event-strip"
+                disabled={!edges.right}
+                onClick={() => page(1)}
+              >
+                <I n="right" />
+              </button>
+            </div>
           )}
           <Btn label="Filter events" n="filter" go={filter} />
         </div>

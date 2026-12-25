@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 48">
+  <defs>
+    <linearGradient id="wood">
+      <stop stop-color="#785538"/><stop offset=".18" stop-color="#bd9771"/>
+      <stop offset=".46" stop-color="#99704e"/><stop offset=".85" stop-color="#543820"/>
+      <stop offset="1" stop-color="#805b3e"/>
+    </linearGradient>
+    <radialGradient id="base" cx=".26" cy=".28" r=".77">
+      <stop stop-color="#dfc19b"/><stop offset=".52" stop-color="#ae8865"/>
+      <stop offset="1" stop-color="#78583c"/>
+    </radialGradient>
+    <linearGradient id="cap" x2=".8" y2="1">
+      <stop stop-color="#e4c69f"/><stop offset="1" stop-color="#b99270"/>
+    </linearGradient>
+  </defs>
+  <g transform="rotate(29 15 32)">
+    <path d="M14 36h2l-1 12z" fill="#5c5547"/>
+    <ellipse cx="15" cy="32" rx="14" ry="10" fill="url(#wood)"/>
+    <ellipse cx="15" cy="29" rx="14" ry="10" fill="url(#base)" stroke="#805e40" stroke-width=".6"/>
+    <path d="M6 11h18c-3 6-3 11 0 16 0 8-18 8-18 0 3-6 3-11 0-16" fill="url(#wood)"/>
+    <ellipse cx="15" cy="12" rx="10.5" ry="8" fill="url(#wood)"/>
+    <ellipse cx="15" cy="9" rx="10.5" ry="8" fill="url(#cap)" stroke="#8e6848" stroke-width=".7"/>
+    <path d="M6 9q1-6 9-7M3 28l2-3" fill="none" stroke="#ffebcd" opacity=".55" stroke-linecap="round"/>
+  </g>
+</svg>

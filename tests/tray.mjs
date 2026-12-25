@@ -49,16 +49,16 @@ try {
   assert(
     await rail.evaluate(
       (el) =>
-        el.scrollWidth <= el.clientWidth && el.scrollHeight > el.clientHeight,
+        el.scrollWidth > el.clientWidth && el.scrollHeight <= el.clientHeight,
     ),
   );
-  await rail.evaluate((el) => (el.scrollTop = el.scrollHeight));
+  await rail.evaluate((el) => (el.scrollLeft = el.scrollWidth));
   await p.waitForTimeout(300);
-  const saved = await rail.evaluate((el) => el.scrollTop);
+  const saved = await rail.evaluate((el) => el.scrollLeft);
   await rail.locator(".card").last().click();
   await click("Your events");
   await p.waitForTimeout(250);
-  assert(Math.abs(saved - (await rail.evaluate((el) => el.scrollTop))) < 5);
+  assert(Math.abs(saved - (await rail.evaluate((el) => el.scrollLeft))) < 5);
   await toggle.tap();
   await click("List");
   assert.equal(await p.locator(".list .card").count(), 6);
@@ -71,6 +71,17 @@ try {
     await p.getByRole("radio", { name, exact: true }).check();
     await p.waitForSelector(".appearance:enabled");
     await click("Close");
+    const tack = await p
+      .locator(".marker")
+      .first()
+      .evaluate((el) => getComputedStyle(el, "::after").content);
+    assert.equal(tack !== "none", name === "Scrapbook");
+    assert(
+      await rail.evaluate(
+        (el) =>
+          el.scrollHeight <= el.clientHeight && el.scrollWidth > el.clientWidth,
+      ),
+    );
     assert(
       await rail.locator(".card").evaluateAll((cards) =>
         cards.every((card) => {
@@ -85,7 +96,22 @@ try {
       name + " should show each title, location and date",
     );
   }
+  await rail.evaluate((el) => (el.scrollLeft = 0));
   const cdp = await p.context().newCDPSession(p);
+  const railBox = await rail.boundingBox();
+  const swipe = (type, x) =>
+    cdp.send("Input.dispatchTouchEvent", {
+      type,
+      touchPoints: x ? [{ x, y: railBox.y + 55 }] : [],
+    });
+  await swipe("touchStart", 320);
+  await swipe("touchMove", 230);
+  await swipe("touchMove", 80);
+  await swipe("touchEnd");
+  await p.waitForFunction(
+    () => document.getElementById("event-strip").scrollLeft > 60,
+  );
+  assert.equal(await toggle.getAttribute("aria-expanded"), "true");
   const box = await toggle.boundingBox();
   const drag = async (type, y) =>
     cdp.send("Input.dispatchTouchEvent", {
@@ -97,8 +123,36 @@ try {
   await drag("touchEnd");
   await p.waitForTimeout(150);
   assert(!(await rail.isVisible()));
+  const desktop = await browser.newPage({
+    viewport: { width: 960, height: 830 },
+    reducedMotion: "reduce",
+  });
+  desktop.setDefaultTimeout(4500);
+  await desktop.goto(pathToFileURL("Tuckbook-Demo.htm").href);
+  const arrow = (direction) =>
+    desktop.getByRole("button", { name: "Scroll events " + direction });
+  await arrow("right").click();
+  await desktop.waitForFunction(
+    () => document.getElementById("event-strip").scrollLeft > 0,
+  );
+  await arrow("left").click();
+  await desktop.waitForFunction(
+    () => document.getElementById("event-strip").scrollLeft === 0,
+  );
+  await desktop.locator("#event-strip").hover();
+  await desktop.mouse.wheel(0, 130);
+  await desktop.waitForFunction(
+    () => document.getElementById("event-strip").scrollLeft > 0,
+  );
+  await desktop.setViewportSize({ width: 320, height: 568 });
+  assert(
+    await desktop
+      .locator(".trayToggle")
+      .evaluate((el) => el.offsetHeight <= 44),
+    "Keep the tray title on one line at narrow desktop widths",
+  );
   console.log(
-    "Portrait and desktop event tray, collapse, swipe, return position and List passed",
+    "Horizontal event tray, touch, arrows, wheel, collapse, return position, tacks and List passed",
   );
 } finally {
   await browser.close();

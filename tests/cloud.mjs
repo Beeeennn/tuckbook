@@ -436,6 +436,7 @@ try {
   for (const [mode, width] of [
     ["Light", 1280],
     ["Dark", 320],
+    ["Scrapbook", 320],
     ["Scrapbook", 390],
   ]) {
     await p.setViewportSize({ width, height: 844 });
