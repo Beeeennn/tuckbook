@@ -1,3 +1,4 @@
+import { appName } from "../mobile/shared/brand";
 import { watermarkNote } from "./lib/entitlements";
 import { PhotoImage } from "./PhotoImage";
 import { useEffect, useRef, useState } from "react";
@@ -279,7 +280,7 @@ export function Post({
             <button
               disabled={!image}
               className="primary"
-              onClick={() => image && save(image.url, "Tuckbook-post")}
+              onClick={() => image && save(image.url, `${appName}-post`)}
             >
               <I n="download" />
               Save image

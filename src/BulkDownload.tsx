@@ -1,3 +1,4 @@
+import { appName } from "../mobile/shared/brand";
 import { useEffect, useRef, useState } from "react";
 import type { EventData } from "./domain";
 import { downloadBlob } from "./cloud";
@@ -35,8 +36,7 @@ export function BulkDownload({ event, hd }: { event: EventData; hd: boolean }) {
     const { signal } = controller;
     const photos = event.photos,
       total = photos.length;
-    const title =
-      event.title.replace(/[^a-zA-Z0-9 _-]/g, "").trim() || "Tuckbook";
+    const title = event.title.replace(/[^a-zA-Z0-9 _-]/g, "").trim() || appName;
     const size = 50;
     let done = 0;
     setRunning(true);

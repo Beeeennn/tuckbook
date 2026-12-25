@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { PhotoImage } from "./PhotoImage";
 
-export type Frame = { x: number; y: number; zoom: number };
+import type { PhotoCrop as Frame } from "./domain";
+export type { Frame };
 export const centred: Frame = { x: 50, y: 50, zoom: 1 };
 const bound = (n: number, max = 100) => Math.max(0, Math.min(max, n));
 type Point = { x: number; y: number };
@@ -20,12 +21,15 @@ export function CropFrame({
   ratio,
   initial = centred,
   onFrame,
+  paper,
 }: {
   src: string;
   ratio: number;
   initial?: Frame;
   onFrame?: (frame: Frame) => void;
+  paper?: string;
 }) {
+  const minZoom = paper ? 0.5 : 1;
   const [frame, set] = useState(initial);
   const current = useRef(initial);
   const box = useRef<HTMLDivElement>(null);
@@ -41,8 +45,11 @@ export function CropFrame({
     if (!el || !img?.naturalWidth) return;
     const { width: w, height: h, left, top } = el.getBoundingClientRect();
     const old = current.current,
-      z = Math.max(1, bound(old.zoom * factor, 5));
-    const scale = Math.max(w / img.naturalWidth, h / img.naturalHeight);
+      z = Math.max(minZoom, bound(old.zoom * factor, 5));
+    const scale = (old.fit ? Math.min : Math.max)(
+      w / img.naturalWidth,
+      h / img.naturalHeight,
+    );
     function adjust(
       position: number,
       size: number,
@@ -52,7 +59,7 @@ export function CropFrame({
     ) {
       const offset = (position / 100) * (size * old.zoom - view);
       const overflow = size * z - view;
-      return overflow < 0.01
+      return Math.abs(overflow) < 0.01
         ? 50
         : bound(
             ((((offset + pivot) * z) / old.zoom - pivot - delta) * 100) /
@@ -60,6 +67,7 @@ export function CropFrame({
           );
     }
     change({
+      ...old,
       zoom: z,
       x: adjust(
         old.x,
@@ -101,6 +109,7 @@ export function CropFrame({
         aria-label="Photo crop. Drag or use arrow keys to reposition. Pinch or press plus or minus to zoom."
         style={{
           aspectRatio: ratio,
+          backgroundColor: paper,
           width: "min(100%, 350px, " + ratio * 43 + "dvh)",
         }}
         onKeyDown={(ev) => {
@@ -152,6 +161,7 @@ export function CropFrame({
           style={{
             width: frame.zoom * 100 + "%",
             height: frame.zoom * 100 + "%",
+            objectFit: frame.fit ? "contain" : "cover",
             objectPosition: frame.x + "% " + frame.y + "%",
             left: -frame.x * (frame.zoom - 1) + "%",
             top: -frame.y * (frame.zoom - 1) + "%",
@@ -164,11 +174,31 @@ export function CropFrame({
           <i />
         </div>
       </div>
+      {paper && (
+        <div className="frameModes">
+          <button
+            type="button"
+            className="link"
+            aria-pressed={!!frame.fit}
+            onClick={() => change({ ...centred, fit: true })}
+          >
+            Fit whole photo
+          </button>
+          <button
+            type="button"
+            className="link"
+            aria-pressed={!frame.fit}
+            onClick={() => change(centred)}
+          >
+            Fill frame
+          </button>
+        </div>
+      )}
       <div className="bar">
         <button
           type="button"
           aria-label="Zoom out of photo"
-          disabled={frame.zoom <= 1}
+          disabled={frame.zoom <= minZoom}
           onClick={() => move(0.8)}
         >
           −
@@ -187,9 +217,12 @@ export function CropFrame({
         </button>
       </div>
       <small>Drag to reposition · Pinch or scroll to zoom</small>
-      {Object.entries(frame).map(([name, value]) => (
-        <input key={name} name={name} type="hidden" value={value} />
-      ))}
+      {!paper &&
+        Object.entries({ x: frame.x, y: frame.y, zoom: frame.zoom }).map(
+          ([name, value]) => (
+            <input key={name} name={name} type="hidden" value={value} />
+          ),
+        )}
     </div>
   );
 }

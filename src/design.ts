@@ -1,4 +1,11 @@
-import type { EventData, Photo, PostDraft, Style, Tier } from "./domain";
+import type {
+  EventData,
+  Photo,
+  PhotoCrop,
+  PostDraft,
+  Style,
+  Tier,
+} from "./domain";
 export type PieceType =
   | "Photo"
   | "Polaroid"
@@ -30,6 +37,8 @@ export type Piece = Point & {
   bold?: boolean;
   align?: "left" | "center";
   style?: Style;
+  // Per placement, including independent cells within a film strip.
+  crops?: Record<number, PhotoCrop>;
   line?: Point[];
   ends?: [string, string];
   size?: number;
@@ -276,6 +285,38 @@ export function postSheet(
     );
   return sheet(e, 0, card ? "#fff8e9" : "#ffffff", items);
 }
+// Shared by the crop preview and the canvas, including borders and captions.
+export function photoWindow(
+  item: Piece,
+  slot: number,
+  caption = item.style?.caption,
+) {
+  const { w, h, type } = item;
+  if (type === "Film across" || type === "Film down") {
+    const vertical = type === "Film down";
+    const cell = (vertical ? h : w) / (item.photos?.length || 1);
+    const pad = (vertical ? w : h) * 0.022;
+    const offset = slot * cell + pad;
+    return vertical
+      ? { x: w * 0.12, y: offset, w: w * 0.76, h: cell - 2 * pad }
+      : { x: offset, y: h * 0.12, w: cell - 2 * pad, h: h * 0.76 };
+  }
+  const pol = type === "Polaroid",
+    pad = pol ? w * 0.027 : 0;
+  const cap = pol ? h * 0.105 : caption ? h * 0.14 : 0;
+  return { x: pad, y: pad, w: w - 2 * pad, h: h - cap - pad };
+}
+export function cropFor(item: Piece, slot: number): PhotoCrop {
+  const style = item.style;
+  return (
+    item.crops?.[slot] ?? {
+      x: style?.x ?? 50,
+      y: style?.y ?? 50,
+      zoom: style?.zoom ?? (style ? 1.15 : 1),
+      fit: style?.fit,
+    }
+  );
+}
 export function bookSheet(e: EventData, page: number, photos: Photo[]) {
   const b = e.book;
   const label = (
@@ -299,6 +340,10 @@ export function bookSheet(e: EventData, page: number, photos: Photo[]) {
       piece("cover", "Polaroid", 500, 546, 840, 760, {
         source: e.id,
         photos: [photos[0]?.id || ""],
+        crops:
+          photos[0] && b.coverCrops?.[photos[0].id]
+            ? { 0: b.coverCrops[photos[0].id] }
+            : undefined,
         angle: -2.4,
       }),
       piece("tape", "Tape", 478, 166, 210, 68, {
@@ -371,6 +416,7 @@ export function rebind(page: Sheet, e?: EventData): Sheet {
           ...item,
           source: e?.id ?? "",
           style: undefined,
+          crops: undefined,
           photos: item.photos.map(() => pool[index++ % pool.length]?.id ?? ""),
         };
       if (item.field)

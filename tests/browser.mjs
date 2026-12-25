@@ -24,10 +24,45 @@ try {
   await click("Exclude");
   await get("Include").waitFor();
   await click("Close");
+  const gallery = () =>
+    p
+      .locator(".grid img")
+      .evaluateAll((images) => images.map((img) => img.src));
+  const before = await gallery();
   await click("My scrapbook");
   await p.waitForSelector(".paper img[src]");
+  const coverBefore = await p.locator(".bookPreview img").getAttribute("src");
+  await click("Crop cover photo");
+  await click("Fit whole photo");
+  await p.getByAltText("Crop preview").evaluate((img) => img.decode());
+  await click("Zoom out of photo");
+  await p.getByText("80%", { exact: true }).waitFor();
+  await click("Apply crop");
+  await p.waitForFunction(
+    (old) => document.querySelector(".bookPreview img").src !== old,
+    coverBefore,
+  );
+  const cropped = await p.locator(".bookPreview img").getAttribute("src");
+  await click("Explore");
+  await p.locator(".grid img").first().waitFor();
+  assert.deepEqual(await gallery(), before);
+  await click("My scrapbook");
+  await p.waitForSelector(".bookPreview img[src]");
+  assert.equal(
+    await p.locator(".bookPreview img").getAttribute("src"),
+    cropped,
+  );
   await click("Next page");
+  await click("Crop photo 1");
+  await click("Fit whole photo");
+  await click("Apply framing & caption");
   await p.locator(".strip button").first().click();
+  assert.equal(
+    await p
+      .getByRole("button", { name: "Fit whole photo" })
+      .getAttribute("aria-pressed"),
+    "true",
+  );
   await p.getByPlaceholder("Photo caption").fill("A sunny day");
   await click("Apply framing & caption");
   await p.waitForTimeout(400);

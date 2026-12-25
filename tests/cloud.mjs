@@ -30,7 +30,8 @@ const userId = crypto.randomUUID(),
 const errors = [],
   writes = [],
   uploads = new Set();
-let delaySign = false;
+let delaySign = false,
+  rosterFull = false;
 let guestToken,
   pin,
   created = false,
@@ -262,6 +263,7 @@ async function profile(who, email) {
       if (data.action === "join-event-by-code") {
         assert.equal(h.authorization, "Bearer " + who);
         assert.equal(data.code, eventCode);
+        if (rosterFull) return json({ error: "seats_full" }, 409);
         joined++;
         return json({ eventId });
       }
@@ -322,6 +324,7 @@ async function profile(who, email) {
       }
       assert(!h.authorization);
       if (data.action === "preview") {
+        if (rosterFull) return json({ error: "full" }, 409);
         assert.equal(data.inviteCode, links[0]);
         assert.equal(data.pin, undefined);
         return json({
@@ -419,6 +422,8 @@ try {
   await p.goto(app);
   await p.getByRole("button", { name: "Sign in", exact: true }).waitFor();
   await p.getByText(/6-digit code/).waitFor();
+  assert.equal((await p.locator(".logo").innerText()).trim(), "spoolbox");
+  assert.equal(await p.locator("h1").innerText(), "Sign in to spoolbox");
   await login();
   await p.getByText("Join with event code", { exact: true }).waitFor();
   await p.screenshot({ path: ".local/ux-home.png" });
@@ -486,6 +491,15 @@ try {
     .click();
   await p.getByText("0123 4567").waitFor();
   await p.screenshot({ path: ".local/ux-event.png" });
+  await p
+    .context()
+    .grantPermissions(["clipboard-read", "clipboard-write"], { origin: app });
+  await click("Copy code");
+  await p.getByText("Copied!", { exact: true }).waitFor();
+  assert.equal(
+    await p.evaluate(() => navigator.clipboard.readText()),
+    "0123 4567",
+  );
   await click("Invite");
   const link = await p.locator("dialog input").inputValue();
   assert.equal(link, app + "/e/" + links[0]);
@@ -504,12 +518,29 @@ try {
   await click("Your events");
   await click("Join with event code");
   await p.getByLabel("Event code", { exact: true }).fill("9876-5432");
+  rosterFull = true;
+  const rejection = p.waitForEvent("dialog").then(async (d) => {
+    await d.accept();
+    return d.message();
+  });
+  await click("Join event");
+  assert.match(await rejection, /no contributor spaces left/);
+  assert.equal(joined, 0);
+  rosterFull = false;
   await click("Join event");
   await p.locator(".eventCode").waitFor();
   assert.equal(joined, 1);
   const other = await profile(otherId, "guest@example.test");
   const g = other.page;
+  rosterFull = true;
   await g.goto(link);
+  await g
+    .getByRole("status")
+    .filter({ hasText: /no contributor spaces left/ })
+    .waitFor();
+  assert.equal(await g.locator("input[type=file]").count(), 0);
+  rosterFull = false;
+  await g.reload();
   await g.getByRole("button", { name: "Sign in", exact: true }).waitFor();
   await g.getByText("Add photos", { exact: true }).waitFor();
   await g.screenshot({ path: ".local/ux-guest.png" });

@@ -1,9 +1,11 @@
+import { appName } from "../mobile/shared/brand";
 import {
   canExportWatermarkFree,
   selectedPhotoEvents,
   watermarkNote,
 } from "./lib/entitlements";
 import { PhotoImage } from "./PhotoImage";
+import { ScrapbookCrop } from "./ScrapbookCrop";
 import { useState, useRef, useEffect } from "react";
 import { cloud, remember } from "./cloud";
 import { uid, canEditPage, type View, type EventData } from "./domain";
@@ -218,6 +220,7 @@ export function Workshop({ initial, start, data, send, close }: Props) {
       close();
   }
   function reset() {
+    frame(0);
     select("");
     mode("Move");
     pin("");
@@ -247,6 +250,7 @@ export function Workshop({ initial, start, data, send, close }: Props) {
     });
   }
   function insert(p: Piece) {
+    frame(0);
     change({ ...page, items: [...page.items, p] });
     select(p.id);
     mode("Move");
@@ -313,10 +317,7 @@ export function Workshop({ initial, start, data, send, close }: Props) {
       for (const s of all ? project.pages : [page]) {
         const hd = isHD(s);
         const url = await jpeg(s, events, hd ? 2160 : 1080, !hd, story);
-        save(
-          url,
-          "Tuckbook-" + project.kind + "-" + (project.pages.indexOf(s) + 1),
-        );
+        save(url, `${appName}-${project.kind}-${project.pages.indexOf(s) + 1}`);
       }
       show("");
       say("Export ready");
@@ -340,6 +341,9 @@ export function Workshop({ initial, start, data, send, close }: Props) {
     );
   const adding = modal === "Photo" || modal === "Polaroid" ? modal : undefined;
   const photoEvent = adding ? event : events.find((e) => e.id === item?.source);
+  const cropPhoto = photoEvent?.photos.find(
+    (p) => p.id === item?.photos?.[slot],
+  );
   const properties = item && tool === "Move" && editable;
   const closeModal = () => show("");
   const currentColour = properties && !item.photos ? item.colour : colour;
@@ -434,7 +438,10 @@ export function Workshop({ initial, start, data, send, close }: Props) {
                 page,
                 events,
                 selected,
-                select,
+                select: (id: string) => {
+                  if (id !== selected) frame(0);
+                  select(id);
+                },
                 change,
                 tool,
                 colour,
@@ -570,12 +577,15 @@ export function Workshop({ initial, start, data, send, close }: Props) {
                     <small>
                       Drag to move. Pinch and twist with two fingers, or drag
                       the corner to resize and top handle to rotate. Tap a photo
-                      to replace it.
+                      to crop, resize or replace it.
                     </small>
                     <select
                       aria-label="Layers"
                       value={item?.id ?? ""}
-                      onChange={(ev) => select(ev.target.value)}
+                      onChange={(ev) => {
+                        frame(0);
+                        select(ev.target.value);
+                      }}
                     >
                       <option value="">Select a layer</option>
                       {[...page.items].reverse().map((i, k) => (
@@ -630,15 +640,36 @@ export function Workshop({ initial, start, data, send, close }: Props) {
                           </>
                         )}
                         {item.photos ? (
-                          <button
-                            className="link"
-                            onClick={() => {
-                              frame(0);
-                              show("Replace photo");
-                            }}
-                          >
-                            Replace photo · {photoEvent?.title}
-                          </button>
+                          <>
+                            {item.photos.length > 1 && (
+                              <select
+                                aria-label="Film frame"
+                                value={slot}
+                                onChange={(ev) => frame(+ev.target.value)}
+                              >
+                                {item.photos.map((_, k) => (
+                                  <option key={k} value={k}>
+                                    Frame {k + 1}
+                                  </option>
+                                ))}
+                              </select>
+                            )}
+                            {cropPhoto && (
+                              <button
+                                className="primary"
+                                onClick={() => show("Crop & resize")}
+                              >
+                                <I n="crop" s={16} />
+                                Crop &amp; resize
+                              </button>
+                            )}
+                            <button
+                              className="link"
+                              onClick={() => show("Replace photo")}
+                            >
+                              Replace photo &middot; {photoEvent?.title}
+                            </button>
+                          </>
                         ) : (
                           colourPicker
                         )}
@@ -823,9 +854,37 @@ export function Workshop({ initial, start, data, send, close }: Props) {
             }}
           />
         )}
+        {modal === "Crop & resize" && item?.photos && cropPhoto && (
+          <Modal title={modal} close={closeModal}>
+            <ScrapbookCrop
+              key={item.id + "-" + slot + "-" + cropPhoto.id}
+              item={item}
+              src={cropPhoto.url}
+              slot={slot}
+              paper={page.bg}
+              apply={(crop) => {
+                update({ crops: { ...item.crops, [slot]: crop } });
+                closeModal();
+              }}
+            />
+          </Modal>
+        )}
         {(adding || (modal === "Replace photo" && item?.photos)) &&
           photoEvent && (
-            <Modal title={adding ? "Choose photo" : modal} close={closeModal}>
+            <Modal
+              title={adding ? "Choose photo" : "Edit photo"}
+              close={closeModal}
+            >
+              {!adding && cropPhoto && (
+                <button
+                  className="primary"
+                  onClick={() => show("Crop & resize")}
+                >
+                  <I n="crop" s={16} />
+                  Crop &amp; resize
+                </button>
+              )}
+              {!adding && <h3>Replace photo</h3>}
               {adding && allowed.length > 1 ? (
                 <select
                   aria-label="Photos from"
@@ -858,13 +917,17 @@ export function Workshop({ initial, start, data, send, close }: Props) {
                           ...newItem(adding, photoEvent, colour, 0),
                           photos: [p.id],
                         });
-                      else if (item?.photos)
+                      else if (item?.photos && item.photos[slot] !== p.id) {
+                        const crops = { ...item.crops };
+                        delete crops[slot];
                         update({
+                          crops,
                           photos: item.photos.map((id, j) =>
                             j === slot ? p.id : id,
                           ),
                           style: undefined,
                         });
+                      }
                       closeModal();
                     }}
                   >
@@ -957,16 +1020,16 @@ export function Workshop({ initial, start, data, send, close }: Props) {
                   ? "Your export is watermark-free."
                   : photoEvents.length
                     ? watermarkNote
-                    : "Exports without photos include a small Tuckbook watermark."
+                    : `Exports without photos include a small ${appName} watermark.`
                 : data.plan.tier !== "free"
                   ? "Your plan includes watermark-free HD exports for every page."
                   : project.kind === "Post"
                     ? markPost
-                      ? "This post includes a Tuckbook watermark. Add a photo from a paid event or choose Plus or Pro for HD without a watermark."
+                      ? `This post includes a ${appName} watermark. Add a photo from a paid event or choose Plus or Pro for HD without a watermark.`
                       : "A photo from a paid event makes this whole post watermark-free in HD."
                     : project.pages.every(isHD)
                       ? "HD · No watermark"
-                      : "Pages using free events export at standard resolution with a Tuckbook watermark. Plus and Pro unlock HD across all events."}
+                      : `Pages using free events export at standard resolution with a ${appName} watermark. Plus and Pro unlock HD across all events.`}
             </p>
             <button
               className="primary"

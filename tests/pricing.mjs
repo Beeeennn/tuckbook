@@ -77,7 +77,7 @@ try {
   await click("Edit scrapbook");
   await page.getByText(/This page uses free events/).waitFor();
   assert.deepEqual(
-    await exportPage(/standard resolution with a Tuckbook watermark/),
+    await exportPage(/standard resolution with a spoolbox watermark/),
     [1080, 1350],
   );
   await click("Close");

@@ -1,3 +1,4 @@
+import { appName, plusName } from "../../mobile/shared/brand.ts";
 import type { EventData, Tier, User } from "../domain.ts";
 import type { Sheet } from "../design.ts";
 
@@ -18,7 +19,7 @@ export const eventPlans = {
     years: 10,
   },
   plus: {
-    name: "Tuckbook+",
+    name: plusName,
     price: "£18.00/year",
     photos: 500,
     uploaders: null,
@@ -29,8 +30,7 @@ export type EventTier = keyof typeof eventPlans;
 export const tripUpgradePrice = "£8.01";
 export const freeSlots = 2;
 export const preBeta = import.meta.env?.VITE_PRE_BETA?.toLowerCase() === "true";
-export const watermarkNote =
-  "Includes photos from a Free event. Your export will have a small Tuckbook watermark.";
+export const watermarkNote = `Includes photos from a Free event. Your export will have a small ${appName} watermark.`;
 
 type Subscriber = Pick<
   User,

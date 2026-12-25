@@ -8,5 +8,5 @@ for %%B in ("%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe" "%Progra
     exit /b 0
   )
 )
-echo Open Edge or Chrome and drag Tuckbook-Demo.htm into the browser.
+echo To open the spoolbox demo, drag the .htm file in this folder into Edge or Chrome.
 pause

@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Tuckbook",
+    "name": "spoolbox",
     "slug": "tuckbook",
     "scheme": "tuckbook",
     "userInterfaceStyle": "automatic",
@@ -16,7 +16,7 @@
       [
         "expo-media-library",
         {
-          "savePhotosPermission": "Save selected Tuckbook pages and photos."
+          "savePhotosPermission": "Save selected spoolbox pages and photos."
         }
       ]
     ],

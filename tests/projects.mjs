@@ -81,6 +81,16 @@ try {
   };
   await tap(250, 310);
   await click("Choose photo 2");
+  await tap(250, 310);
+  await p
+    .locator("dialog[open]")
+    .last()
+    .getByRole("button", { name: "Crop & resize" })
+    .click();
+  await click("Fit whole photo");
+  await p.getByAltText("Crop preview").evaluate((img) => img.decode());
+  await click("Zoom out of photo");
+  await click("Apply crop");
   const cdp = await p.context().newCDPSession(p);
   const touch = (type, points) =>
     cdp.send("Input.dispatchTouchEvent", {
@@ -117,6 +127,8 @@ try {
     ["Polaroid", "Photo", "String", "Pen", "Text"],
   );
   assert.equal(art[0].photos[0], "pic6");
+  assert.equal(art[0].crops[0].fit, true);
+  assert.equal(art[0].crops[0].zoom, 0.8);
   assert(Math.abs(art[0].x - 265) < 7 && art[0].w > 480 && art[0].angle > 10);
   await click("Add events (3)");
   await get("Search events").fill("Paris");
@@ -136,7 +148,7 @@ try {
   await click("Export");
   const download = p.waitForEvent("download");
   await click("Save this page · 4:5");
-  assert.equal((await download).suggestedFilename(), "Tuckbook-Post-2.jpg");
+  assert.equal((await download).suggestedFilename(), "spoolbox-Post-2.jpg");
   await click("Close");
   await click("Settings");
   await get("Developer mode").click();
@@ -146,6 +158,17 @@ try {
   await click("Page editor");
   await click("Film ↕");
   await click("Film ↔");
+  await get("Film frame").selectOption("1");
+  await click("Crop & resize");
+  await click("Fit whole photo");
+  await click("Apply crop");
+  await get("Film frame").selectOption("0");
+  await click("Crop & resize");
+  assert.equal(
+    await btn("Fit whole photo").getAttribute("aria-pressed"),
+    "false",
+  );
+  await click("Apply crop");
   await click("Date");
   await click("Heart");
   await click("Save as preset");

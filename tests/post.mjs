@@ -9,6 +9,15 @@ try {
     hasTouch: true,
   });
   p.setDefaultTimeout(6500);
+  // Check the text drawn into exported JPEGs, independently of the UI copy.
+  await p.addInitScript(() => {
+    window.watermarks = [];
+    const drawText = CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText = function (text, ...args) {
+      if (/^(spoolbox|tuckbook)$/i.test(text)) window.watermarks.push(text);
+      return drawText.call(this, text, ...args);
+    };
+  });
   const errors = [];
   p.on("pageerror", (err) => errors.push(err.message));
   const click = (name) => p.getByRole("button", { name, exact: true }).click();
@@ -33,6 +42,8 @@ try {
         ),
     );
   await p.goto(pathToFileURL("Tuckbook-Demo.htm").href);
+  assert.equal(await p.title(), "spoolbox \u00b7 Your events");
+  assert.equal((await p.locator(".logo").innerText()).trim(), "spoolbox");
   await open("Amalfi days");
   for (const width of [320, 375, 390, 430, 500]) {
     await p.setViewportSize({ width, height: 844 });
@@ -71,7 +82,7 @@ try {
   const download = p.waitForEvent("download");
   await click("Save image");
   const file = await download;
-  assert.equal(file.suggestedFilename(), "Tuckbook-post.jpg");
+  assert.equal(file.suggestedFilename(), "spoolbox-post.jpg");
   const bytes = await readFile(await file.path());
   assert.equal(bytes.readUInt16BE(0), 0xffd8);
   assert.equal(
@@ -79,9 +90,13 @@ try {
     (await preview.getAttribute("src")).split(",")[1],
   );
   await click("Your events");
+  assert.deepEqual(await p.evaluate(() => window.watermarks), []);
   await open("Barcelona weekend");
   await click("Post");
   assert.deepEqual(await dimensions(), [1080, 1350]);
+  assert.deepEqual(await p.evaluate(() => [...new Set(window.watermarks)]), [
+    "spoolbox",
+  ]);
   assert.match(await caption.inputValue(), /Barcelona weekend/);
   await p.setViewportSize({ width: 1280, height: 840 });
   await p.screenshot({ path: ".local/post-wide.jpg", fullPage: true });

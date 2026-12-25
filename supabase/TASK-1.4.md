@@ -1,4 +1,4 @@
-# Task 1.4 — connect Tuckbook to Supabase
+# Task 1.4 — connect spoolbox to Supabase
 
 The cloud adapter is opt-in. Opening `Tuckbook.html` or `Tuckbook-Demo.htm` still runs the offline demo. The cloud version starts with your verified account and its own data. Demo photos, sample users and simulated purchases stay local.
 
@@ -36,10 +36,10 @@ In the test project's SQL Editor run [the Task 1.4 test](tests/task_1_4_cloud.sq
 
 ## 3. Set up email codes
 
-Enable email sign-in and new signups in Supabase Authentication. Set email OTP length to six digits. In the email templates, set both **Magic Link or OTP** and **Confirm signup** to include the code. An example template body is
+Enable email sign-in and new signups in Supabase Authentication. Set email OTP length to six digits. In the email templates, set both **Magic Link or OTP** and **Confirm signup** to include the code. Use **Your spoolbox sign-in code** as the subject and **spoolbox** as the sender name where configured. An example template body is
 
 ```html
-<p>Your Tuckbook sign-in code is <strong>{{ .Token }}</strong>.</p>
+<p>Your spoolbox sign-in code is <strong>{{ .Token }}</strong>.</p>
 <p>Enter it in the same browser where you requested it.</p>
 ```
 

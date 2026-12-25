@@ -1,3 +1,4 @@
+import { appName } from "../shared/brand";
 import { groupPins, extent } from "../shared/mapGroups";
 import React, { useEffect, useRef, useState } from "react";
 import {
@@ -216,7 +217,7 @@ export default function Home() {
       } else if (msg.type === "save" || msg.type === "share") {
         if (!msg.url.startsWith("data:image/jpeg;base64,"))
           throw Error("Expected a JPEG");
-        const uri = FS.cacheDirectory + "Tuckbook-" + Date.now() + ".jpg";
+        const uri = FS.cacheDirectory + `${appName}-${Date.now()}.jpg`;
         await FS.writeAsStringAsync(uri, msg.url.split(",")[1], {
           encoding: FS.EncodingType.Base64,
         });
@@ -234,7 +235,7 @@ export default function Home() {
       }
     } catch (err) {
       Alert.alert(
-        "Tuckbook",
+        appName,
         err instanceof Error ? err.message : "Something went wrong.",
       );
     }

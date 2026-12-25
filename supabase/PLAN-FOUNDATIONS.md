@@ -4,7 +4,7 @@ Start with the linked development project. The offline demo keeps its simulated 
 
 ## 1. Review the changes
 
-From the Tuckbook folder in PowerShell, run
+From the repository root in PowerShell, run
 
 ```powershell
 npx.cmd supabase@3.8.0 migration list --remote
@@ -64,8 +64,8 @@ Verify a new event, a QR guest upload, an invitation sign-in, a private snapshot
 
 ## Rules used in this release
 
-- Free allows 30 photos and six uploaders including the host. Two unexpired, non-archived Free events per creator are allowed outside beta, including past memories. Closed events still count. Trip allows 150 photos and 12 uploaders. Big Event and Tuckbook+ events allow 500 photos and unlimited uploaders.
-- New Free, Trip and Big Event or Tuckbook+ events last two, five and ten years respectively, with 90 days of grace. Paid upgrades extend from the upgrade date and never shorten existing retention. Older passes map to Big Event, credit events to Tuckbook+ and legacy Pro accounts to Tuckbook+ with their recorded end date.
+- Free allows 30 photos and six uploaders including the host. Two unexpired, non-archived Free events per creator are allowed outside beta, including past memories. Closed events still count. Trip allows 150 photos and 12 uploaders. Big Event and spoolbox+ events allow 500 photos and unlimited uploaders.
+- New Free, Trip and Big Event or spoolbox+ events last two, five and ten years respectively, with 90 days of grace. Paid upgrades extend from the upgrade date and never shorten existing retention. Older passes map to Big Event, credit events to spoolbox+ and legacy Pro accounts to spoolbox+ with their recorded end date.
 - Snapshots hold references to the original objects. They last through the later of the parent expiry and the owner's active Plus period. Renewals extend live snapshots. Older snapshots already missing a parent retain access indefinitely because their original expiry cannot be determined.
 - A real active Plus subscription provides one non-rolling upgrade per UTC month. Preview access grants no billable credits. The account view resets usage at the UTC month boundary and the next creation or upgrade persists the new month under a row lock.
 - Both invite links share 30 email-code requests per event per rolling 15 minutes. Ordinary QR uploads send no email. Direct account sign-in remains subject to Supabase Auth limits.

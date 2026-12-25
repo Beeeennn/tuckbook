@@ -1,3 +1,4 @@
+import { appName } from "../mobile/shared/brand";
 import { useState } from "react";
 import {
   resumeClaim,
@@ -52,7 +53,7 @@ export function CloudSignIn({ profile = false }: { profile?: boolean }) {
     ? "Create your profile"
     : sent
       ? "Check your inbox"
-      : "Sign in to Tuckbook";
+      : `Sign in to ${appName}`;
   return (
     <>
       <EntryHeader />

@@ -23,7 +23,7 @@ async function exportFirstPage(marked) {
   await page
     .getByText(
       marked
-        ? /This post includes a Tuckbook watermark/
+        ? /This post includes a spoolbox watermark/
         : /whole post watermark-free/,
     )
     .waitFor();

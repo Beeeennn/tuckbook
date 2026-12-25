@@ -1,8 +1,8 @@
-# Tuckbook
+# spoolbox
 
-For the online beta, follow the [Task 1.4 cloud setup and two-phone check](supabase/TASK-1.4.md). The standalone files below always use the demo.
+For the online beta, start with the [current status and two-phone checklist](instructions/CURRENT-STATE.md) and [Phase 1 deployment guide](supabase/PLAN-FOUNDATIONS.md). The standalone files below use simulated accounts and plans.
 
-Tuckbook’s first milestone is a working local demo. Open **Tuckbook.html** in Edge or Chrome on the desktop. The app includes sample photos and stores changes in the browser’s IndexedDB. No installation, payment or sign-in is required. Keep the file at the same path and use the same browser profile to return to your data. Clearing browser storage removes the demo data.
+The spoolbox demo works offline. On Windows, run **Open spoolbox.cmd**. You can also open **Tuckbook.html** in Edge or Chrome. Both standalone files keep their original filenames so you can return to saved work. Use the same file, location and browser profile each time. The app includes sample photos and stores changes in the browser’s IndexedDB. Clearing browser storage removes the demo data.
 
 ## Try it
 
@@ -65,4 +65,4 @@ The Android emulator uses `http://10.0.2.2:4173` and the iOS simulator uses `htt
 
 ## Release work
 
-Follow the production phase of [the specification](instructions/scrapbooking-app-v1-specification.md). Before inviting testers, complete the [cloud setup](supabase/TASK-1.4.md) and [event code and snapshot deployment](supabase/KEEPSAKES.md). Use [the technical roadmap](instructions/ROADMAP-CODEX.md) for scheduled retention, billing, moderation and native testing. The demo dispatcher and JSON store remain local testing tools.
+The [roadmap](instructions/ROADMAP.md) combines engineering tasks, founder actions and acceptance checks for each phase. Use the [product specification](instructions/scrapbooking-app-v1-specification.md) for current cloud pricing, privacy, invitations and retention. The demo dispatcher and JSON store remain local testing tools.

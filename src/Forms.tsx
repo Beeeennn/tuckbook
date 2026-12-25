@@ -1,3 +1,4 @@
+import { appName, plusName } from "../mobile/shared/brand";
 import {
   eventPlans,
   tripUpgradePrice,
@@ -375,7 +376,7 @@ export function Editor({
                 )}
                 {(!past || cloud) && available && (
                   <label className="row">
-                    Use this month's Tuckbook+ upgrade
+                    Use this month's {plusName} upgrade
                     <input
                       type="checkbox"
                       checked={credit}
@@ -563,7 +564,7 @@ export function Settings({
               ) : (
                 <I n="photo" />
               )}
-              <strong>{event?.city || "Tuckbook"}</strong>
+              <strong>{event?.city || appName}</strong>
             </div>
           </div>
           <div>
@@ -694,7 +695,7 @@ export function Settings({
             {preBeta && data.plan.tier === "plus"
               ? "Pre-Beta · Plus unlocked"
               : "Current plan · " +
-                (data.plan.tier === "plus" ? "Tuckbook+" : "Free")}
+                (data.plan.tier === "plus" ? plusName : "Free")}
           </strong>
         ) : (
           <label>
@@ -723,7 +724,7 @@ export function Settings({
               Editing and saving scrapbooks and posts is free on every plan.
             </small>
             {canUseMonthlyPlusUpgrade(data.user) && (
-              <strong>One Tuckbook+ upgrade available this month</strong>
+              <strong>One {plusName} upgrade available this month</strong>
             )}
             {!preBeta && (
               <>
@@ -742,11 +743,11 @@ export function Settings({
                 ))}
                 <small>
                   Trip Pass credit reduces a Big Event upgrade to{" "}
-                  {tripUpgradePrice}. Tuckbook+ includes one event upgrade each
+                  {tripUpgradePrice}. {plusName} includes one event upgrade each
                   UTC month. Unused upgrades expire.
                 </small>
                 <small>
-                  Big Event and Tuckbook+ events include ZIP downloads and
+                  Big Event and {plusName} events include ZIP downloads and
                   private snapshots for everyone. Subscribers get both across
                   all events.
                 </small>
@@ -863,7 +864,7 @@ export function Settings({
           >
             Reset demo
           </button>
-          <small>Demo support · support@tuckbook.example (placeholder)</small>
+          <small>Demo support · support@{appName}.example (placeholder)</small>
           <button
             className="danger"
             onClick={async () => {
@@ -897,7 +898,7 @@ export function SignIn({
   const [email, set] = useState(false);
   return (
     <div className="panel">
-      <h1>Welcome to Tuckbook</h1>
+      <h1>Welcome to {appName}</h1>
       <p>
         Local demo · Choose a profile or create an empty one. Sign-in providers
         are simulated.

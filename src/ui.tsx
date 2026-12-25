@@ -1,3 +1,4 @@
+import { appName } from "../mobile/shared/brand";
 import { displayByteLimit } from "../supabase/functions/_shared/limits.ts";
 import { native, post } from "./native";
 import { imageUrl } from "./cloud";
@@ -5,6 +6,8 @@ import { cleanJpeg } from "../supabase/functions/_shared/jpeg";
 import { useEffect, useRef, type ReactNode } from "react";
 import { uid, type EventData, type Photo } from "./domain";
 const paths = {
+  copy: "M10 8h9a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2ZM4 16H3V3h12v1",
+  crop: "M6 2v14a2 2 0 0 0 2 2h14M2 6h14a2 2 0 0 1 2 2v14",
   camera:
     "M8 5l2-2h4l2 2h3a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3z M16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0",
   calendar:
@@ -80,8 +83,8 @@ export function Btn({
 export function Logo() {
   return (
     <div className="logo">
-      <img src="/icon.svg" />
-      Tuckbook
+      <img src="/icon.svg" alt="" />
+      {appName}
     </div>
   );
 }
@@ -173,8 +176,27 @@ export function draw(
   dx = 50,
   dy = 50,
   scale = 1,
+  fit = false,
 ) {
-  const f = Math.max(w / img.width, h / img.height) * scale;
+  const f = (fit ? Math.min : Math.max)(w / img.width, h / img.height) * scale;
+  if (fit || scale < 1) {
+    // Clip at the private frame boundary, leaving the paper visible in any margins.
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x, y, w, h);
+    ctx.clip();
+    const width = img.width * f,
+      height = img.height * f;
+    ctx.drawImage(
+      img,
+      x + ((w - width) * dx) / 100,
+      y + ((h - height) * dy) / 100,
+      width,
+      height,
+    );
+    ctx.restore();
+    return;
+  }
   ctx.drawImage(
     img,
     ((img.width - w / f) * dx) / 100,

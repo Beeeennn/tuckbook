@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { cropFor, eventPages, rebind } from "../src/design.ts";
 import assert from "node:assert/strict";
 import { act, view, seed, sweep, cap, slots, iso, day } from "../src/domain.ts";
 const photo = (id) => ({
@@ -139,4 +140,34 @@ test("past memories are exempt and two free creations count even after leaving",
   db.now += 31 * day;
   sweep(db);
   assert.equal(db.users.mia.created.length, 0);
+});
+
+test("private page and cover crops stay independent of originals, other members and presets", () => {
+  const db = seed(),
+    e = db.events[0];
+  const event = e.id,
+    before = structuredClone(e.photos);
+  const book = view(db, "ivy").events[0].book;
+  const id = book.order[0];
+  book.fav = id;
+  const cover = { x: 20, y: 36, zoom: 0.8, fit: true };
+  book.coverCrops = { [id]: cover };
+  book.styles[id] = { x: 75, y: 20, zoom: 1.6, caption: "Mine" };
+  act(db, "ivy", { type: "book", event, book });
+  const mine = view(db, "ivy").events[0];
+  const pages = eventPages(mine, "Scrapbook");
+  const placed = (s) => s.items.find((i) => i.photos?.[0] === id);
+  assert.deepEqual(cropFor(placed(pages[0]), 0), cover);
+  assert.equal(cropFor(placed(pages[1]), 0).zoom, 1.6);
+  assert.equal(cropFor(placed(eventPages(mine, "Post")[0]), 0).zoom, 1);
+  const other = view(db, "mia").events[0];
+  assert.equal(other.book.coverCrops, undefined);
+  assert.equal(other.book.styles[id], undefined);
+  assert.deepEqual(e.photos, before);
+  assert.equal(
+    rebind(pages[0], other).items.find((i) => i.photos).crops,
+    undefined,
+  );
+  act(db, "mia", { type: "deletePhoto", event, id });
+  assert.equal(view(db, "ivy").events[0].book.coverCrops[id], undefined);
 });

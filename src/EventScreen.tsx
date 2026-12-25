@@ -1,3 +1,4 @@
+import { appName, plusName } from "../mobile/shared/brand";
 import {
   canExportWatermarkFree,
   canCreatePrivateSnapshot,
@@ -90,14 +91,14 @@ export function EventScreen({
     if (pics[i]) select(pics[i].id);
   }
   async function download() {
-    if (hd && !native) return save(await imageUrl(p.url), "Tuckbook-" + p.id);
+    if (hd && !native) return save(await imageUrl(p.url), `${appName}-${p.id}`);
     const img = await decode(p.url),
       canvas = document.createElement("canvas"),
       f = Math.min((hd ? 2048 : 1080) / Math.max(img.width, img.height), 1);
     canvas.width = img.width * f;
     canvas.height = img.height * f;
     draw(canvas.getContext("2d")!, img, 0, 0, canvas.width, canvas.height);
-    save(canvas.toDataURL("image/jpeg", 0.86), "Tuckbook-" + p.id);
+    save(canvas.toDataURL("image/jpeg", 0.86), `${appName}-${p.id}`);
   }
   const members = (
     <>
@@ -162,45 +163,56 @@ export function EventScreen({
           )}
         </div>
       </div>
-      {cloud && eventCode && (
-        <div className="eventCode">
-          <div className="bar">
-            <b>Event code</b>
-            <strong>{eventCode}</strong>
-            <button
-              className="link"
-              onClick={async () => {
-                try {
-                  await navigator.clipboard.writeText(eventCode);
-                  copy(eventCode);
-                  setTimeout(() => copy(""), 2200);
-                } catch {
-                  prompt("Copy event code", eventCode);
-                }
-              }}
-            >
-              {copied === eventCode ? "Copied" : "Copy"}
-            </button>
+      <div className="eventDetails">
+        {cloud && eventCode && (
+          <div className="eventCode" role="group" aria-label="Event invitation">
+            <div className="codePrint">
+              <div className="codePhoto">
+                <b>Event code</b>
+                <strong>{eventCode}</strong>
+              </div>
+              <button
+                className="link"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(eventCode);
+                    copy(eventCode);
+                    setTimeout(() => copy(""), 2200);
+                  } catch {
+                    prompt("Copy event code", eventCode);
+                  }
+                }}
+              >
+                <I n={copied === eventCode ? "check" : "copy"} s={16} />
+                <span aria-live="polite">
+                  {copied === eventCode ? "Copied!" : "Copy code"}
+                </span>
+              </button>
+            </div>
+            <small>
+              Friends can enter this code on their home screen to join as
+              contributors.
+            </small>
           </div>
-          <small>
-            Your friend can type this in the 'Event code' box to join your
-            event.
-          </small>
+        )}
+        <div className="eventInfo">
+          {frozen && (
+            <strong className="frozen">
+              Private snapshot &middot; Frozen on{" "}
+              {new Date(e.snapshotAt!).toLocaleDateString()}
+            </strong>
+          )}
+          <h1>{e.title}</h1>
+          {cloud && <MiniMap point={e} />}
+          <p>
+            {e.venue && e.venue + " · "}
+            {[e.address, e.city, e.postcode, e.country]
+              .filter(Boolean)
+              .join(", ")}
+            　·　{date(e)}
+          </p>
         </div>
-      )}
-      {frozen && (
-        <strong className="frozen">
-          Private snapshot &middot; Frozen on{" "}
-          {new Date(e.snapshotAt!).toLocaleDateString()}
-        </strong>
-      )}
-      <h1>{e.title}</h1>
-      {cloud && <MiniMap point={e} />}
-      <p>
-        {e.venue && e.venue + " · "}
-        {[e.address, e.city, e.postcode, e.country].filter(Boolean).join(", ")}
-        　·　{date(e)}
-      </p>
+      </div>
       {cloud && canUseBulkZip(e, data.user) && (
         <div className="bar wrap keepsakes">
           {!frozen && canCreatePrivateSnapshot(e, data.user) && (
@@ -513,7 +525,7 @@ export function EventScreen({
                       share(
                         "Join " +
                           e.title +
-                          " on Tuckbook " +
+                          ` on ${appName} ` +
                           url +
                           (e.pin && (!cloud || role === 1)
                             ? " · PIN " + e.pin
@@ -569,13 +581,13 @@ export function EventScreen({
                     onClick={() => {
                       if (
                         confirm(
-                          "Use this month's Tuckbook+ upgrade for this event?",
+                          `Use this month's ${plusName} upgrade for this event?`,
                         )
                       )
                         act({ type: "monthlyUpgrade" });
                     }}
                   >
-                    Use monthly Tuckbook+ upgrade
+                    Use monthly {plusName} upgrade
                   </button>
                 )}
               {host && (

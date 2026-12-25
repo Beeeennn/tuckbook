@@ -39,7 +39,11 @@ export type Member = {
   guest?: boolean;
 };
 export type Photo = { id: string; owner: string; url: string; thumb: string };
-export type Style = { x: number; y: number; zoom?: number; caption: string };
+export type PhotoCrop = { x: number; y: number; zoom: number; fit?: boolean };
+export type Style = Omit<PhotoCrop, "zoom"> & {
+  zoom?: number;
+  caption: string;
+};
 export type PostDraft = {
   layout: "Postcard" | "Mosaic" | "Single";
   photos?: string[];
@@ -55,6 +59,7 @@ export type Book = {
   bg: string;
   font: string;
   styles: Record<string, Style>;
+  coverCrops?: Record<string, PhotoCrop>;
   captions: Record<number, string>;
   interest: boolean;
 };
@@ -466,6 +471,9 @@ function personal(db: DB, e: EventData, u: User) {
     new Set([...b.order.filter((id) => eligible.includes(id)), ...eligible]),
   );
   for (const id in b.styles) if (!ids.includes(id)) delete b.styles[id];
+  if (b.coverCrops)
+    for (const id in b.coverCrops)
+      if (!ids.includes(id)) delete b.coverCrops[id];
   return b;
 }
 export function view(db: DB, id: string): View {
@@ -806,6 +814,7 @@ export function act(db: DB, actor: string, a: Action) {
           b.postDraft.photos = b.postDraft.photos.filter((x) => x !== id);
         if (b.fav === id) b.fav = "";
         delete b.styles[id];
+        if (b.coverCrops) delete b.coverCrops[id];
       }
     return;
   }

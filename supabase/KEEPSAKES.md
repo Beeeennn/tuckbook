@@ -6,7 +6,7 @@ Use the existing linked development project first. Keep the live website on its 
 
 ## 1. Review the migration history
 
-From the Tuckbook folder in PowerShell run
+From the repository root in PowerShell run
 
 ```powershell
 npx.cmd supabase@3.8.0 migration list --remote

@@ -1,5 +1,6 @@
+import { appName } from "../mobile/shared/brand";
 import { watermarkNote } from "./lib/entitlements";
-import { CropFrame } from "./CropFrame";
+import { ScrapbookCrop } from "./ScrapbookCrop";
 import { PhotoImage } from "./PhotoImage";
 import { native, post } from "./native";
 import { useEffect, useRef, useState } from "react";
@@ -67,12 +68,32 @@ export function Scrapbook({
       page,
       fav?.id,
     ]);
-  const frame = photo
-    ? bookSheet(e, page, current).items.find((i) => i.id === "p" + slot)
-    : undefined;
-  const pad = frame?.type === "Polaroid" ? frame.w * 0.027 : 0;
-  const captionSpace =
-    frame?.type === "Polaroid" ? 0.105 : frame?.style?.caption ? 0.14 : 0;
+  const frames = bookSheet(e, page, current).items.filter((i) => i.photos);
+  const frame = frames[slot];
+  const cropEditor = photo && frame && (
+    <ScrapbookCrop
+      key={photo.id + "-" + page + "-" + b.template}
+      item={frame}
+      src={photo.url}
+      paper={b.bg}
+      editCaption={page !== 0}
+      apply={(crop, caption) => {
+        if (page === 0)
+          update({ ...b, coverCrops: { ...b.coverCrops, [photo.id]: crop } });
+        else
+          update({
+            ...b,
+            styles: { ...b.styles, [photo.id]: { ...crop, caption } },
+          });
+        select(-1);
+        show("");
+      }}
+    />
+  );
+  function openCrop(i: number) {
+    select(i);
+    show("Crop & resize");
+  }
   useEffect(() => {
     let active = true;
     if (fav)
@@ -108,13 +129,11 @@ export function Scrapbook({
         if (share && native) post({ type: "share", url });
         else if (share)
           files.push(
-            new File(
-              [await (await fetch(url)).blob()],
-              "Tuckbook-" + n + ".jpg",
-              { type: "image/jpeg" },
-            ),
+            new File([await (await fetch(url)).blob()], `${appName}-${n}.jpg`, {
+              type: "image/jpeg",
+            }),
           );
-        else save(url, "Tuckbook-" + n);
+        else save(url, `${appName}-${n}`);
       }
       if (share && !native) await navigator.share({ files });
       show("");
@@ -134,15 +153,41 @@ export function Scrapbook({
     return (
       <div className="studio">
         <div className="paper">
-          <PhotoImage
-            src={src || undefined}
-            alt={page ? "Page " + page : "Your cover"}
+          <div
+            className="bookPreview"
             onTouchStart={(ev) => (start.current = ev.touches[0].clientX)}
             onTouchEnd={(ev) => {
               const d = ev.changedTouches[0].clientX - start.current;
               if (Math.abs(d) > 35) jump(page + (d < 0 ? 1 : -1));
             }}
-          />
+          >
+            <PhotoImage
+              src={src || undefined}
+              alt={page ? "Page " + page : "Your cover"}
+            />
+            {e.editable &&
+              frames.map((it, i) => (
+                <button
+                  key={it.id}
+                  className="cropTarget"
+                  aria-label={
+                    page ? "Crop photo " + (i + 1) : "Crop cover photo"
+                  }
+                  style={{
+                    left: (it.x - it.w / 2) / 10 + "%",
+                    top: (it.y - it.h / 2) / 12.5 + "%",
+                    width: it.w / 10 + "%",
+                    height: it.h / 12.5 + "%",
+                    transform: "rotate(" + it.angle + "deg)",
+                  }}
+                  onClick={() => openCrop(i)}
+                >
+                  <span>
+                    <I n="crop" s={17} />
+                  </span>
+                </button>
+              ))}
+          </div>
           <div className="bar">
             <Btn label="Previous page" n="left" go={() => jump(page - 1)} />
             {page ? "Page " + page : "Cover"} / {pages - 1}{" "}
@@ -208,7 +253,13 @@ export function Scrapbook({
                 </button>
               )}
               {page === 0 ? (
-                <p>Choose a favourite in Explore to change your covers.</p>
+                <>
+                  <button className="soft" onClick={() => openCrop(0)}>
+                    <I n="crop" s={16} />
+                    Crop &amp; resize cover
+                  </button>
+                  <p>Choose a favourite in Explore to change your covers.</p>
+                </>
               ) : (
                 <>
                   <label>
@@ -225,11 +276,15 @@ export function Scrapbook({
                       }
                     />
                   </label>
-                  <p>Pick a photo to edit, or pick two to swap.</p>
+                  <p>
+                    Tap a page photo to crop or resize it. Pick two thumbnails
+                    to swap.
+                  </p>
                   <div className="strip">
                     {current.map((p, i) => (
                       <button
                         key={p.id}
+                        aria-label={"Edit photo " + (i + 1)}
                         onClick={() => change(i)}
                         className={slot === i ? "selected" : ""}
                       >
@@ -237,51 +292,7 @@ export function Scrapbook({
                       </button>
                     ))}
                   </div>
-                  {photo && (
-                    <form
-                      key={photo.id}
-                      onSubmit={(ev) => {
-                        ev.preventDefault();
-                        const form = new FormData(ev.currentTarget);
-                        update({
-                          ...b,
-                          styles: {
-                            ...b.styles,
-                            [photo.id]: {
-                              caption: String(form.get("caption")),
-                              x: Number(form.get("x")),
-                              y: Number(form.get("y")),
-                              zoom: Number(form.get("zoom")),
-                            },
-                          },
-                        });
-                        select(-1);
-                      }}
-                    >
-                      <input
-                        name="caption"
-                        aria-label="Photo caption"
-                        placeholder="Photo caption"
-                        maxLength={48}
-                        defaultValue={b.styles[photo.id]?.caption}
-                      />
-                      <CropFrame
-                        src={photo.url}
-                        ratio={
-                          frame
-                            ? (frame.w - 2 * pad) /
-                              (frame.h * (1 - captionSpace) - pad)
-                            : 1
-                        }
-                        initial={{
-                          x: frame?.style?.x ?? 50,
-                          y: frame?.style?.y ?? 50,
-                          zoom: frame?.style?.zoom ?? (frame?.style ? 1.15 : 1),
-                        }}
-                      />
-                      <button className="soft">Apply framing & caption</button>
-                    </form>
-                  )}
+                  {!modal && cropEditor}
                 </>
               )}
             </>
@@ -301,8 +312,16 @@ export function Scrapbook({
           </button>
         </div>
         {modal && (
-          <Modal title={modal} close={() => show("")}>
-            {modal === "Export pages" ? (
+          <Modal
+            title={modal}
+            close={() => {
+              if (modal === "Crop & resize") select(-1);
+              show("");
+            }}
+          >
+            {modal === "Crop & resize" ? (
+              cropEditor
+            ) : modal === "Export pages" ? (
               <>
                 <select
                   aria-label="Export size"
@@ -334,7 +353,7 @@ export function Scrapbook({
                     ? "HD · No watermark"
                     : e.planTier
                       ? watermarkNote
-                      : "Standard · Tuckbook watermark"}
+                      : `Standard · ${appName} watermark`}
                 </p>
                 <button
                   className="primary"

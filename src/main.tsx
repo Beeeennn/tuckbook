@@ -1,3 +1,4 @@
+import { appName } from "../mobile/shared/brand";
 import { PhotoImage } from "./PhotoImage";
 import { EventTray } from "./EventTray";
 import { code as inviteCode, api as localApi, base, joinLink } from "./local";
@@ -661,7 +662,7 @@ function App() {
               {homeActions}
               <div className="cards">{cardContent} </div>
               <footer>
-                <span>{cloud ? "Tuckbook" : "Local demo"}</span>
+                <span>{cloud ? appName : "Local demo"}</span>
                 {!cloud && (
                   <button onClick={() => show("Join event")}>
                     Join with link

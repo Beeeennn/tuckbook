@@ -85,7 +85,7 @@ createServer(async (req, res) => {
     else res.end();
   }
 }).listen(port, process.env.HOST || "127.0.0.1", () =>
-  console.log("Tuckbook demo http://127.0.0.1:" + port),
+  console.log("spoolbox demo http://127.0.0.1:" + port),
 );
 setInterval(() => {
   const before = JSON.stringify(db.events.map((e) => e.id)) + db.warned.length;

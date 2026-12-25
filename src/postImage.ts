@@ -1,3 +1,4 @@
+import { appName } from "../mobile/shared/brand";
 import type { EventData, Photo, PostDraft } from "./domain";
 import { postSheet } from "./design";
 export { postPhotos, captions } from "./design";
@@ -12,7 +13,7 @@ export async function generatePost(
   const url = await jpeg(page, [e], hd ? 2160 : 1080, !hd);
   const file = new File(
     [await (await fetch(url)).blob()],
-    "Tuckbook-post.jpg",
+    `${appName}-post.jpg`,
     { type: "image/jpeg" },
   );
   return { url, file };

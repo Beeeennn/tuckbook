@@ -1,4 +1,11 @@
-import type { Piece, Point, Sheet } from "./design";
+import { appName } from "../mobile/shared/brand";
+import {
+  cropFor,
+  photoWindow,
+  type Piece,
+  type Point,
+  type Sheet,
+} from "./design";
 import type { EventData } from "./domain";
 import { decode, draw } from "./ui";
 
@@ -38,27 +45,17 @@ function paint(c: Context, i: Piece, images: Images, guides: boolean) {
   c.fillStyle = c.strokeStyle = colour;
   c.textAlign = "center";
   c.textBaseline = "middle";
-  function photo(
-    n: number,
-    x: number,
-    y: number,
-    width: number,
-    height: number,
-  ) {
+  function photo(n: number) {
+    const area = photoWindow(i, n);
+    const x = l + area.x,
+      y = t + area.y,
+      width = area.w,
+      height = area.h;
     const image = images.get(keyOf(i.source!, i.photos![n]));
-    if (image)
-      draw(
-        c,
-        image,
-        x,
-        y,
-        width,
-        height,
-        i.style?.x,
-        i.style?.y,
-        i.style?.zoom ?? (i.style ? 1.15 : 1),
-      );
-    else {
+    if (image) {
+      const crop = cropFor(i, n);
+      draw(c, image, x, y, width, height, crop.x, crop.y, crop.zoom, crop.fit);
+    } else {
       c.fillStyle = "#e0dfd4";
       c.fillRect(x, y, width, height);
       c.fillStyle = "#646e62";
@@ -69,7 +66,6 @@ function paint(c: Context, i: Piece, images: Images, guides: boolean) {
   }
   if (type === "Photo" || type === "Polaroid") {
     const pol = type === "Polaroid",
-      pad = pol ? w * 0.027 : 0,
       cap = pol ? h * 0.105 : i.style?.caption ? h * 0.14 : 0;
     if (pol) {
       c.shadowColor = "#30221545";
@@ -79,7 +75,7 @@ function paint(c: Context, i: Piece, images: Images, guides: boolean) {
       c.fillRect(l, t, w, h);
       c.shadowColor = "transparent";
     }
-    photo(0, l + pad, t + pad, w - 2 * pad, h - cap - pad);
+    photo(0);
     if (i.style?.caption) {
       c.fillStyle = "#243b31";
       c.font = Math.min(cap * 0.6, w * 0.08) + 'px "Segoe Print",cursive';
@@ -111,14 +107,7 @@ function paint(c: Context, i: Piece, images: Images, guides: boolean) {
       }
     }
     if (type !== "Strip") {
-      const count = i.photos!.length,
-        cell = length / count,
-        p = thick * 0.022;
-      for (let a = 0; a < count; a++) {
-        const off = -length / 2 + a * cell + p;
-        if (vertical) photo(a, -w * 0.38, off, w * 0.76, cell - p * 2);
-        else photo(a, off, -h * 0.38, cell - p * 2, h * 0.76);
-      }
+      i.photos!.forEach((_, slot) => photo(slot));
     }
   } else if (type === "Text" || type === "Date") {
     c.textAlign = i.align ?? "center";
@@ -238,7 +227,7 @@ export function paintSheet(
     c.fillStyle = "#ffffff";
     c.shadowColor = "#222";
     c.shadowBlur = 5;
-    c.fillText("Tuckbook", 972, 600 + height / 2);
+    c.fillText(appName, 972, 600 + height / 2);
   }
   c.restore();
 }

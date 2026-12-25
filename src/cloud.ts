@@ -1,4 +1,5 @@
 /// <reference types="vite/client" />
+import { plusName } from "../mobile/shared/brand";
 import {
   blank,
   iso,
@@ -71,6 +72,8 @@ const reasons: Record<string, string> = {
     "Too many failed attempts. Wait 15 minutes before trying again.",
   seats_full:
     "This event has no contributor spaces left. Ask the host to free a space.",
+  role_full:
+    "This event has no places left for this role. Ask the host to free a space.",
   bad_code:
     "That event code is invalid or expired. Check the eight digits with your host.",
   paused: "This invitation is paused. Ask the host to resume it.",
@@ -78,8 +81,8 @@ const reasons: Record<string, string> = {
   closed: "Uploads are closed.",
   stale: "Reservation expired. Retry this upload.",
   limit: "Both Free event slots are in use.",
-  upgrade_used: "No Tuckbook+ upgrade is available this month.",
-  plan_required: "This needs a Big Event Pass or Tuckbook+.",
+  upgrade_used: `No ${plusName} upgrade is available this month.`,
+  plan_required: `This needs a Big Event Pass or ${plusName}.`,
   photo_too_large:
     "This image exceeds the optimised 600 KB photo limit. Reframe it and try again.",
   otp_unavailable: "Could not send the email code. Try again later.",
@@ -129,6 +132,17 @@ async function transport<T>(
       issue = JSON.parse(result);
     } catch {
       /* gateway error */
+    }
+    // The older invitation RPCs use "full" for seats as well as photo slots.
+    if (issue.error === "full" && path === endpoint) {
+      const request = body as { action?: string; command?: Action } | undefined;
+      if (request?.action === "guest" || request?.action === "preview")
+        issue.error = "seats_full";
+      else if (
+        request?.command?.type === "join" ||
+        request?.command?.type === "role"
+      )
+        issue.error = "role_full";
     }
     throw new HttpError(
       r.status,
