@@ -79,16 +79,6 @@
   fill: #9bc9db;
   stroke: none;
 }
-[data-theme="dark"] .marker.plain > svg {
-  fill: #78d5b9;
-  color: #142b26;
-}
-[data-theme="dark"] .marker.plain:hover > svg {
-  fill: var(--accent);
-}
-[data-theme="dark"] .cross {
-  color: var(--accent);
-}
 [data-theme="dark"] dialog::backdrop {
   background: #03091399;
 }
@@ -175,28 +165,59 @@ header {
 .snapshotTag[aria-pressed="true"] {
   border-color: var(--green);
 }
-/* Wooden tacks sit over the print, leaving the map anchor and hit area intact. */
 [data-theme="scrapbook"] {
   --control-radius: 6px;
   --stationery: linear-gradient(155deg, #fffaf0, #f8efdf);
   --stationery-edge: #d9c9af;
   --stationery-shadow: 0 1px 2px #5f401523, 0 3px 6px #5138151a;
 }
-[data-theme="scrapbook"] .mapSizePreview > div {
+/* Use the same artwork for pinned photos, clusters, plain markers and map pickers. */
+:root {
+  --map-pin: url("../mobile/shared/thumbtack.svg");
+  --pin-ratio: 40 / 48;
+  --pin-shadow: drop-shadow(1px 2px 1px #3e230d58);
+  --print-anchor: translate(-39%, -53%);
+  --point-anchor: translate(-18%, -96%);
+}
+:root:is([data-theme="light"], [data-theme="dark"]) {
+  --map-pin: url("../mobile/shared/map-pin.svg");
+  --pin-ratio: 1;
+  --pin-shadow: drop-shadow(0 2px 3px #13251f45);
+  --print-anchor: translate(-50%, -50%);
+  --point-anchor: translate(-50%, -50%);
+}
+.mapSizePreview > div {
   position: relative;
 }
-[data-theme="scrapbook"]
-  :is(.marker:not(.plain, .compact), .mapSizePreview > div)::after {
-  content: "";
+.mapPin,
+:is(.marker:not(.plain, .compact), .mapSizePreview > div)::after {
   position: absolute;
-  width: 29%;
-  aspect-ratio: 40/48;
-  top: 0;
   left: 50%;
-  transform: translate(-39%, -53%);
-  background: url("./data/thumbtack.svg") center / contain no-repeat;
-  filter: drop-shadow(1px 2px 1px #3e230d58);
+  aspect-ratio: var(--pin-ratio);
+  background: var(--map-pin) center / contain no-repeat;
+  filter: var(--pin-shadow);
   pointer-events: none;
+}
+:is(.marker:not(.plain, .compact), .mapSizePreview > div)::after {
+  content: "";
+  top: 0;
+  width: clamp(18px, 29%, 30px);
+  transform: var(--print-anchor);
+}
+.mapPin {
+  width: 28px;
+  top: 50%;
+  transform: var(--point-anchor);
+}
+.marker .mapPin {
+  width: 100%;
+  transform: translate(-50%, -50%);
+}
+.marker.plain .mapPin {
+  width: 32px;
+}
+.marker:is(.plain, .compact):hover .mapPin {
+  filter: var(--pin-shadow) brightness(1.12);
 }
 [data-theme="scrapbook"]
   :is(
@@ -284,7 +305,7 @@ header {
 }
 .eventInfo > .miniMap::before,
 .eventInfo > .miniMap::after,
-.grid button:nth-child(7n + 2)::before {
+.grid button::before {
   pointer-events: none;
   z-index: 1;
   opacity: 0.85;
@@ -303,7 +324,7 @@ header {
   top: auto;
   bottom: 3px;
 }
-.grid button:nth-child(7n + 2)::before {
+.grid button::before {
   width: 38%;
   left: 31%;
   top: -6px;

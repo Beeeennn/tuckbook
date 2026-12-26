@@ -72,6 +72,8 @@ const reasons: Record<string, string> = {
     "Too many failed attempts. Wait 15 minutes before trying again.",
   seats_full:
     "This event has no contributor spaces left. Ask the host to free a space.",
+  viewers_full:
+    "This event has no viewer spaces left. Ask the host to free a space.",
   role_full:
     "This event has no places left for this role. Ask the host to free a space.",
   bad_code:

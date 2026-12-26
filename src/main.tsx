@@ -1,3 +1,4 @@
+import { AppHeader, HomeActions } from "./AppHeader";
 import { appName } from "../mobile/shared/brand";
 import { PhotoImage } from "./PhotoImage";
 import { EventTray } from "./EventTray";
@@ -143,6 +144,7 @@ function App() {
           )
             setIntro("welcome");
         }
+        if (!cloud && result.opened) open(result.opened);
         version.current = result.version;
         lastReadDay.current = today;
         set(result);
@@ -558,27 +560,18 @@ function App() {
   const live = data.events.filter((e) => !e.snapshotAt);
   const snapshots = data.events.filter((e) => e.snapshotAt);
   const homeActions = cloud ? (
-    <div className="homeActions">
-      <button className="joinTicket" onClick={() => show("Event code")}>
-        <I n="ticket" s={17} />
-        <span>Join with event code</span>
-      </button>
-      <button
-        className="snapshotTag"
-        title="Stays safe if photos are removed"
-        aria-pressed={saved}
-        onClick={() => {
-          showSaved(!saved);
-          search("");
-          filter("All");
-          setRange(allDates);
-        }}
-      >
-        <I n={saved ? "map" : "camera"} s={17} />
-        <span>{saved ? "Your events" : "Frozen copy"}</span>
-        <b>{saved ? live.length : snapshots.length}</b>
-      </button>
-    </div>
+    <HomeActions
+      saved={saved}
+      live={live.length}
+      snapshots={snapshots.length}
+      join={() => show("Event code")}
+      toggleSaved={() => {
+        showSaved(!saved);
+        search("");
+        filter("All");
+        setRange(allDates);
+      }}
+    />
   ) : null;
   const events = (saved ? snapshots : live)
     .filter(
@@ -595,24 +588,6 @@ function App() {
     viewer && location.search.includes("viewer")
       ? inviteCode
       : new URLSearchParams(location.search).get("join");
-  const toggle = (
-    <div className="switch">
-      {["Map", "List"].map((v, i) => (
-        <button
-          key={v}
-          onClick={() => {
-            layout(!!i);
-            open("");
-          }}
-          aria-pressed={!!i === list}
-          className={!!i === list ? "on" : ""}
-        >
-          <I n={i ? "list" : "map"} s={17} />
-          {v}
-        </button>
-      ))}
-    </div>
-  );
   const searchField = (
     <label className="search">
       <I n="search" />
@@ -736,71 +711,25 @@ function App() {
       })}
     </>
   );
-  const create = (
-    <button
-      className="primary create"
-      title="New event"
-      aria-label="New event"
-      onClick={() => show("new")}
-    >
-      <I n="plus" />
-    </button>
-  );
   return (
     <>
-      <header>
-        <button onClick={() => open("")}>
-          <Logo />
-        </button>
-        {!current && !library && !firstAlbum && (
-          <div className="homeTools">
-            {toggle}
-            <button
-              className={
-                "dateButton" + (range.from || range.to ? " active" : "")
-              }
-              aria-label={"Date range, " + rangeLabel(range)}
-              aria-haspopup="dialog"
-              onClick={() => show("Date range")}
-            >
-              <I n="calendar" s={17} />
-              <span>{rangeLabel(range)}</span>
-              <I n="down" s={14} />
-            </button>
-          </div>
-        )}
-        <div className="actions">
-          {!current && (
-            <button
-              className="icon libraryButton"
-              aria-label="Scrapbooks"
-              title="Scrapbooks and posts"
-              aria-pressed={library}
-              onClick={() => setLibrary(!library)}
-            >
-              <I n="book" s={22} />
-            </button>
-          )}
-          {!current && create}
-          <button
-            className="icon notify"
-            title="Notifications"
-            aria-label="Notifications"
-            onClick={() => show("Notifications")}
-          >
-            <I n="bell" s={22} />
-            {!!u.notifications.length && <i />}
-          </button>
-          <button
-            className="avatar"
-            aria-label="Settings"
-            title={cloud ? "Settings" : "Settings · Local demo"}
-            onClick={() => show("Settings")}
-          >
-            {u.avatar ? <PhotoImage src={u.avatar} /> : u.name[0]}
-          </button>
-        </div>
-      </header>
+      <AppHeader
+        home={() => open("")}
+        show={show}
+        layout={(next) => {
+          layout(next);
+          open("");
+        }}
+        toggleLibrary={() => setLibrary(!library)}
+        inEvent={!!current}
+        library={library}
+        showTools={!firstAlbum}
+        list={list}
+        range={range}
+        avatar={u.avatar}
+        initial={u.name[0]}
+        notifications={!!u.notifications.length}
+      />
       {library ? (
         <Library data={data} send={send} back={() => open("")} />
       ) : current ? (
@@ -1067,7 +996,8 @@ function App() {
               />
             </label>
             <small>
-              People who sign in with this code can add and view photos.
+              Your host’s code gives you either view-only access or permission
+              to add photos.
             </small>
             <button className="primary">Join event</button>
           </form>
@@ -1110,6 +1040,15 @@ function App() {
               <input name="pin" required pattern="[0-9]{4}" />
             </label>
             <button className="primary">Join</button>
+            {!cloud && !join && (
+              <button
+                type="button"
+                className="link"
+                onClick={() => show("Event code")}
+              >
+                Join with event code
+              </button>
+            )}
           </form>
         </Modal>
       )}

@@ -112,6 +112,7 @@ export function Modal({
       ref={ref}
       className={wide ? "wide" : ""}
       onCancel={(ev) => {
+        if (ev.target !== ev.currentTarget) return;
         ev.stopPropagation();
         ev.preventDefault();
         close();

@@ -11,6 +11,16 @@ try {
   const click = (t) => p.getByText(t, { exact: true }).first().click();
   await p.goto(url);
   await click("Barcelona weekend");
+  const checkTape = async (expected) => {
+    const tape = await p
+      .locator(".grid button")
+      .evaluateAll((els) =>
+        els.map((el) => getComputedStyle(el, "::before").content !== "none"),
+      );
+    assert(tape.length > 1);
+    assert(tape.every((hasTape) => hasTape === expected));
+  };
+  await checkTape(true);
   await click("Invite");
   const link = await p.locator("dialog input").inputValue();
   const g = await ctx.newPage();
@@ -52,6 +62,9 @@ try {
   await p.reload();
   await p.locator(".card").first().waitFor();
   await p.waitForSelector("html[data-theme=light]");
+  await click("Barcelona weekend");
+  await checkTape(false);
+  await click("Your events");
   await p.getByLabel("Settings", { exact: true }).click();
   assert(await appearance("Light").isChecked());
   await p.getByLabel("Switch account").selectOption("leo");
@@ -62,7 +75,12 @@ try {
   await p.getByLabel("Settings", { exact: true }).click();
   await click("Replay intro");
   await click("Start a free album");
+  await p.getByRole("button", { name: "New event" }).click();
   await click("Try a demo trip");
+  await p.getByRole("button", { name: "Open Amalfi days" }).click();
+  await p
+    .locator(".tourEvent input[type=file]")
+    .dispatchEvent("cancel", { bubbles: true });
   await click("Preview with sample photos");
   await click("My scrapbook");
   await p.keyboard.press("Escape");

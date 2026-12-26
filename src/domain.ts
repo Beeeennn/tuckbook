@@ -73,6 +73,7 @@ export type EventData = Details & {
   isArchived?: boolean;
   upgradedFromTrip?: boolean;
   joinCode?: string;
+  viewerCode?: string;
   invitePaused?: boolean;
   snapshotAt?: string;
   id: string;
@@ -483,15 +484,32 @@ function personal(db: DB, e: EventData, u: User) {
       if (!ids.includes(id)) delete b.coverCrops[id];
   return b;
 }
+// Local demo only. Existing offline albums need stable codes even before the
+// next IndexedDB write. The cloud always issues and validates its own codes.
+function demoCodes(events: EventData[]) {
+  const used = new Set(events.flatMap((e) => [e.joinCode, e.viewerCode]));
+  for (const e of events) {
+    for (const [i, key] of (["joinCode", "viewerCode"] as const).entries()) {
+      if (e[key]) continue;
+      let n = (parseInt(e.links[i]?.slice(0, 8), 16) || 0) % 100000000;
+      while (used.has(String(n).padStart(8, "0"))) n = (n + 1) % 100000000;
+      e[key] = String(n).padStart(8, "0");
+      used.add(e[key]);
+    }
+  }
+}
 export function view(db: DB, id: string): View {
   const u = db.users[id];
   requireThat(u, "Choose a demo account.");
+  demoCodes(db.events);
   const events = db.events
     .filter((e) => e.members.some((m) => m.id === id))
     .map((e) => {
       const host = e.members.some((m) => m.id === id && m.role === "host");
       return {
         ...e,
+        joinCode: host ? e.joinCode : undefined,
+        viewerCode: host ? e.viewerCode : undefined,
         pin: host ? e.pin : "",
         links: host ? e.links : [],
         photos: visible(e, u),
@@ -525,6 +543,8 @@ function leave(db: DB, e: EventData, m: Member) {
   e.members = e.members.filter((x) => x !== m);
   if (m.role === "host") {
     e.links = [uid(), uid()];
+    delete e.viewerCode;
+    delete e.joinCode;
     e.pin = pin();
     const next = e.members.find((x) => !x.guest && x.role === "contributor");
     if (next) next.role = "host";
@@ -572,20 +592,30 @@ export function act(db: DB, actor: string, a: Action) {
     db.users[id] = user(id, text.trim());
     return;
   }
-  if (type === "join" || type === "guest") {
-    const e = db.events.find((x) => x.links.includes(id));
+  if (type === "join" || type === "guest" || type === "joinCode") {
+    const byCode = type === "joinCode";
+    const code = value.replace(/[\s-]/g, "");
+    if (byCode) demoCodes(db.events);
+    const e = db.events.find((x) =>
+      byCode
+        ? x.joinCode === code || x.viewerCode === code
+        : x.links.includes(id),
+    );
     requireThat(
-      e && e.pin === value,
-      "Check the link and four-digit passcode.",
+      e && (byCode || e.pin === value),
+      byCode
+        ? "Check the eight-digit event code."
+        : "Check the link and four-digit passcode.",
     );
     const guest = type === "guest",
-      role = e.links[0] === id ? "contributor" : "viewer";
+      viewer = byCode ? e.viewerCode === code : e.links[1] === id,
+      role = viewer ? "viewer" : "contributor";
     requireThat(
       !guest || (role === "contributor" && text.trim() && token),
       "Open a viewer invitation in the app.",
     );
     const mid = guest ? db.guests[token] || uid() : actor;
-    if (e.members.some((m) => m.id === mid)) return;
+    if (e.members.some((m) => m.id === mid)) return byCode ? e.id : undefined;
     requireThat(guest || u);
     room(e, role);
     const m = member(mid, guest ? text.trim() : u.name, role, guest);
@@ -593,7 +623,7 @@ export function act(db: DB, actor: string, a: Action) {
     e.members.push(m);
     if (role === "contributor") allocate(e);
     notify(db, e, m.name + " joined " + e.title);
-    return;
+    return byCode ? e.id : undefined;
   }
   if (type === "deleteAccount") {
     requireThat(u);
@@ -937,6 +967,12 @@ export function act(db: DB, actor: string, a: Action) {
     e.closed = !e.closed;
     e.editable = true;
     notify(db, e, e.title + (e.closed ? " closed" : " reopened"));
+  } else if (type === "rotateCode" || type === "rotateViewerCode") {
+    demoCodes(db.events);
+    let code = pin() + pin();
+    while (db.events.some((x) => x.joinCode === code || x.viewerCode === code))
+      code = pin() + pin();
+    e[type === "rotateCode" ? "joinCode" : "viewerCode"] = code;
   } else if (type === "rotate") {
     if (id === "pin") e.pin = pin();
     else e.links[Number(id)] = uid();

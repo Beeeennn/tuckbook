@@ -17,6 +17,7 @@ export type RequestData = {
 export type Reply = {
   version: number;
   error?: string;
+  opened?: string;
   data?: View | null;
   guest?: UploadEvent | null;
   accounts?: View["accounts"];
@@ -26,6 +27,7 @@ export function demo(
   revision: number,
   { actor = "", token = "", action, version }: RequestData,
 ): { db: DB; result: Reply } {
+  let opened: string | undefined;
   const who = () => (token ? db.guests[token] : actor);
   if (!action && version === revision) return { db, result: { version } };
   // Standalone data can be reopened in a different calendar month.
@@ -41,7 +43,8 @@ export function demo(
     const next = action.type === "reset" ? seed() : structuredClone(db);
     if (action.type !== "reset") next.now = now;
     if (action.type === "advance") next.now += 86400000 * Number(action.value);
-    else if (action.type !== "reset") act(next, who(), { ...action, token });
+    else if (action.type !== "reset")
+      opened = act(next, who(), { ...action, token });
     sweep(next);
     db = next;
     revision++;
@@ -72,6 +75,7 @@ export function demo(
     db,
     result: {
       version: revision,
+      opened,
       data: db.users[id] ? view(db, id) : null,
       accounts: Object.values(db.users).map(({ id, name }) => ({ id, name })),
     },

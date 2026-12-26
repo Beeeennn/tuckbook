@@ -1,3 +1,4 @@
+import { EventTabs } from "./EventTabs";
 import { appName, plusName } from "../mobile/shared/brand";
 import {
   canExportWatermarkFree,
@@ -58,7 +59,7 @@ export function EventScreen({
 }) {
   const [copied, copy] = useState("");
   const [saving, freeze] = useState(false);
-  const eventCode = e.joinCode?.replace(/^(\d{4})(\d{4})$/, "$1 $2");
+
   const frozen = !!e.snapshotAt;
   const [tab, page] = useState("Explore"),
     [modal, show] = useState(inviteOnOpen ? "Invite friends" : ""),
@@ -70,6 +71,19 @@ export function EventScreen({
     b = e.book,
     m = e.members.find((m) => m.id === me)!,
     host = m.role === "host";
+  const formatCode = (code?: string) =>
+    code?.replace(/^(\d{4})(\d{4})$/, "$1 $2");
+  const eventCode = m.role === "viewer" ? undefined : formatCode(e.joinCode);
+  const inviteCode = role === 1 ? formatCode(e.viewerCode) : eventCode;
+  async function copyCode(code: string) {
+    try {
+      await navigator.clipboard.writeText(code);
+      copy(code);
+      setTimeout(() => copy(""), 2200);
+    } catch {
+      prompt("Copy event code", code);
+    }
+  }
   const pics = [...e.photos].sort(
     (p, q) =>
       Number(b.excluded.includes(p.id)) - Number(b.excluded.includes(q.id)),
@@ -182,18 +196,7 @@ export function EventScreen({
                 <b>Event code</b>
                 <strong>{eventCode}</strong>
               </div>
-              <button
-                className="link"
-                onClick={async () => {
-                  try {
-                    await navigator.clipboard.writeText(eventCode);
-                    copy(eventCode);
-                    setTimeout(() => copy(""), 2200);
-                  } catch {
-                    prompt("Copy event code", eventCode);
-                  }
-                }}
-              >
+              <button className="link" onClick={() => copyCode(eventCode)}>
                 <I n={copied === eventCode ? "check" : "copy"} s={16} />
                 <span aria-live="polite">
                   {copied === eventCode ? "Copied!" : "Copy code"}
@@ -278,17 +281,7 @@ export function EventScreen({
         </div>
       )}
       <nav className="tabs">
-        {["Explore", "My scrapbook", "Post"].map((t, i) => (
-          <button
-            key={t}
-            aria-pressed={tab === t}
-            className={tab === t ? "chosen" : ""}
-            onClick={() => page(t)}
-          >
-            <I n={i === 2 ? "camera" : i ? "book" : "grid"} />
-            {t}
-          </button>
-        ))}
+        <EventTabs tab={tab} page={page} />
         {tab === "Explore" && (
           <button
             className="viewToggle"
@@ -484,18 +477,51 @@ export function EventScreen({
                   </button>
                 ))}
               </div>
-              {role === 1 && (
-                <small>
-                  Look-only access for signed-in viewers—no uploading.
-                </small>
+              {inviteCode && (
+                <>
+                  <div className="planSummary inviteCode">
+                    <div className="row">
+                      <strong>{inviteCode}</strong>
+                      <button
+                        className="link"
+                        onClick={() => copyCode(inviteCode)}
+                      >
+                        <I
+                          n={copied === inviteCode ? "check" : "copy"}
+                          s={16}
+                        />
+                        <span aria-live="polite">
+                          {copied === inviteCode ? "Copied!" : "Copy code"}
+                        </span>
+                      </button>
+                    </div>
+                    <small>
+                      {role === 1
+                        ? "People who sign in with this code can view photos only."
+                        : "People who sign in with this code can add and view photos."}
+                    </small>
+                  </div>
+                  <button
+                    className="soft"
+                    onClick={() => {
+                      if (
+                        confirm(
+                          role === 1
+                            ? "Replace the eight-digit viewer code?"
+                            : "Replace the eight-digit event code?",
+                        )
+                      )
+                        act({
+                          type: role === 1 ? "rotateViewerCode" : "rotateCode",
+                        });
+                    }}
+                  >
+                    Regenerate event code
+                  </button>
+                </>
               )}
-              {cloud && eventCode && role === 0 && (
-                <div className="planSummary">
-                  <strong>{eventCode}</strong>
-                  <small>
-                    People who sign in with this code can add and view photos.
-                  </small>
-                </div>
+              {role === 1 && !inviteCode && (
+                <small>View-only access for signed-in viewers.</small>
               )}
               {cloud && role === 0 && (
                 <>
@@ -510,15 +536,6 @@ export function EventScreen({
                     {e.invitePaused
                       ? "Resume invite link"
                       : "Pause invite link"}
-                  </button>
-                  <button
-                    className="soft"
-                    onClick={() => {
-                      if (confirm("Replace the eight-digit event code?"))
-                        act({ type: "rotateCode" });
-                    }}
-                  >
-                    Regenerate event code
                   </button>
                   <small>
                     {e.invitePaused
@@ -542,7 +559,11 @@ export function EventScreen({
                   )}
                   {(!cloud || role === 1) && (
                     <>
-                      <small>Passcode</small>
+                      <small>
+                        {inviteCode
+                          ? "Passcode for the link or QR only"
+                          : "Passcode"}
+                      </small>
                       {e.pin ? (
                         <h1>{e.pin}</h1>
                       ) : (
@@ -568,6 +589,12 @@ export function EventScreen({
                           url +
                           (e.pin && (!cloud || role === 1)
                             ? " · Passcode " + e.pin
+                            : "") +
+                          (inviteCode
+                            ? "\n" +
+                              (role === 1 ? "View-only" : "Upload") +
+                              " event code: " +
+                              inviteCode
                             : ""),
                       )
                     }

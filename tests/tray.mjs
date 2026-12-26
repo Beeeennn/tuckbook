@@ -70,12 +70,32 @@ try {
     await click("Settings");
     await p.getByRole("radio", { name, exact: true }).check();
     await p.waitForSelector(".appearance:enabled");
+    const art = (selector, pseudo = null) =>
+      p
+        .locator(selector)
+        .first()
+        .evaluate(
+          (el, after) => getComputedStyle(el, after).backgroundImage,
+          pseudo,
+        );
+    const expected = await art(".mapSizePreview > div", "::after");
+    assert.match(expected, /data:image\/svg/);
+    const ratio = await p
+      .locator(".mapSizePreview > div")
+      .evaluate((el) => getComputedStyle(el, "::after").aspectRatio);
+    assert.equal(ratio, name === "Scrapbook" ? "40 / 48" : "1 / 1");
+    await click("Plain markers");
+    assert.equal(await art(".marker.plain .mapPin"), expected);
+    await click("Photos");
     await click("Close");
-    const tack = await p
-      .locator(".marker")
-      .first()
-      .evaluate((el) => getComputedStyle(el, "::after").content);
-    assert.equal(tack !== "none", name === "Scrapbook");
+    assert.equal(
+      await art(".marker:not(.plain,.compact)", "::after"),
+      expected,
+    );
+    await click("Show whole world");
+    assert.equal(await art(".marker.compact .mapPin"), expected);
+    assert.equal(await p.locator(".marker.compact b").first().innerText(), "6");
+    await click("Fit all events");
     assert(
       await rail.evaluate(
         (el) =>

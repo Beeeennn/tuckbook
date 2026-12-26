@@ -248,10 +248,9 @@ export function World({
             style={{
               left,
               top,
-              transform: compactPins
-                ? "translate(-50%,-50%)"
-                : plain
-                  ? "translate(-50%,-92%)"
+              transform:
+                compactPins || plain
+                  ? "translate(-50%,-50%)"
                   : `translate(-50%,-65%) scale(${photoScale}) rotate(var(--pin-angle, ${[-6, 6, 4, -5, 7][i % 5]}deg))`,
             }}
             title={
@@ -265,12 +264,8 @@ export function World({
             }}
             aria-label={"Explore " + label(group)}
           >
-            {compactPins ? (
-              <span>
-                {group.length > 1 ? group.length : <I n="pin" s={15} />}
-              </span>
-            ) : plain ? (
-              <I n="pin" s={34} />
+            {compactPins || plain ? (
+              <span className="mapPin" aria-hidden="true" />
             ) : (
               <>
                 {photo ? (
@@ -288,15 +283,11 @@ export function World({
                 </strong>
               </>
             )}
-            {!compactPins && group.length > 1 && <b>{group.length}</b>}
+            {group.length > 1 && <b>{group.length}</b>}
           </button>
         );
       })}
-      {choose && (
-        <div className="cross">
-          <I n="pin" s={32} />
-        </div>
-      )}
+      {choose && <span className="mapPin" aria-hidden="true" />}
       {choose && (
         <button
           type="button"

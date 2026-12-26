@@ -566,14 +566,6 @@ footer button {
   right: 8px;
   bottom: auto;
 }
-.cross {
-  position: absolute;
-  color: #a33e18;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -92%);
-  pointer-events: none;
-}
 .pickpoint {
   position: absolute;
   bottom: 12px;
@@ -1121,23 +1113,31 @@ body:has(dialog[open]) .toast {
   }
 }
 
-.marker.plain {
+/* Marker hit areas stay centred on the projected coordinates. */
+.marker.plain,
+.marker.compact {
   width: 36px;
   height: 36px;
   padding: 0;
   background: transparent;
   box-shadow: none;
-  color: #fffefb;
-  filter: drop-shadow(0 2px 2px #16332755);
 }
-.marker.plain > svg {
-  fill: #205644;
-  height: 36px;
-  width: 36px;
-  stroke-width: 1.6;
+.marker.compact {
+  width: 27px;
+  height: 27px;
 }
-.marker.plain:hover > svg {
-  fill: #cc5533;
+.marker:is(.plain, .compact) b {
+  top: auto;
+  bottom: -5px;
+  right: -7px;
+  min-width: 18px;
+  width: auto;
+  height: 18px;
+  padding: 0 3px;
+  border-width: 1px;
+  font-size: 11px;
+  line-height: 16px;
+  border-radius: 12px;
 }
 .mapPhotoSize {
   display: grid;
@@ -1251,24 +1251,6 @@ summary {
 .atlas.overview .sea {
   font-size: 12px;
 }
-.marker.compact {
-  width: 26px;
-  height: 26px;
-  padding: 0;
-  border-radius: 50%;
-  background: var(--green);
-  border: 2px solid var(--print);
-  color: var(--card);
-  font-size: 12px;
-}
-.marker.compact span {
-  display: flex;
-  align-items: center;
-}
-.marker.compact:hover {
-  background: #b24e31;
-}
-
 .home:not(.list) {
   flex-direction: column;
   --print-width: clamp(153px, 20dvh, 190px);
@@ -1756,14 +1738,6 @@ header.entryHeader {
   overflow: hidden;
   pointer-events: none;
 }
-.pushpin {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -95%);
-  color: var(--stamp);
-  filter: drop-shadow(2px 3px 2px #40311855);
-}
 .eventInfo > .miniMap {
   height: 82px;
   margin: 8px 0;
@@ -1798,7 +1772,7 @@ header.entryHeader {
   transform: rotate(-1.6deg);
   border-radius: var(--photo-radius);
 }
-.grid button:nth-child(7n + 2)::before,
+.grid button::before,
 .eventInfo > .miniMap::before,
 .eventInfo > .miniMap::after,
 .codePrint::before {
@@ -1983,4 +1957,17 @@ header.entryHeader {
   color: var(--ink);
   background: var(--card);
   box-shadow: var(--shadow);
+}
+
+.planSummary.inviteCode {
+  display: grid;
+  gap: 6px;
+}
+.inviteCode strong {
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.06em;
+}
+.inviteCode .link {
+  min-height: 36px;
 }

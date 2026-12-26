@@ -81,8 +81,16 @@ function Pins({
   const [size, layout] = useState({ width: 400, height: 700 });
   const [group, select] = useState<Pin[]>([]);
   const scale = pins[0]?.photoScale ?? 1;
-  const pinWidth = pins[0]?.plain ? 38 : 76 * scale;
-  const pinHeight = pins[0]?.plain ? 44 : 84 * scale;
+  const compact = size.width / span.x < 6;
+  const iconOnly = compact || !!pins[0]?.plain;
+  const icon =
+    theme === "scrapbook"
+      ? require("../shared/thumbtack.svg")
+      : require("../shared/map-pin.svg");
+  const iconSize = iconOnly ? (compact ? 27 : 32) : 22 * scale;
+  const iconHeight = theme === "scrapbook" ? iconSize * 1.2 : iconSize;
+  const pinWidth = iconOnly ? iconSize : 76 * scale;
+  const pinHeight = iconOnly ? iconHeight : 84 * scale;
   const groups = groupPins(
     pins,
     (span.x * pinWidth) / size.width,
@@ -124,23 +132,49 @@ function Pins({
               coordinate={{ latitude: lat, longitude: lng }}
               onPress={() => select(items)}
             >
-              {!items[0].plain && (
-                <View style={[styles.pin, { padding: 5 * scale }]}>
+              {iconOnly ? (
+                <View style={styles.iconMarker}>
                   <Image
-                    style={{ width: 65 * scale, height: 55 * scale }}
-                    source={items[0].image}
+                    source={icon}
+                    style={{ width: iconSize, height: iconHeight }}
+                    contentFit="contain"
                   />
-                  <Text
-                    numberOfLines={1}
-                    style={[
-                      styles.label,
-                      { fontSize: 11 * scale, maxWidth: 65 * scale },
-                    ]}
-                  >
-                    {items.length > 1
-                      ? items.length + " events"
-                      : items[0].city}
-                  </Text>
+                  {items.length > 1 && (
+                    <Text style={styles.count}>{items.length}</Text>
+                  )}
+                </View>
+              ) : (
+                <View
+                  style={{ paddingTop: iconHeight / 2, alignItems: "center" }}
+                >
+                  <View style={[styles.pin, { padding: 5 * scale }]}>
+                    <Image
+                      style={{ width: 65 * scale, height: 55 * scale }}
+                      source={items[0].image}
+                    />
+                    <Text
+                      numberOfLines={1}
+                      style={[
+                        styles.label,
+                        { fontSize: 11 * scale, maxWidth: 65 * scale },
+                      ]}
+                    >
+                      {items.length > 1
+                        ? items.length + " events"
+                        : items[0].city}
+                    </Text>
+                  </View>
+                  <Image
+                    source={icon}
+                    contentFit="contain"
+                    style={{
+                      position: "absolute",
+                      top: 0,
+                      width: iconSize,
+                      height: iconHeight,
+                      marginLeft: theme === "scrapbook" ? iconSize * 0.22 : 0,
+                    }}
+                  />
                 </View>
               )}
             </Marker>
@@ -327,6 +361,24 @@ function makeStyles(theme: Theme) {
       color: palette.green,
     },
     link: { fontSize: 16, fontWeight: "600", color: palette.green },
+    iconMarker: { padding: 6 },
+    count: {
+      position: "absolute",
+      bottom: 0,
+      right: 0,
+      minWidth: 18,
+      height: 18,
+      borderRadius: 9,
+      overflow: "hidden",
+      backgroundColor: "#b5492b",
+      color: "#fff",
+      fontSize: 11,
+      fontWeight: "600",
+      textAlign: "center",
+      lineHeight: 16,
+      borderWidth: 1,
+      borderColor: palette.print,
+    },
     pin: {
       padding: 5,
       backgroundColor: palette.print,

@@ -22,6 +22,7 @@ let eventOtps = 0;
 const browser = await launch();
 const userId = crypto.randomUUID(),
   otherId = crypto.randomUUID(),
+  viewerId = crypto.randomUUID(),
   eventId = crypto.randomUUID(),
   snapId = crypto.randomUUID(),
   guestId = crypto.randomUUID(),
@@ -38,6 +39,7 @@ let guestToken,
   frozen = false,
   paused = false,
   eventCode = "01234567",
+  viewerCode = "00451234",
   joined = 0,
   manual = false,
   claimed = false,
@@ -56,7 +58,8 @@ async function profile(who, email, onboarding = false) {
   page.setDefaultTimeout(8000);
   page.on("pageerror", (e) => errors.push(e.message));
   let dark = false,
-    registered = !onboarding && who === userId,
+    watching = false,
+    registered = !onboarding && (who === userId || who === viewerId),
     issued = false;
   const separate = who === "second-guest";
   await context.route("**/*", async (route) => {
@@ -179,11 +182,12 @@ async function profile(who, email, onboarding = false) {
             projects: project && who === userId ? [project] : [],
           },
           events:
-            created && (who === userId || claimed)
+            created && (who === userId || claimed || watching)
               ? [
                   {
                     id: eventId,
-                    joinCode: eventCode,
+                    joinCode: watching ? undefined : eventCode,
+                    viewerCode: who === userId ? viewerCode : undefined,
                     invitePaused: paused,
                     title: "Cloud trip",
                     planTier: "free",
@@ -207,7 +211,12 @@ async function profile(who, email, onboarding = false) {
                       {
                         id: who,
                         name: "Tester",
-                        role: who === userId ? "host" : "contributor",
+                        role:
+                          who === userId
+                            ? "host"
+                            : watching
+                              ? "viewer"
+                              : "contributor",
                         left: 12,
                       },
                     ],
@@ -274,6 +283,12 @@ async function profile(who, email, onboarding = false) {
       assert.equal(path, "/functions/v1/photo-access");
       if (data.action === "join-event-by-code") {
         assert.equal(h.authorization, "Bearer " + who);
+        if (who === viewerId) {
+          assert.equal(data.code, viewerCode);
+          assert(!data.role);
+          watching = true;
+          return json({ eventId });
+        }
         assert.equal(data.code, eventCode);
         if (rosterFull) return json({ error: "seats_full" }, 409);
         joined++;
@@ -293,6 +308,11 @@ async function profile(who, email, onboarding = false) {
           data.command.type === "resumeInvite"
         ) {
           paused = data.command.type === "pauseInvite";
+          return json({});
+        }
+        if (data.command.type === "rotateViewerCode") {
+          assert.equal(who, userId);
+          viewerCode = "00221133";
           return json({});
         }
         if (data.command.type === "rotateCode") {
@@ -457,12 +477,37 @@ try {
       requests.push(req.url());
   });
   await first.goto(app);
+  await first.locator("dialog .home .world").waitFor();
+  assert.doesNotMatch(
+    await first.locator(".welcomeWidget").innerText(),
+    /whatsapp/i,
+  );
   await tap("Start a free album");
+  await tap("New event");
   await first.getByLabel("Event name").fill("First adventure");
   await tap("Next");
-  await first
-    .locator(".spotTarget input[type=file]")
-    .setInputFiles("public/photos/9.jpg");
+  await tap("Open First adventure");
+  const choosePhotos = async (files) => {
+    const [picker] = await Promise.all([
+      first.waitForEvent("filechooser"),
+      tap("Add photos"),
+    ]);
+    await picker.setFiles(files);
+  };
+  const cancelPhotos = async () => {
+    await choosePhotos([]);
+    // Playwright can emit an empty change instead of the native bubbling cancel.
+    await first
+      .locator(".spotTarget input[type=file]")
+      .dispatchEvent("cancel", { bubbles: true });
+    await first.getByText("2 of 5").waitFor();
+    await first.getByRole("heading", { name: "First adventure" }).waitFor();
+  };
+  await cancelPhotos();
+  await choosePhotos("public/photos/9.jpg");
+  await first.getByRole("button", { name: "Preview with my photos" }).waitFor();
+  await cancelPhotos();
+  assert.equal(await first.locator(".introGrid img").count(), 1);
   await tap("Preview with my photos");
   await tap("My scrapbook");
   await first.getByText(/unlocks when you save/).waitFor();
@@ -523,7 +568,9 @@ try {
   await p.reload();
   await click("Look at a sample trip");
   await click("Start a free album");
+  await click("New event");
   await click("Try a demo trip");
+  await click("Open Amalfi days");
   assert.equal(await p.locator(".introGrid img").count(), 6);
   await click("Preview with sample photos");
   await click("My scrapbook");
@@ -596,8 +643,15 @@ try {
   await p.mouse.down();
   await p.waitForTimeout(750);
   await p.mouse.up();
+  const mapPin = (selector) =>
+    p
+      .locator(selector + " > .mapPin")
+      .first()
+      .evaluate((el) => getComputedStyle(el).backgroundImage);
+  const miniPin = await mapPin(".miniMap");
+  assert.notEqual(miniPin, "none");
   await click("Start event");
-  await p.locator(".miniMap").waitFor();
+  assert.equal(await mapPin(".miniMap"), miniPin);
   await click("Close");
   await click("New event");
   await p.getByLabel("Event name").fill("Cloud trip");
@@ -605,6 +659,7 @@ try {
   await click("Choose on map");
   const chooser = p.locator(".picker .world");
   await chooser.scrollIntoViewIfNeeded();
+  assert.equal(await mapPin(".picker .world"), miniPin);
   const pickerArea = await chooser.boundingBox();
   const transform = () =>
     chooser.locator(".atlas g[transform]").first().getAttribute("transform");
@@ -653,6 +708,7 @@ try {
     .getByRole("button", { name: "Create event" })
     .click();
   await p.getByText("0123 4567").waitFor();
+  assert.equal(await mapPin(".eventInfo .miniMap"), miniPin);
   await p.screenshot({ path: ".local/ux-event.png" });
   await p
     .context()
@@ -675,6 +731,18 @@ try {
   await click("Regenerate event code");
   await p.locator("dialog").getByText("9876 5432").waitFor();
   await click("View-only link");
+  const viewerPanel = p.locator("dialog .inviteCode");
+  await viewerPanel.getByText("0045 1234").waitFor();
+  await viewerPanel.getByRole("button", { name: "Copy code" }).click();
+  assert.equal(
+    await p.evaluate(() => navigator.clipboard.readText()),
+    "0045 1234",
+  );
+  p.once("dialog", (d) => d.accept());
+  await click("Regenerate event code");
+  await viewerPanel.getByText("0022 1133").waitFor();
+  assert.equal(eventCode, "98765432");
+  await p.screenshot({ path: ".local/viewer-invite.png" });
   const viewerLink = await p.locator("dialog input").inputValue();
   assert.equal(viewerLink, app + "/e/" + links[1] + "?viewer=1");
   await click("Close");
@@ -693,6 +761,20 @@ try {
   await click("Join event");
   await p.locator(".eventCode").waitFor();
   assert.equal(joined, 1);
+  const watch = await profile(viewerId, "viewer@example.test");
+  const v = watch.page;
+  await v.goto(app);
+  await v.getByRole("button", { name: "Have a code?" }).click();
+  await v.getByLabel("Event code", { exact: true }).fill("0022 1133");
+  await v.getByRole("button", { name: "Sign in to join" }).click();
+  await watch.login();
+  await v.getByText(/Viewing/).waitFor();
+  assert.equal(await v.locator("input[type=file],.eventCode").count(), 0);
+  assert.equal(
+    await v.getByRole("button", { name: "Invite", exact: true }).count(),
+    0,
+  );
+  await v.context().close();
   const other = await profile(otherId, "guest@example.test");
   const g = other.page;
   rosterFull = true;

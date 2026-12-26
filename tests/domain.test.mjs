@@ -171,3 +171,42 @@ test("private page and cover crops stay independent of originals, other members 
   act(db, "mia", { type: "deletePhoto", event, id });
   assert.equal(view(db, "ivy").events[0].book.coverCrops[id], undefined);
 });
+
+test("eight-digit viewer codes are separate, rotatable, and never grant uploads", () => {
+  const db = seed();
+  const {
+    id: event,
+    viewerCode,
+    joinCode,
+  } = view(db, "mia").events.find((e) => !e.passes && !e.closed);
+  assert.match(viewerCode, /^[0-9]{8}$/);
+  assert.match(joinCode, /^[0-9]{8}$/);
+  assert.notEqual(viewerCode, joinCode);
+  const e = db.events.find((x) => x.id === event);
+  const before = e.members.map((x) => x.left);
+  for (const id of ["watch", "extra", "uploader"])
+    act(db, "mia", { type: "signup", id, text: id });
+  const join = (who, value) => act(db, who, { type: "joinCode", value });
+  assert.equal(
+    join("watch", viewerCode.slice(0, 4) + " " + viewerCode.slice(4)),
+    event,
+  );
+  assert.equal(join("watch", joinCode), event);
+  const seen = view(db, "watch").events[0];
+  assert.equal(seen.members.find((x) => x.id === "watch").role, "viewer");
+  assert(!seen.viewerCode && !seen.joinCode);
+  assert.deepEqual(
+    e.members.slice(0, before.length).map((x) => x.left),
+    before,
+  );
+  assert.throws(() =>
+    act(db, "watch", { event, type: "upload", photo: photo("no") }),
+  );
+  assert.throws(() => act(db, "watch", { event, type: "rotateViewerCode" }));
+  assert.throws(() => join("extra", viewerCode), /viewer.*taken/);
+  act(db, "mia", { event, type: "rotateViewerCode" });
+  assert.notEqual(e.viewerCode, viewerCode);
+  assert.throws(() => join("extra", viewerCode), /eight-digit/);
+  assert.equal(join("uploader", joinCode), event);
+  assert.equal(e.members.find((x) => x.id === "uploader").role, "contributor");
+});
