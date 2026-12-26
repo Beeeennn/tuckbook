@@ -86,16 +86,29 @@ try {
   await click("Your events");
   await p.getByLabel("Settings", { exact: true }).click();
   await click("Replay intro");
-  await click("Start a free album");
+  await click("See how Spoolbox works");
   await p.getByRole("button", { name: "New event" }).click();
-  await click("Try a demo trip");
-  await p.getByRole("button", { name: "Open Amalfi days" }).click();
+  assert.equal(await p.getByLabel("Event name").inputValue(), "Weekend trip");
+  assert.equal(
+    await p.getByLabel("Rough area (optional)").inputValue(),
+    "Paris",
+  );
+  await click("Next");
+  await p.getByRole("button", { name: "Open Weekend trip" }).click();
   await p
     .locator(".tourEvent input[type=file]")
     .dispatchEvent("cancel", { bubbles: true });
   await click("Preview with sample photos");
   await click("My scrapbook");
-  await p.keyboard.press("Escape");
+  await click("Next");
+  await p.getByText("7 of 7").waitFor();
+  assert.equal(await p.getByText("Save demo album").count(), 0);
+  await click("Your events");
+  await p.locator(".eventTray").waitFor();
+  assert.equal(
+    await p.locator(".card").filter({ hasText: "Weekend trip" }).count(),
+    0,
+  );
   await p.getByLabel("New event").click();
   await p.getByLabel("Event name").fill("Outside the city list");
   await p.getByText("Add a rough area for your map (optional)").click();
@@ -106,7 +119,9 @@ try {
   await click("Choose on map");
   await click("Use this area");
   await click("Create event");
-  await p.getByText("Outside the city list", { exact: true }).waitFor();
+  await p
+    .getByRole("heading", { name: "Outside the city list", exact: true })
+    .waitFor();
   console.log(
     "File guest upload, shared photos, account switch, appearance preferences and map picker passed",
   );

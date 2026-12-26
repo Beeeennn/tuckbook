@@ -483,8 +483,15 @@ try {
     await first.locator(".welcomeWidget").innerText(),
     /whatsapp/i,
   );
-  await tap("Start a free album");
+  await tap("See how Spoolbox works");
   await tap("New event");
+  assert.equal(
+    await first.getByLabel("Event name").inputValue(),
+    "Weekend trip",
+  );
+  const areaField = first.getByLabel("Rough area (optional)");
+  assert.equal(await areaField.inputValue(), "Paris");
+  await areaField.fill("");
   await first.getByLabel("Event name").fill("First adventure");
   await tap("Next");
   await tap("Open First adventure");
@@ -511,10 +518,10 @@ try {
   assert.equal(await first.locator(".introGrid img").count(), 1);
   await tap("Preview with my photos");
   await tap("My scrapbook");
-  await first.getByText(/unlocks when you save/).waitFor();
+  await first.getByText("Example invite code").waitFor();
   await first.screenshot({ path: ".local/intro4.png" });
   await tap("Next");
-  await tap("Enter your email to save & share this event");
+  await tap("Sign in to save as a real event");
   assert.deepEqual(requests, []);
   await intro.login();
   assert.equal(await first.getByLabel("Group name").inputValue(), "ben");
@@ -562,7 +569,7 @@ try {
   await click("Back");
   await click("Turn scrapbook page");
   await p.getByText("Page 2 of 3").waitFor();
-  await click("Start a free album");
+  await click("See how Spoolbox works");
   await p.getByText("1 of 7").waitFor();
   await p.screenshot({ path: ".local/intro1.png" });
   await p.keyboard.press("Shift+Tab");
@@ -582,34 +589,67 @@ try {
   await click("Repeat tutorial");
   await p.locator("#welcomeTitle").waitFor();
   for (const [i, name] of [
-    "Start a free album",
+    "See how Spoolbox works",
     "New event",
-    "Try a demo trip",
-    "Open Amalfi days",
+    "Next",
+    "Open Weekend trip",
     "Preview with sample photos",
     "My scrapbook",
     "Next",
   ].entries()) {
     await click(name);
     await p.getByText(i + 1 + " of 7", { exact: true }).waitFor();
+    assert.match(await p.locator("#stepNumber").innerText(), /Example/);
+    if (i === 1) {
+      assert.equal(
+        await p.getByLabel("Event name").inputValue(),
+        "Weekend trip",
+      );
+      assert.equal(
+        await p.getByLabel("Rough area (optional)").inputValue(),
+        "Paris",
+      );
+      assert(await p.getByLabel("Start date").inputValue());
+    }
+    if (i === 2) {
+      await p.locator(".card").getByText("Paris, France").waitFor();
+      assert.equal(
+        await p.locator(".marker strong").textContent(),
+        "Weekend trip",
+      );
+    }
     if (i === 3) {
       assert.equal(await p.locator(".introGrid img").count(), 6);
+      await p
+        .locator(".tourEvent")
+        .getByText(/6 photos/)
+        .waitFor();
+      await p
+        .locator(".introGrid img")
+        .evaluateAll((imgs) => Promise.all(imgs.map((img) => img.decode())));
       await p.goBack();
       await p.getByText("3 of 7").waitFor();
-      await click("Open Amalfi days");
+      await click("Open Weekend trip");
     }
     if (i === 5) {
-      await p.getByText(/unlocks when you save/).waitFor();
+      await p.getByText("Example invite code").waitFor();
       assert.equal(
         await p.locator(".spotTarget canvas,.spotTarget a").count(),
         0,
       );
     }
   }
-  assert.equal(await p.getByText(/Keep exploring/).count(), 0);
+  assert.equal(
+    await p.getByText(/Keep exploring|save as a real event/i).count(),
+    0,
+  );
+  await p
+    .getByRole("button", { name: "Sign in with email", exact: true })
+    .waitFor();
+  assert(!created && !writes.length && !eventOtps);
   await click("Repeat tutorial");
   await p.locator("#welcomeTitle").waitFor();
-  await click("Start a free album");
+  await click("See how Spoolbox works");
   await click("New event");
   await click("Skip tutorial");
   await p.getByLabel("Email address").waitFor();

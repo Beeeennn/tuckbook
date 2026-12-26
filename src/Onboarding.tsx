@@ -5,7 +5,7 @@ import { useRef, useState } from "react";
 import { CloudSignIn } from "./CloudSignIn";
 import { identity, joinIntro, saveIntro } from "./cloud";
 import { locations } from "./Atlas";
-import { sample, iso, uid, type Photo, type Details } from "./domain";
+import { sample, uid, type Photo, type Details } from "./domain";
 import { I, Logo, processPhoto, decode } from "./ui";
 import { format } from "./design";
 import { UploadPrivacy } from "./Upload";
@@ -13,26 +13,26 @@ import { eventPlans } from "./lib/entitlements";
 import "./onboarding.css";
 
 export const introKey = "spoolbox:intro:v1";
-const samples = [0, 6, 7, 8, 9, 10].map(sample);
-const trip = "Amalfi days";
+const samples = [3, 18, 17, 12, 2, 21].map(sample);
+const trip = "Weekend trip";
 const tips: Record<Stage, string> = {
-  start: "Tap + at the top of your map to create an event.",
-  1: "Give your trip a name and a date. A rough area is optional and helps place it on your map.",
+  start: "Tap + at the top of the map to start the example event.",
+  1: "We filled in a weekend in Paris. Try changing the details or tap Next to use the example.",
   event:
     "Find your albums in Your events below the map. Tap your event to open it.",
   2: "Use Add photos to try your own pictures, or preview the sample photos below.",
   3: "Tap My scrapbook to make a private book from the shared photos. Only you can see your edits.",
-  4: "Use Invite at the top of the event to share it. Your link and code unlock when you save.",
-  5: "Enter your email to save this event and unlock your invite link.",
+  4: "In your own event, tap Invite to share a private link or code. This preview cannot send invitations.",
+  5: "The tour is complete! Sign in to start your own album. The example stays in the tutorial.",
 };
 const sampleDetails: Details = {
   title: trip,
   date: "2026-09-12",
   end: "",
-  city: "Positano",
-  country: "Italy",
-  lat: 40.63,
-  lng: 14.49,
+  city: "Paris",
+  country: "France",
+  lat: 48.86,
+  lng: 2.35,
   venue: "",
   tag: "General",
   mode: "person",
@@ -41,11 +41,13 @@ const sampleDetails: Details = {
 function BookPreview({
   title = trip,
   photos = samples,
-  date = "2026-09-12",
+  date = sampleDetails.date,
+  area = sampleDetails.city,
 }: {
   title?: string;
   photos?: string[];
   date?: string;
+  area?: string;
 }) {
   const [page, turn] = useState(0);
   const count = Math.ceil(photos.length / 2);
@@ -67,7 +69,10 @@ function BookPreview({
           {page * 2 + 1 < photos.length && <img src={at(1)} alt="" />}
         </span>
         <strong>{title}</strong>
-        <small>{format(date)}</small>
+        <small>
+          {area && area + " · "}
+          {format(date)}
+        </small>
       </button>
       {count > 1 && (
         <div className="bar">
@@ -139,14 +144,14 @@ export function Onboarding({
     "welcome" | "sample" | "login" | "auth" | "join"
   >(initial);
   const [step, advance] = useState<Stage | 0>(0);
-  const [name, setName] = useState("");
-  const [date, setDate] = useState(iso(Date.now()));
-  const [area, setArea] = useState("");
+  const [name, setName] = useState(sampleDetails.title);
+  const [date, setDate] = useState(sampleDetails.date);
+  const [area, setArea] = useState(sampleDetails.city);
   const [files, setFiles] = useState<Photo[]>([]);
   const [busy, wait] = useState(false);
   const [error, fail] = useState("");
   const [code, setCode] = useState("");
-  const [introId] = useState(uid);
+  const [introId, setIntroId] = useState(uid);
   const picker = useRef<HTMLInputElement>(null);
   const signed = !!saveDemo || !!identity();
   const images = files.length ? files.map((p) => p.url) : samples;
@@ -170,13 +175,23 @@ export function Onboarding({
     tag: "General",
     mode: "person",
   };
+  const exampleOnly =
+    !files.length &&
+    title === sampleDetails.title &&
+    date === sampleDetails.date &&
+    details.city === sampleDetails.city;
   function dismiss() {
-    localStorage.setItem(introKey, "skipped");
+    localStorage.setItem(introKey, step === 5 ? "completed" : "skipped");
     fail("");
     if (exit) exit();
     else view("login");
   }
   function repeat() {
+    setName(sampleDetails.title);
+    setArea(sampleDetails.city);
+    setDate(sampleDetails.date);
+    setFiles([]);
+    setIntroId(uid());
     fail("");
     setCode("");
     advance(0);
@@ -277,13 +292,15 @@ export function Onboarding({
         details={step === "event" || step === 5 ? details : sampleDetails}
         image={files[0]?.thumb || samples[0]}
         tip={
-          step === 5 && signed
-            ? saveDemo
-              ? "This is the offline demo. Save to this demo profile only."
-              : "Save this album to unlock your invite link."
-            : step
-              ? tips[step]
-              : ""
+          step === 5 && exampleOnly && signed
+            ? "The tour is complete. This example stays in the tutorial. You can now create your own event."
+            : step === 5 && !exampleOnly
+              ? saveDemo
+                ? "Save your changes to this offline demo profile. Sample photos stay in the tutorial."
+                : "You can save your changes as a real event. Only photos you added will be saved."
+              : step
+                ? tips[step]
+                : ""
         }
         skip={dismiss}
       >
@@ -310,8 +327,9 @@ export function Onboarding({
                       Everyone’s photos.
                     </h1>
                     <p>
-                      Collect photos in an invite-only album and turn your
-                      favourites into a private scrapbook.
+                      Try an example trip to Paris. See how six sample photos
+                      become a private scrapbook. Nothing is saved
+                      automatically.
                     </p>
                     <button
                       className="primary"
@@ -320,7 +338,7 @@ export function Onboarding({
                         advance("start");
                       }}
                     >
-                      Start a free album <I n="right" s={16} />
+                      See how Spoolbox works <I n="right" s={16} />
                     </button>
                     <button className="link" onClick={joinByCode}>
                       Have a code?
@@ -389,18 +407,6 @@ export function Onboarding({
                 <button className="primary" disabled={!name.trim()}>
                   Next
                 </button>
-                <button
-                  className="link"
-                  type="button"
-                  onClick={() => {
-                    setName(trip);
-                    setArea(sampleDetails.city);
-                    setDate(sampleDetails.date);
-                    advance("event");
-                  }}
-                >
-                  Try a demo trip
-                </button>
               </form>
             )}
             {(step === 2 || step === 3 || step === 4) && (
@@ -436,8 +442,8 @@ export function Onboarding({
                   <div className="bar">
                     <I n="people" />
                     <small>
-                      1 person · {files.length}{" "}
-                      {files.length === 1 ? "photo" : "photos"}
+                      1 person · {images.length}{" "}
+                      {images.length === 1 ? "photo" : "photos"}
                     </small>
                   </div>
                   <input
@@ -518,7 +524,12 @@ export function Onboarding({
                   </div>
                 ) : (
                   <>
-                    <BookPreview title={title} date={date} photos={images} />
+                    <BookPreview
+                      title={title}
+                      date={date}
+                      area={area.trim()}
+                      photos={images}
+                    />
                     {prompt}
                     <div className="inviteActions">
                       <button
@@ -526,7 +537,7 @@ export function Onboarding({
                         onClick={() => advance(5)}
                       >
                         <span aria-hidden="true">•••• ••••</span>
-                        <b>Preview (unlocks when you save)</b>
+                        <b>Example invite code</b>
                       </button>
                       <button className="primary" onClick={() => advance(5)}>
                         Next
@@ -538,14 +549,31 @@ export function Onboarding({
             )}
             {step === 5 && (
               <>
-                <button className="primary" disabled={busy} onClick={save}>
-                  {saveDemo
-                    ? "Save demo album"
-                    : signed
-                      ? "Save & share this event"
-                      : "Enter your email to save & share this event"}
-                </button>
-                <button className="soft" disabled={busy} onClick={dismiss}>
+                {!exampleOnly && (
+                  <button className="primary" disabled={busy} onClick={save}>
+                    {saveDemo
+                      ? "Save demo album"
+                      : signed
+                        ? "Save as a real event"
+                        : "Sign in to save as a real event"}
+                  </button>
+                )}
+                {exampleOnly && create && (
+                  <button
+                    className="primary"
+                    onClick={() => {
+                      localStorage.setItem(introKey, "completed");
+                      create();
+                    }}
+                  >
+                    Create my own event
+                  </button>
+                )}
+                <button
+                  className={exampleOnly && !signed ? "primary" : "soft"}
+                  disabled={busy}
+                  onClick={dismiss}
+                >
                   {signed ? "Your events" : "Sign in with email"}
                 </button>
                 <button className="link" disabled={busy} onClick={repeat}>

@@ -181,7 +181,10 @@ export function Spotlight({
     <div className="spotTip" aria-live="polite">
       <div className="row">
         <strong id="stepNumber">
-          {number} of {stages.length}
+          Example &middot;{" "}
+          <span>
+            {number} of {stages.length}
+          </span>
         </strong>
         {stage !== 5 && (
           <button className="link" onClick={skip}>
