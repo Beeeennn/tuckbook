@@ -82,13 +82,13 @@ export function AddressLookup({
       list(places);
       info(
         places.length
-          ? "Select a result to move the pin."
-          : "No matches. Try a different address or adjust the pin manually.",
+          ? "Select a result to move the marker."
+          : "No matches. Try a different address or adjust the marker manually.",
       );
     } catch {
       if (request.current === controller)
         info(
-          "Search unavailable. You can still enter the address and set the pin manually.",
+          "Search unavailable. You can still enter the address and set the marker manually.",
         );
     } finally {
       clearTimeout(timer);
@@ -103,7 +103,7 @@ export function AddressLookup({
         disabled={busy || !query}
         onClick={find}
       >
-        {busy ? "Looking up location…" : "Find address or postcode"}
+        {busy ? "Looking up location…" : "Find area"}
       </button>
       <small>
         Search sends the location fields to Photon. Map data © OpenStreetMap

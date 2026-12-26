@@ -98,7 +98,7 @@ export function EventTray({
           aria-controls="event-strip"
           onClick={() => collapse(!collapsed)}
         >
-          {saved ? "Snapshots" : "Your events"} <span>{count}</span>
+          {saved ? "Frozen copies" : "Your events"} <span>{count}</span>
           <I n="down" s={18} />
         </button>
         <div className="trayActions">

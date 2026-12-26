@@ -47,7 +47,9 @@ try {
   // Grouping can change a Polaroid's tilt, so measure along its own edge.
   const photoWidth = () =>
     p.locator('[data-anchor="Positano0"] img').evaluate((img) => {
-      const matrix = new DOMMatrix(getComputedStyle(img.parentElement).transform);
+      const matrix = new DOMMatrix(
+        getComputedStyle(img.parentElement).transform,
+      );
       return img.offsetWidth * Math.hypot(matrix.a, matrix.b);
     });
   const originalWidth = await photoWidth();
@@ -58,13 +60,13 @@ try {
   assert.equal(await size.inputValue(), "150");
   assert(Math.abs((await photoWidth()) / originalWidth - 1.5) < 0.01);
   assert((await point()).err < 0.05);
-  await click("Plain pins");
+  await click("Plain markers");
   await p.waitForSelector(".marker.plain");
   assert.equal(await size.count(), 0);
   await click("Photos");
   assert.equal(await size.inputValue(), "150");
-  await p.getByText("Choose a pin photo", { exact: true }).click();
-  await click("Pin photo 2");
+  await p.getByText("Choose a map cover", { exact: true }).click();
+  await click("Map cover 2");
   await p.waitForSelector(".pinChoices [aria-pressed=true]");
   await click("Close");
   await p.reload();
@@ -83,7 +85,8 @@ try {
     await src(".card img"),
   );
   await click("New event");
-  await p.getByLabel("Event title").fill("Test address");
+  await p.getByLabel("Event name").fill("Test address");
+  await p.getByText("Add a rough area for your map (optional)").click();
   await p.getByLabel("Street address").fill("12 Example Street");
   await p.getByLabel("Postcode / ZIP").fill("ZX1 1XX");
   await p.route("https://photon.komoot.io/**", (route) =>
@@ -105,12 +108,13 @@ try {
       },
     }),
   );
-  await click("Find address or postcode");
+  await click("Find area");
   await p.locator(".addressOption").click();
   await click("Create event");
   await p.getByText(/12 Example Street, Oxford, ZX1 1XX/).waitFor();
   await click("Manage event");
   await click("Edit event");
+  await p.getByText("Add a rough area for your map (optional)").click();
   assert.equal(await p.getByLabel("Longitude").inputValue(), "-1.276581");
   assert.equal(await p.getByLabel("Latitude").inputValue(), "51.751234");
   await p.getByLabel("Street address").fill("16 Example Street");
@@ -119,8 +123,11 @@ try {
   await click("Your events");
   // A newer Spanish address must not inherit Barcelona's existing events.
   await click("New event");
-  await p.getByLabel("Event title").fill("Madrid dinner");
-  await p.getByPlaceholder("Search cities or enter your own").fill("Madrid");
+  await p.getByLabel("Event name").fill("Madrid dinner");
+  await p.getByText("Add a rough area for your map (optional)").click();
+  await p
+    .getByPlaceholder("Town, city, or rough area (optional)")
+    .fill("Madrid");
   await p.getByLabel("Street address").fill("Plaza Mayor");
   await p.getByLabel("Latitude").fill("40.41536");
   await p.getByLabel("Longitude").fill("-3.70740");
@@ -163,7 +170,7 @@ try {
   assert.equal(await p.locator("dialog .preview").count(), 2);
   await click("All events in Spain");
   assert.equal(await p.locator("dialog .preview").count(), 3);
-  await click("Back to this pin");
+  await click("Back to this marker");
   await click("Zoom to location");
   await p.waitForFunction(
     () =>
@@ -183,6 +190,24 @@ try {
     await src('[data-anchor="Positano0"] img'),
     await src(".card img"),
   );
+  await click("New event");
+  await p.getByLabel("Event name").fill("Unplaced album");
+  await click("Create event");
+  await p.locator("h1").filter({ hasText: "Unplaced album" }).waitFor();
+  await click("Your events");
+  await click("Add to map");
+  await p
+    .getByPlaceholder("Town, city, or rough area (optional)")
+    .fill("London");
+  await click("Save changes");
+  await p
+    .locator(".card")
+    .filter({ hasText: "Unplaced album" })
+    .getByText("London, United Kingdom")
+    .waitFor();
+  await click("Zoom in");
+  await click("Zoom in");
+  await button("Explore London").waitFor();
   assert.deepEqual(errors, []);
   console.log(
     "Map anchoring, grouping, pin styles, private pin photos, simulated address lookup and edit passed",

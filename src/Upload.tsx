@@ -109,6 +109,14 @@ export function useQueue(
   }, [actor, wifi, refresh]);
   return { pending, put, discard, actor, sending };
 }
+export function UploadPrivacy() {
+  return (
+    <small className="uploadPrivacy">
+      Location data (EXIF/GPS) is stripped from every photo automatically—we
+      never guess where your event happened from your photos.
+    </small>
+  );
+}
 export function Upload({
   e,
   actor,
@@ -183,6 +191,7 @@ export function Upload({
           />
         </label>
       )}
+      {!e.closed && m.role !== "viewer" && <UploadPrivacy />}
       {items.map((i) => (
         <div className="pending" key={i.key}>
           <img src={i.photo.thumb} />

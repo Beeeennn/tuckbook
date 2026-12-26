@@ -17,7 +17,7 @@ try {
   g.setDefaultTimeout(6000);
   await g.goto(link);
   await g.getByLabel("Display name").fill("Jess");
-  await g.getByLabel("Event PIN").fill("2468");
+  await g.getByLabel("Passcode").fill("2468");
   await g.getByText("Continue as guest").click();
   await g.locator("input[type=file]").setInputFiles("public/photos/2.jpg");
   await g.getByText("Add photo", { exact: true }).click();
@@ -59,12 +59,22 @@ try {
   await click("Barcelona weekend");
   assert.equal(await p.locator(".grid button").count(), 5);
   await click("Your events");
+  await p.getByLabel("Settings", { exact: true }).click();
+  await click("Replay intro");
+  await click("Start a free album");
+  await click("Try a demo trip");
+  await click("Preview with sample photos");
+  await click("My scrapbook");
+  await p.keyboard.press("Escape");
   await p.getByLabel("New event").click();
-  await p.getByLabel("Event title").fill("Outside the city list");
-  await p.getByPlaceholder("Search cities or enter your own").fill("Oxford");
+  await p.getByLabel("Event name").fill("Outside the city list");
+  await p.getByText("Add a rough area for your map (optional)").click();
+  await p
+    .getByPlaceholder("Town, city, or rough area (optional)")
+    .fill("Oxford");
   await p.getByLabel("Country").fill("United Kingdom");
   await click("Choose on map");
-  await click("Use approximate pin");
+  await click("Use this area");
   await click("Create event");
   await p.getByText("Outside the city list", { exact: true }).waitFor();
   console.log(

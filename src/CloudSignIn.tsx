@@ -4,6 +4,7 @@ import {
   resumeClaim,
   identity,
   register,
+  hasProfile,
   requestCode,
   signOut,
   verifyCode,
@@ -41,22 +42,42 @@ export function EntryHeader({
     </header>
   );
 }
-export function CloudSignIn({ profile = false }: { profile?: boolean }) {
+export function CloudSignIn({
+  profile = false,
+  finish,
+  back,
+}: {
+  profile?: boolean;
+  finish?: () => Promise<void>;
+  back?: () => void;
+}) {
+  const [verified, markVerified] = useState(false);
+  const [needsName, askName] = useState(profile);
+  async function proceed() {
+    if (!(await hasProfile())) {
+      setName(identity()?.email.split("@")[0].slice(0, 80) || "");
+      askName(true);
+    } else await finish!();
+  }
   const [email, setEmail] = useState(""),
     [sent, setSent] = useState(false),
     [otp, setOtp] = useState("");
   const [busy, wait] = useState(false),
     [error, fail] = useState(""),
-    [name, setName] = useState("");
-  const user = profile && identity();
-  const title = profile
-    ? "Create your profile"
-    : sent
-      ? "Check your inbox"
-      : `Sign in to ${appName}`;
+    [name, setName] = useState(
+      identity()?.email.split("@")[0].slice(0, 80) || "",
+    );
+  const user = (needsName || verified) && identity();
+  const title = needsName
+    ? "Choose the name your group will see"
+    : verified
+      ? "Email verified"
+      : sent
+        ? "Check your inbox"
+        : `Sign in to ${appName}`;
   return (
     <>
-      <EntryHeader />
+      {!finish && <EntryHeader />}
       <main className="center entryBody">
         <form
           className="panel cloudAuth"
@@ -71,13 +92,17 @@ export function CloudSignIn({ profile = false }: { profile?: boolean }) {
                   await requestCode(email.trim());
                   setSent(true);
                 } else {
-                  await verifyCode(email.trim(), otp.trim());
-                  location.reload();
+                  await verifyCode(email.trim(), otp.trim(), !!finish);
+                  if (finish) {
+                    markVerified(true);
+                    await proceed();
+                  } else location.reload();
                 }
-              } else if (profile) {
+              } else if (needsName) {
                 await register(name.trim());
-                location.reload();
-              }
+                if (finish) await finish();
+                else location.reload();
+              } else await proceed();
             } catch (err) {
               fail(err instanceof Error ? err.message : "Try again.");
             } finally {
@@ -89,10 +114,10 @@ export function CloudSignIn({ profile = false }: { profile?: boolean }) {
           {user ? (
             <>
               <p>{user.email}</p>
-              {profile ? (
+              {needsName ? (
                 <>
                   <label>
-                    Display name
+                    Group name
                     <input
                       required
                       maxLength={80}
@@ -106,10 +131,7 @@ export function CloudSignIn({ profile = false }: { profile?: boolean }) {
                   </label>
                 </>
               ) : (
-                <p>
-                  Move your guest uploads to this account and keep your
-                  remaining photo spaces.
-                </p>
+                <p>Your email is verified. You can finish saving now.</p>
               )}
             </>
           ) : sent ? (
@@ -142,17 +164,23 @@ export function CloudSignIn({ profile = false }: { profile?: boolean }) {
                   onChange={(e) => setEmail(e.target.value)}
                 />
               </label>
+              <small>
+                No public profile, no people search, and no ads. Other guests
+                and the host won’t see your email address.
+              </small>
             </>
           )}
           {error && <p role="alert">{error}</p>}
           <button className="primary" disabled={busy}>
             {busy
               ? "Please wait…"
-              : profile
-                ? "Create profile"
-                : sent
-                  ? "Verify code"
-                  : "Send code"}
+              : needsName
+                ? "Save name"
+                : verified
+                  ? "Retry"
+                  : sent
+                    ? "Verify code"
+                    : "Send code"}
           </button>
           {!user && sent && (
             <button
@@ -165,6 +193,25 @@ export function CloudSignIn({ profile = false }: { profile?: boolean }) {
               }}
             >
               Resend or change email
+            </button>
+          )}
+          {back && !user && (
+            <button
+              type="button"
+              className="link"
+              disabled={busy}
+              onClick={back}
+            >
+              Back
+            </button>
+          )}
+          {user && error && finish && (
+            <button
+              type="button"
+              className="soft"
+              onClick={() => location.reload()}
+            >
+              Go to my events
             </button>
           )}
           {user && (

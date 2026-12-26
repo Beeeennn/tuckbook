@@ -24,7 +24,9 @@ export type Place = {
   lat: number;
   lng: number;
 };
-export type Details = Place & {
+export type Details = Omit<Place, "lat" | "lng"> & {
+  lat: number | null;
+  lng: number | null;
   title: string;
   date: string;
   end: string;
@@ -86,7 +88,11 @@ export type EventData = Details & {
   links: string[];
   book: Book;
 };
+export function mapped<T extends Details>(event: T): event is T & Place {
+  return event.lat != null && event.lng != null;
+}
 export type UploadEvent = {
+  hostName?: string;
   uploaded?: number;
   claimCode?: string;
   ownPhotos?: { id: string; createdAt: string }[];
@@ -154,6 +160,7 @@ export type Action = {
   text?: string;
   value?: string;
   details?: Details;
+  introId?: string;
   book?: Book;
   postDraft?: PostDraft;
   photo?: Photo;
@@ -268,7 +275,7 @@ function pin() {
   );
 }
 declare const __photos: Record<string, string> | undefined;
-const sample = (n: number) =>
+export const sample = (n: number) =>
   typeof __photos === "undefined"
     ? "/photos/" + n + ".jpg"
     : __photos[n + ".jpg"];
@@ -567,7 +574,10 @@ export function act(db: DB, actor: string, a: Action) {
   }
   if (type === "join" || type === "guest") {
     const e = db.events.find((x) => x.links.includes(id));
-    requireThat(e && e.pin === value, "Check the link and four-digit PIN.");
+    requireThat(
+      e && e.pin === value,
+      "Check the link and four-digit passcode.",
+    );
     const guest = type === "guest",
       role = e.links[0] === id ? "contributor" : "viewer";
     requireThat(
@@ -710,15 +720,17 @@ export function act(db: DB, actor: string, a: Action) {
     requireThat(
       u &&
         d &&
-        d.city.trim() &&
         d.title.trim() &&
-        d.country.trim() &&
         d.date &&
         (!d.end || d.end >= d.date) &&
-        Number.isFinite(d.lat) &&
-        Number.isFinite(d.lng) &&
-        Math.abs(d.lat) <= 90 &&
-        Math.abs(d.lng) <= 180,
+        ((d.lat === null && d.lng === null) ||
+          (mapped(d) &&
+            d.city.trim() &&
+            d.country.trim() &&
+            Number.isFinite(d.lat) &&
+            Number.isFinite(d.lng) &&
+            Math.abs(d.lat) <= 90 &&
+            Math.abs(d.lng) <= 180)),
       "Check your title, location and dates.",
     );
     if (type === "create") {

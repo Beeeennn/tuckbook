@@ -14,7 +14,7 @@ import {
 import { cleanProject } from "./design";
 import type { RequestData, Reply } from "./demo";
 import places from "./data/places.json";
-import { hasPendingUploads } from "./uploadStore";
+import { store, hasPendingUploads } from "./uploadStore";
 import { cloudPlan } from "./lib/entitlements";
 export { preBeta } from "./lib/entitlements";
 
@@ -26,7 +26,7 @@ const key =
   import.meta.env.VITE_SUPABASE_ANON_KEY;
 const scope = "tuckbook:" + root + ":";
 const sessionKey = scope + "session";
-const initialUser = cloud ? identity()?.id : undefined;
+let initialUser = cloud ? identity()?.id : undefined;
 type Session = {
   user: { id: string; email: string };
   access_token: string;
@@ -67,7 +67,7 @@ export function validateCloud() {
     throw Error("Use a Supabase publishable key.");
 }
 const reasons: Record<string, string> = {
-  forbidden: "Access denied. Check the invitation, PIN or event membership.",
+  forbidden: "Access denied. Check the invitation and passcode.",
   rate_limited:
     "Too many failed attempts. Wait 15 minutes before trying again.",
   seats_full:
@@ -80,7 +80,7 @@ const reasons: Record<string, string> = {
   full: "No spaces left in this event or your allowance.",
   closed: "Uploads are closed.",
   stale: "Reservation expired. Retry this upload.",
-  limit: "Both Free event slots are in use.",
+  limit: "Both Free albums are in use.",
   upgrade_used: `No ${plusName} upgrade is available this month.`,
   plan_required: `This needs a Big Event Pass or ${plusName}.`,
   photo_too_large:
@@ -162,6 +162,7 @@ function storeSession(s: Session) {
   localStorage.setItem(sessionKey, JSON.stringify(s));
 }
 const signInInvite = scope + "signInInvite";
+export const resumingInvite = () => !!sessionStorage.getItem(signInInvite);
 export function requestCode(email: string) {
   const invite =
     location.pathname.split("/e/")[1] || sessionStorage.getItem(signInInvite);
@@ -169,13 +170,18 @@ export function requestCode(email: string) {
     ? transport(endpoint, { action: "eventOtp", inviteCode: invite, email })
     : transport("/auth/v1/otp", { email, create_user: true });
 }
-export async function verifyCode(email: string, token: string) {
+export async function verifyCode(
+  email: string,
+  token: string,
+  stayInTab = false,
+) {
   const s = await transport<Session>("/auth/v1/verify", {
     type: "email",
     email,
     token,
   });
   storeSession(s);
+  if (stayInTab) initialUser = s.user.id;
   sessionStorage.removeItem(signInInvite);
 }
 if (cloud)
@@ -257,6 +263,12 @@ function edge<T>(data: object, guest?: string) {
   return guest
     ? transport<T>(endpoint, data, undefined, guest)
     : authenticated<T>(endpoint, data);
+}
+export async function hasProfile() {
+  return !!(await authenticated<Snapshot | null>(
+    "/rest/v1/rpc/tuckbook_view",
+    {},
+  ));
 }
 export async function register(name: string) {
   await edge({
@@ -411,6 +423,34 @@ async function member(a: Action) {
     (a.type === "join" || a.type === "create" || a.type === "snapshot")
   )
     sessionStorage.setItem(scope + "open", result.eventId);
+  return result.eventId;
+}
+
+// Keep user files in memory through verification. Persist only actual uploads
+// after the server has committed the event and returned its id.
+export async function joinIntro(value: string) {
+  await member({ type: "joinCode", value });
+}
+export async function saveIntro(action: Action, photos: Photo[]) {
+  const event = await member(action);
+  if (!event) throw Error("Could not open this album. Try again.");
+  if (photos.length) {
+    const db = await store("readwrite");
+    await new Promise<void>((resolve, reject) => {
+      db.transaction.oncomplete = () => resolve();
+      db.transaction.onabort = () =>
+        reject(Error("Album saved. Retry to queue your photos."));
+      for (const photo of photos)
+        db.put({ key: photo.id, actor: queueOwner(""), event, photo });
+    });
+  }
+  sessionStorage.setItem(scope + "inviteAfterSave", event);
+}
+export function takeIntroInvite(id: string) {
+  if (!id || sessionStorage.getItem(scope + "inviteAfterSave") !== id)
+    return false;
+  sessionStorage.removeItem(scope + "inviteAfterSave");
+  return true;
 }
 type Lease =
   | { state: "complete" }

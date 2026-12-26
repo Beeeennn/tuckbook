@@ -108,8 +108,8 @@ try {
   await p.getByText("Favourite cover", { exact: true }).waitFor();
   await click("Close");
   await photos.first().click();
-  await click("Exclude");
-  await p.getByText("Include", { exact: true }).waitFor();
+  await click("Hide from my book");
+  await p.getByText("Show in my book", { exact: true }).waitFor();
   await click("Close");
   await click("Post");
   await dimensions();

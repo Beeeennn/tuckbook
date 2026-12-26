@@ -84,8 +84,11 @@ try {
   await click("Your events");
   await plan("pro");
   await click("New event");
-  await field("Event title").fill("Credit trip");
-  await page.getByPlaceholder("Search cities or enter your own").fill("London");
+  await field("Event name").fill("Credit trip");
+  await page.getByText("Add a rough area for your map (optional)").click();
+  await page
+    .getByPlaceholder("Town, city, or rough area (optional)")
+    .fill("London");
   await field("Use a Premium Event credit").check();
   await click("Use credit & create");
   await page.getByText(/0 \/ 120 photos/).waitFor();

@@ -1,0 +1,399 @@
+.introHeader .soft {
+  min-height: 38px;
+  padding: 8px 13px;
+}
+.intro {
+  min-height: calc(100dvh - var(--head));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(18px, 5vh, 64px);
+  padding: 24px 16px max(24px, env(safe-area-inset-bottom));
+}
+.welcome {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  align-items: center;
+  gap: clamp(24px, 5vw, 78px);
+  width: min(940px, 100%);
+}
+.welcomeText {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+}
+.welcome h1 {
+  font-size: clamp(34px, 4.1vw, 56px);
+  line-height: 1.06;
+  letter-spacing: -0.035em;
+}
+.welcomeText p {
+  font-size: clamp(16px, 1.6vw, 20px);
+  line-height: 1.45;
+  max-width: 42ch;
+}
+.welcomeText button {
+  min-height: 44px;
+}
+.welcomeText .link {
+  min-height: 32px;
+}
+.founderNote {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 15px;
+  padding: 18px 22px;
+  width: min(760px, 100%);
+  border-radius: var(--panel-radius);
+  border: 1px solid var(--line);
+  background: var(--card);
+  box-shadow: var(--shadow);
+}
+.founderNote p {
+  font-size: 14px;
+  color: var(--ink);
+}
+.founderNote b {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  flex: none;
+  font: bold 20px var(--heading);
+  background: var(--soft);
+  color: var(--green);
+}
+.sampleBook {
+  display: grid;
+  justify-items: center;
+  min-width: 0;
+  width: 100%;
+  gap: 6px;
+}
+.sampleBook .bar {
+  gap: 16px;
+}
+.sampleBook .icon {
+  height: 34px;
+}
+.sampleSpread {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  min-width: 0;
+  width: min(100%, 370px);
+  background: var(--print);
+  padding: 16px 16px 13px;
+  border: 1px solid var(--line);
+  border-left: 8px solid var(--green);
+  box-shadow:
+    1px 2px var(--line),
+    2px 4px var(--card),
+    3px 6px var(--green),
+    var(--elevation);
+  border-radius: 2px var(--panel-radius) var(--panel-radius) 2px;
+}
+.sampleSpread strong {
+  font: bold 22px var(--heading);
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.sampleLeaf {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: clamp(130px, 24dvh, 255px);
+  min-width: 0;
+}
+.sampleLeaf img {
+  width: 56%;
+  height: 95%;
+  transform: rotate(-5deg);
+  border: 5px solid var(--print);
+  border-bottom-width: 12px;
+  box-shadow: var(--shadow);
+}
+.sampleLeaf img + img {
+  margin-left: -14%;
+  height: 80%;
+  transform: rotate(6deg);
+}
+.sampleLeaf img:only-child {
+  width: 80%;
+}
+.firstAlbum,
+.introSample {
+  text-align: center;
+  align-items: stretch;
+}
+.firstAlbum > svg {
+  color: var(--green);
+  align-self: center;
+}
+.firstAlbum .link,
+.introSample .link {
+  min-height: 36px;
+}
+dialog.spotlight {
+  inset: 0;
+  width: 100%;
+  height: 100dvh;
+  max-height: none;
+  max-width: none;
+  margin: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  overflow: auto;
+}
+dialog.spotlight[open] {
+  display: flex;
+  flex-direction: column;
+}
+dialog.spotlight::backdrop {
+  background: rgb(15 25 22 / 71%);
+  backdrop-filter: none;
+}
+.skipLine {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  padding: max(12px, env(safe-area-inset-top)) 16px 10px;
+  text-align: right;
+  background: linear-gradient(#0d16148c, transparent);
+}
+.spotContent {
+  display: grid;
+  gap: 18px;
+  width: min(92vw, 430px);
+  margin: auto;
+  padding: 8px 0 max(28px, env(safe-area-inset-bottom));
+}
+.spotTip,
+.spotTarget {
+  position: relative;
+  min-width: 0;
+  background: var(--card);
+  color: var(--ink);
+  border-radius: var(--panel-radius);
+  box-shadow: var(--elevation);
+  padding: 17px 20px;
+}
+.spotTip::after {
+  content: "";
+  position: absolute;
+  width: 15px;
+  height: 15px;
+  bottom: -7px;
+  left: calc(50% - 8px);
+  background: inherit;
+  transform: rotate(45deg);
+}
+.spotTip strong {
+  display: block;
+  color: var(--green);
+  font-size: 13px;
+  margin-bottom: 5px;
+}
+.spotTip p {
+  color: var(--ink);
+  line-height: 1.4;
+}
+.spotTarget {
+  outline: 3px solid var(--green);
+  outline-offset: 2px;
+  display: grid;
+  gap: 14px;
+}
+.spotTarget > .link {
+  min-height: 38px;
+}
+.spotTarget h2 {
+  overflow-wrap: anywhere;
+}
+.spotTarget .sampleSpread {
+  padding: 8px 14px;
+}
+.spotTarget .sampleLeaf {
+  height: clamp(90px, 18dvh, 165px);
+}
+.introStack {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.introGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  max-height: 30dvh;
+  overflow: auto;
+}
+.introGrid img {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: var(--photo-radius);
+}
+.introGrid button {
+  position: relative;
+}
+.introGrid svg {
+  position: absolute;
+  right: 4px;
+  top: 4px;
+  color: var(--ink);
+  background: var(--card);
+}
+.previewInvite {
+  display: grid;
+  gap: 4px;
+  padding: 12px;
+  background: var(--soft);
+  color: var(--green);
+  border: 1px dashed var(--green);
+  border-radius: var(--control-radius);
+}
+.previewInvite span {
+  font: 24px monospace;
+  letter-spacing: 0.1em;
+}
+.privateHint,
+.uploadPrivacy {
+  line-height: 1.4;
+  flex-basis: 100%;
+  font-size: 12px;
+}
+.privateHint {
+  margin-bottom: 12px;
+  color: var(--green);
+}
+.pinless {
+  position: relative;
+}
+.pinless .openPinless {
+  display: block;
+  font: inherit;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  width: 100%;
+  text-align: inherit;
+  letter-spacing: inherit;
+}
+.openPinless::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.pinless .addMarker {
+  position: relative;
+  gap: 4px;
+  margin-top: 2px;
+  font-size: 12px;
+  min-height: 24px;
+  background: var(--soft);
+  padding: 3px 8px;
+  border-radius: var(--control-radius);
+}
+@media (max-width: 720px) {
+  .introHeader {
+    padding-inline: 12px;
+  }
+  .introHeader .bar {
+    gap: 9px;
+  }
+  .introHeader button {
+    font-size: 13px;
+  }
+  .intro {
+    justify-content: flex-start;
+    padding-top: clamp(15px, 3.5dvh, 36px);
+    gap: 12px;
+  }
+  .welcome {
+    grid-template-columns: 1fr;
+    gap: 12px;
+    max-width: 460px;
+  }
+  .welcomeText {
+    align-items: center;
+    text-align: center;
+    gap: 9px;
+  }
+  .welcome h1 {
+    font-size: clamp(27px, 7.6vw, 34px);
+  }
+  .welcomeText p {
+    font-size: 15px;
+    line-height: 1.4;
+  }
+  .welcomeText .primary {
+    margin-top: 5px;
+    width: 100%;
+  }
+  .welcome .sampleSpread {
+    width: min(80%, 300px);
+    padding: 8px 12px;
+    gap: 3px;
+  }
+  .welcome .sampleLeaf {
+    height: clamp(100px, 19dvh, 168px);
+  }
+  .sampleSpread strong {
+    font-size: 19px;
+  }
+  .founderNote {
+    padding: 13px;
+    gap: 10px;
+    max-width: 460px;
+  }
+  .founderNote p {
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  .founderNote b {
+    width: 29px;
+    height: 29px;
+    font-size: 16px;
+  }
+  .spotTarget,
+  .spotTip {
+    padding: 14px;
+  }
+}
+@media (max-width: 380px) {
+  .introHeader .logo {
+    font-size: 21px;
+    gap: 4px;
+  }
+  .introHeader .logo img {
+    width: 29px;
+  }
+  .introHeader .bar .soft {
+    padding-inline: 7px;
+  }
+  .introHeader .bar {
+    gap: 6px;
+  }
+  .introHeader button {
+    font-size: 12px;
+  }
+}
+
+.sampleSpread[aria-disabled="true"] {
+  cursor: default;
+  color: var(--ink);
+}
+.grid button small {
+  max-width: calc(100% - 14px);
+  white-space: normal;
+}

@@ -225,8 +225,8 @@ export function captions(e: EventData) {
     Family: "🤍",
   };
   return [
-    e.title + " " + (emoji[e.tag] || "✨") + "\n\n📍 " + place,
-    "A few favourites from " + e.city + " 🤍\n" + stamp,
+    e.title + " " + (emoji[e.tag] || "✨") + (place ? "\n\n📍 " + place : ""),
+    "A few favourites from " + (e.city || e.title) + " 🤍\n" + stamp,
     "One for the camera roll. 📸\n\n" + e.title + " · " + stamp,
   ];
 }
@@ -239,9 +239,9 @@ export function fieldText(field: Piece["field"], e: EventData) {
     case "title":
       return e.title;
     case "place":
-      return e.city.toUpperCase() + "   /   " + e.country.toUpperCase();
+      return [e.city, e.country].filter(Boolean).join("   /   ").toUpperCase();
     case "city":
-      return e.city.toUpperCase() + "   /   " + dates;
+      return [e.city.toUpperCase(), dates].filter(Boolean).join("   /   ");
     default:
       return "";
   }

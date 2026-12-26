@@ -21,8 +21,8 @@ try {
   await p.locator(".grid button").nth(1).click();
   await click("Favourite");
   await get("Favourite cover").waitFor();
-  await click("Exclude");
-  await get("Include").waitFor();
+  await click("Hide from my book");
+  await get("Show in my book").waitFor();
   await click("Close");
   const gallery = () =>
     p
@@ -81,7 +81,7 @@ try {
   guest.setDefaultTimeout(5000);
   await guest.goto(url);
   await guest.getByLabel("Display name").fill("Alice");
-  await guest.getByLabel("Event PIN").fill("2468");
+  await guest.getByLabel("Passcode").fill("2468");
   await guest.getByText("Continue as guest").click();
   await guest.locator("input[type=file]").setInputFiles("public/photos/0.jpg");
   await guest.getByText("Add photo", { exact: true }).click();
@@ -94,8 +94,11 @@ try {
   await p.getByText(/5 \/ 120 photos/).waitFor();
   await click("Your events");
   await click("New event");
-  await p.getByLabel("Event title").fill("A birthday");
-  await p.getByPlaceholder("Search cities or enter your own").fill("London");
+  await p.getByLabel("Event name").fill("A birthday");
+  await p.getByText("Add a rough area for your map (optional)").click();
+  await p
+    .getByPlaceholder("Town, city, or rough area (optional)")
+    .fill("London");
   await click("Create event");
   await get("A birthday").waitFor();
   await p.setViewportSize({ width: 390, height: 844 });

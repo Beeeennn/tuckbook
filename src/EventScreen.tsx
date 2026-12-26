@@ -16,6 +16,7 @@ import qrcode from "qrcode-generator";
 import { useMemo } from "react";
 import { useState, useRef } from "react";
 import {
+  mapped,
   type EventData,
   type Action,
   type View,
@@ -30,7 +31,16 @@ import { Upload, type Send, type useQueue } from "./Upload";
 import { Scrapbook } from "./Scrapbook";
 import { Post } from "./Post";
 import { Projects } from "./Projects";
+function PrivateHint() {
+  return (
+    <small className="privateHint">
+      <I n="lock" s={14} />
+      Only you can see this—not even the event host.
+    </small>
+  );
+}
 export function EventScreen({
+  inviteOnOpen,
   e,
   data,
   send,
@@ -38,6 +48,7 @@ export function EventScreen({
   edit,
   queue,
 }: {
+  inviteOnOpen?: boolean;
   e: EventData;
   data: View;
   send: Send;
@@ -50,7 +61,7 @@ export function EventScreen({
   const eventCode = e.joinCode?.replace(/^(\d{4})(\d{4})$/, "$1 $2");
   const frozen = !!e.snapshotAt;
   const [tab, page] = useState("Explore"),
-    [modal, show] = useState(""),
+    [modal, show] = useState(inviteOnOpen ? "Invite friends" : ""),
     [photoId, select] = useState(""),
     [role, invite] = useState(0),
     [slides, slide] = useState(false);
@@ -190,26 +201,26 @@ export function EventScreen({
               </button>
             </div>
             <small>
-              Friends can enter this code on their home screen to join as
-              contributors.
+              People who sign in with this code can add and view photos.
             </small>
           </div>
         )}
         <div className="eventInfo">
           {frozen && (
             <strong className="frozen">
-              Private snapshot &middot; Frozen on{" "}
+              Frozen copy &middot; Saved on{" "}
               {new Date(e.snapshotAt!).toLocaleDateString()}
             </strong>
           )}
           <h1>{e.title}</h1>
-          {cloud && <MiniMap point={e} />}
+          {cloud && mapped(e) && <MiniMap point={e} />}
           <p>
             {e.venue && e.venue + " · "}
             {[e.address, e.city, e.postcode, e.country]
               .filter(Boolean)
               .join(", ")}
-            　·　{date(e)}
+            {(e.city || e.country || e.address) && " · "}
+            {date(e)}
           </p>
         </div>
       </div>
@@ -228,16 +239,24 @@ export function EventScreen({
                 }
               }}
             >
-              {saving ? "Saving..." : "Save private snapshot"}
+              {saving ? "Saving..." : "Save frozen copy"}
             </button>
           )}
           <BulkDownload event={e} hd={hd} />
+          {!frozen && canCreatePrivateSnapshot(e, data.user) && (
+            <small>A frozen copy stays safe if photos are removed.</small>
+          )}
         </div>
       )}
       {!frozen && (
         <div className="row wrap">
           <div className="bar">
-            <button className="link" onClick={() => show("Members")}>
+            <button
+              className="link"
+              aria-label={"People in this event, " + e.members.length}
+              title="People in this event"
+              onClick={() => show("People in this event")}
+            >
               <I n="people" />
               {e.members.length}
             </button>
@@ -283,6 +302,7 @@ export function EventScreen({
         )}
       </nav>
 
+      {tab !== "Explore" && <PrivateHint />}
       {tab === "Explore" ? (
         <div className={slides ? "slides" : "grid"}>
           {!pics.length && <p>No photos yet.</p>}
@@ -290,7 +310,7 @@ export function EventScreen({
             <button key={q.id} onClick={() => select(q.id)}>
               <PhotoImage src={slides ? q.url : q.thumb} />
               {b.fav === q.id && <b>♥</b>}
-              {b.excluded.includes(q.id) && <small>Excluded</small>}
+              {b.excluded.includes(q.id) && <small>Hidden from my book</small>}
             </button>
           ))}
         </div>
@@ -323,6 +343,7 @@ export function EventScreen({
           title={index + 1 + " / " + pics.length}
           close={() => select("")}
         >
+          <PrivateHint />
           <div className="lightbox">
             <Btn
               n="left"
@@ -363,7 +384,7 @@ export function EventScreen({
                 })
               }
             >
-              {excluded ? "Include" : "Exclude"}
+              {excluded ? "Show in my book" : "Hide from my book"}
             </button>
             <button className="soft" onClick={download}>
               <I n="download" />
@@ -374,7 +395,7 @@ export function EventScreen({
             <div className="bar wrap">
               <small>
                 {e.members.find((x) => x.id === p.owner)?.name ||
-                  "Former member"}
+                  "Former participant"}
               </small>
               {(host || p.owner === me) && (
                 <button
@@ -382,7 +403,7 @@ export function EventScreen({
                     if (
                       confirm(
                         cloud
-                          ? "Remove this photo from the live event? Existing private snapshots will keep their copy."
+                          ? "Remove this photo from the live event? Existing frozen copies will keep this photo."
                           : "Delete for everyone?",
                       )
                     )
@@ -447,8 +468,13 @@ export function EventScreen({
           )}
           {modal === "Invite friends" && (
             <>
+              <small>
+                Invite-only—there’s no public feed, no automatic posting, and
+                nothing leaves this event unless you choose to export or share
+                it.
+              </small>
               <div className="choices">
-                {["Contributor", "Viewer"].map((r, i) => (
+                {["Upload link & QR", "View-only link"].map((r, i) => (
                   <button
                     key={r}
                     className={role === i ? "primary" : "soft"}
@@ -458,6 +484,19 @@ export function EventScreen({
                   </button>
                 ))}
               </div>
+              {role === 1 && (
+                <small>
+                  Look-only access for signed-in viewers—no uploading.
+                </small>
+              )}
+              {cloud && eventCode && role === 0 && (
+                <div className="planSummary">
+                  <strong>{eventCode}</strong>
+                  <small>
+                    People who sign in with this code can add and view photos.
+                  </small>
+                </div>
+              )}
               {cloud && role === 0 && (
                 <>
                   <button
@@ -484,7 +523,7 @@ export function EventScreen({
                   <small>
                     {e.invitePaused
                       ? "Guest uploads are paused."
-                      : "Anyone with this link can upload. Share it privately."}
+                      : "Anyone with this link can add photos (no sign-in needed)."}
                   </small>
                 </>
               )}
@@ -503,12 +542,12 @@ export function EventScreen({
                   )}
                   {(!cloud || role === 1) && (
                     <>
-                      <small>Event PIN</small>
+                      <small>Passcode</small>
                       {e.pin ? (
                         <h1>{e.pin}</h1>
                       ) : (
                         <p>
-                          The PIN is only shown in the tab that created it.
+                          The passcode is only shown in the tab that created it.
                           Regenerate it here if you need a new one.
                         </p>
                       )}
@@ -528,7 +567,7 @@ export function EventScreen({
                           ` on ${appName} ` +
                           url +
                           (e.pin && (!cloud || role === 1)
-                            ? " · PIN " + e.pin
+                            ? " · Passcode " + e.pin
                             : ""),
                       )
                     }
@@ -541,7 +580,7 @@ export function EventScreen({
                   </a>
                 </>
               )}
-              {(cloud && role === 0 ? ["link"] : ["link", "PIN"]).map(
+              {(cloud && role === 0 ? ["link"] : ["link", "Passcode"]).map(
                 (s, i) => (
                   <button
                     className="soft"
@@ -557,12 +596,15 @@ export function EventScreen({
               )}
             </>
           )}
-          {modal === "Members" && members}
+          {modal === "People in this event" && members}
           {modal === "Manage event" && (
             <>
               <small>
-                {e.tag} · {e.mode === "overall" ? "Shared" : "Per person"} ·
-                Expires {e.expires}
+                {e.tag} ·{" "}
+                {e.mode === "overall"
+                  ? "First come, first served"
+                  : "Share evenly"}{" "}
+                · Expires {e.expires}
               </small>
               {cloud && e.planTier && (
                 <small>

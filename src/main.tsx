@@ -9,6 +9,8 @@ import {
   identity,
   queueOwner,
   resumeClaim,
+  resumingInvite,
+  takeIntroInvite,
   remember,
   takeEvent,
   validateCloud,
@@ -19,6 +21,7 @@ import { useEffect, useLayoutEffect, useState, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
   type Action,
+  mapped,
   type View,
   type EventData,
   cover,
@@ -40,6 +43,7 @@ import {
 } from "./DateRange";
 import { post } from "./native";
 import type { Theme } from "./Forms";
+import { Onboarding, FirstAlbum, introKey } from "./Onboarding";
 import "./style.css";
 import "./themes.css";
 const params = new URLSearchParams(location.search);
@@ -60,6 +64,18 @@ const mapSizeKey = "tuckbook:mapPhotoSize:" + account;
 const themeKey = "spoolbox:appearance:" + account;
 import type { Reply } from "./demo";
 function App() {
+  const [intro, setIntro] = useState<"welcome" | "empty" | "sample" | null>(
+    () =>
+      cloud && !code && !viewer && !identity() && !resumingInvite()
+        ? localStorage.getItem(introKey)
+          ? "empty"
+          : "welcome"
+        : null,
+  );
+  const [browse, setBrowse] = useState(false);
+  const [reveal, setReveal] = useState("");
+  const [mapEdit, setMapEdit] = useState("");
+
   const [mapPhotoSize, setMapPhotoSize] = useState(() => {
     const saved = Number(localStorage.getItem(mapSizeKey));
     return saved >= 70 && saved <= 150 ? saved : 100;
@@ -89,6 +105,7 @@ function App() {
     u = data?.user,
     g = response.guest,
     close = () => {
+      setMapEdit("");
       drop(undefined);
       show("");
     };
@@ -106,7 +123,26 @@ function App() {
         result.version >= version.current &&
         ("data" in result || "guest" in result)
       ) {
-        if (cloud && result.data && !version.current) open(takeEvent());
+        if (
+          !cloud &&
+          result.data &&
+          !version.current &&
+          !result.data.events.length &&
+          !params.has("join") &&
+          !localStorage.getItem(introKey)
+        )
+          setIntro("welcome");
+        if (cloud && result.data && !version.current) {
+          const id = takeEvent();
+          open(id);
+          if (takeIntroInvite(id)) setReveal(id);
+          if (
+            !viewer &&
+            !result.data.events.length &&
+            !localStorage.getItem(introKey)
+          )
+            setIntro("welcome");
+        }
         version.current = result.version;
         lastReadDay.current = today;
         set(result);
@@ -148,6 +184,7 @@ function App() {
     token,
   );
   useEffect(() => {
+    if (cloud && !code && !account) return;
     let reading = false;
     async function refresh() {
       if (reading || document.hidden) return;
@@ -221,6 +258,50 @@ function App() {
       {error}
     </div>
   );
+  if (intro)
+    return (
+      <Onboarding
+        initial={intro}
+        saveDemo={
+          cloud
+            ? undefined
+            : async (details, photos) => {
+                const result = await api({
+                  actor,
+                  action: { type: "create", details, value: "free" },
+                });
+                const created = result.data?.events[0];
+                if (result.error || !created)
+                  throw Error(
+                    result.error || "Could not save this demo album.",
+                  );
+                set(result);
+                version.current = result.version;
+                for (const photo of photos) await queue.put(created.id, photo);
+                open(created.id);
+                setReveal(created.id);
+                setIntro(null);
+              }
+        }
+        exit={data ? () => setIntro(null) : undefined}
+        create={
+          data
+            ? () => {
+                setIntro(null);
+                show("new");
+              }
+            : undefined
+        }
+        join={
+          data
+            ? () => {
+                setIntro(null);
+                show(cloud ? "Event code" : "Join event");
+              }
+            : undefined
+        }
+      />
+    );
   if (cloud && !code && !data) {
     try {
       validateCloud();
@@ -255,7 +336,14 @@ function App() {
           <div className="panel">
             {g ? (
               <>
-                <h1>{g.title}</h1>
+                <h1>
+                  {cloud
+                    ? (g.hostName || "Your host") +
+                      ' invited you to "' +
+                      g.title +
+                      '"'
+                    : g.title}
+                </h1>
                 <p>
                   {g.members[0].name} ·{" "}
                   {g.closed
@@ -264,8 +352,8 @@ function App() {
                 </p>
                 {cloud && (
                   <small>
-                    Members can keep photos in private snapshots even after you
-                    remove them here.
+                    People invited to this event can keep frozen copies even
+                    after you remove photos here.
                   </small>
                 )}
                 <Upload e={g} actor={g.members[0].id} queue={queue} />
@@ -340,7 +428,7 @@ function App() {
                           onClick={() => {
                             if (
                               confirm(
-                                "Remove your photo from the live event? Existing private snapshots will keep their copy.",
+                                "Remove your photo from the live event? Existing frozen copies will keep this photo.",
                               )
                             )
                               void send({
@@ -365,7 +453,7 @@ function App() {
                           disabled={queue.pending.length > 0}
                           onClick={() => resumeClaim(g.id)}
                         >
-                          Sign in &amp; claim photos
+                          Verify your email to claim your photos
                         </button>
                       </>
                     )}
@@ -431,7 +519,7 @@ function App() {
                   <input name="name" required />
                 </label>
                 <label>
-                  Event PIN
+                  Passcode
                   <input
                     required
                     name="pin"
@@ -440,7 +528,7 @@ function App() {
                   />
                 </label>
                 <button className="primary">Continue as guest</button>
-                <a href={joinLink}>Open in app as a member or viewer</a>
+                <a href={joinLink}>Open in app to join or view</a>
               </form>
             )}
           </div>
@@ -464,6 +552,8 @@ function App() {
         {toast}
       </main>
     );
+  const firstAlbum =
+    !browse && !data.events.length && !viewer && !params.has("join");
   const current = data.events.find((e) => e.id === event);
   const live = data.events.filter((e) => !e.snapshotAt);
   const snapshots = data.events.filter((e) => e.snapshotAt);
@@ -475,6 +565,7 @@ function App() {
       </button>
       <button
         className="snapshotTag"
+        title="Stays safe if photos are removed"
         aria-pressed={saved}
         onClick={() => {
           showSaved(!saved);
@@ -484,7 +575,7 @@ function App() {
         }}
       >
         <I n={saved ? "map" : "camera"} s={17} />
-        <span>{saved ? "Your events" : "Saved Snapshots"}</span>
+        <span>{saved ? "Your events" : "Frozen copy"}</span>
         <b>{saved ? live.length : snapshots.length}</b>
       </button>
     </div>
@@ -537,9 +628,9 @@ function App() {
     <>
       {saved && !snapshots.length ? (
         <div className="empty">
-          <h2>Saved Snapshots</h2>
+          <h2>Frozen copy</h2>
           <p>
-            Use Save private snapshot in an event to keep a frozen copy here.
+            Save a frozen copy in an event. It stays safe if photos are removed.
           </p>
         </div>
       ) : (
@@ -576,36 +667,73 @@ function App() {
           </div>
         )
       )}
-      {events.map((e) => (
-        <button className="card" key={e.id} onClick={() => open(e.id)}>
-          {cover(e) ? (
-            <PhotoImage src={cover(e)?.thumb} />
-          ) : (
-            <div className="placeholder">
-              <I n="photo" />
-            </div>
-          )}
-          <div>
-            <strong>{e.title}</strong>
-            {e.snapshotAt && <small>Private &middot; Frozen copy</small>}
-            <small>
-              <I n="pin" s={list ? 14 : 12} />
-              {e.city}, {e.country}
-            </small>
-            <small>
-              {rangeLabel({ from: e.date, to: e.end || e.date })}
-              {list && (
-                <>
-                  <em /> <I n="photo" s={14} />
-                  {e.total}
-                </>
+      {events.map((e) => {
+        const canPlace =
+          !mapped(e) &&
+          !e.snapshotAt &&
+          e.members.some((m) => m.id === u.id && m.role === "host");
+        const content = (
+          <>
+            {cover(e) ? (
+              <PhotoImage src={cover(e)?.thumb} />
+            ) : (
+              <div className="placeholder">
+                <I n="photo" />
+              </div>
+            )}
+            <div>
+              <strong>
+                {canPlace ? (
+                  <button className="openPinless" onClick={() => open(e.id)}>
+                    {e.title}
+                  </button>
+                ) : (
+                  e.title
+                )}
+              </strong>
+              {e.snapshotAt && <small>Private &middot; Frozen copy</small>}
+              {canPlace ? (
+                <button
+                  className="link addMarker"
+                  onClick={() => {
+                    setMapEdit(e.id);
+                    show("edit");
+                  }}
+                >
+                  <I n="pin" s={13} />
+                  Add to map
+                </button>
+              ) : (
+                <small>
+                  {mapped(e) && <I n="pin" s={list ? 14 : 12} />}
+                  {[e.city, e.country].filter(Boolean).join(", ") ||
+                    "No map marker"}
+                </small>
               )}
-            </small>
-          </div>
-          {list && cloud && <MiniMap point={e} />}
-          {list && <I n="right" s={16} />}
-        </button>
-      ))}
+              <small>
+                {rangeLabel({ from: e.date, to: e.end || e.date })}
+                {list && (
+                  <>
+                    <em /> <I n="photo" s={14} />
+                    {e.total}
+                  </>
+                )}
+              </small>
+            </div>
+            {list && cloud && mapped(e) && <MiniMap point={e} />}
+            {list && <I n="right" s={16} />}
+          </>
+        );
+        return canPlace ? (
+          <article className="card pinless" key={e.id}>
+            {content}
+          </article>
+        ) : (
+          <button className="card" key={e.id} onClick={() => open(e.id)}>
+            {content}
+          </button>
+        );
+      })}
     </>
   );
   const create = (
@@ -624,7 +752,7 @@ function App() {
         <button onClick={() => open("")}>
           <Logo />
         </button>
-        {!current && !library && (
+        {!current && !library && !firstAlbum && (
           <div className="homeTools">
             {toggle}
             <button
@@ -678,20 +806,35 @@ function App() {
       ) : current ? (
         <EventScreen
           key={current.id}
+          inviteOnOpen={reveal === current.id}
           e={current}
           data={data}
           send={send}
-          back={() => open("")}
+          back={() => {
+            setReveal("");
+            open("");
+          }}
           edit={() => show("edit")}
           queue={queue}
         />
+      ) : firstAlbum ? (
+        <main className="intro">
+          <FirstAlbum
+            start={() => show("new")}
+            look={() => setIntro("sample")}
+            join={() => show(cloud ? "Event code" : "Join event")}
+          />
+          <button className="link" onClick={() => setBrowse(true)}>
+            Explore map
+          </button>
+        </main>
       ) : (
         <div className={list ? "home list" : "home"}>
           {list ? (
             <aside>
               <div className="asideTitle">
                 <h1>
-                  {saved ? "Saved Snapshots" : "Your events"}{" "}
+                  {saved ? "Frozen copy" : "Your events"}{" "}
                   <small>{events.length}</small>
                 </h1>
                 <Btn
@@ -716,7 +859,7 @@ function App() {
             <>
               <World
                 key={range.from + "/" + range.to}
-                events={events}
+                events={events.filter(mapped)}
                 open={open}
                 plain={u.plainPins}
                 photoScale={mapPhotoSize / 100}
@@ -724,7 +867,7 @@ function App() {
                   cloud
                     ? (lat, lng) => {
                         drop([lat, lng]);
-                        show("Create event here?");
+                        show("Start an event in this area?");
                       }
                     : undefined
                 }
@@ -759,7 +902,12 @@ function App() {
       )}
       {["new", "edit", "past"].includes(modal) && (
         <Editor
-          d={modal === "edit" ? current : undefined}
+          addArea={!!mapEdit}
+          d={
+            modal === "edit"
+              ? data.events.find((e) => e.id === mapEdit) || current
+              : undefined
+          }
           initialPoint={dropped}
           data={data}
           send={async (a) => {
@@ -782,6 +930,10 @@ function App() {
       )}
       {modal === "Settings" && (
         <Settings
+          replay={() => {
+            close();
+            setIntro("welcome");
+          }}
           theme={theme}
           changeTheme={changeTheme}
           themePending={!!pendingTheme}
@@ -858,11 +1010,21 @@ function App() {
           </button>
         </Modal>
       )}
-      {modal === "Create event here?" && dropped && (
+      {modal === "Start an event in this area?" && dropped && (
         <Modal title={modal} close={close}>
+          <p>You can move this marker or skip it entirely.</p>
           <MiniMap point={{ lat: dropped[0], lng: dropped[1] }} />
           <button className="primary" onClick={() => show("new")}>
-            Create event here
+            Start event
+          </button>
+          <button
+            className="link"
+            onClick={() => {
+              drop(undefined);
+              show("new");
+            }}
+          >
+            Skip map marker
           </button>
           <button className="soft" onClick={close}>
             Cancel
@@ -905,7 +1067,7 @@ function App() {
               />
             </label>
             <small>
-              Join as a contributor with the eight digits shared by your host.
+              People who sign in with this code can add and view photos.
             </small>
             <button className="primary">Join event</button>
           </form>
@@ -944,7 +1106,7 @@ function App() {
               <input name="link" defaultValue={join || ""} required />
             </label>
             <label>
-              PIN
+              Passcode
               <input name="pin" required pattern="[0-9]{4}" />
             </label>
             <button className="primary">Join</button>

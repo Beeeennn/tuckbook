@@ -10,7 +10,7 @@ export function placeAt(lat: number, lng: number) {
   // stays unchanged, even if the nearest named place is some distance away.
   const k = Math.cos((lat * Math.PI) / 180);
   let distance = Infinity,
-    city = "Dropped pin",
+    city = "Map marker",
     country = "Unspecified";
   for (const [name, region, y, x] of locations) {
     const dx = Math.min(Math.abs(lng - x), 360 - Math.abs(lng - x));
@@ -22,20 +22,31 @@ export function placeAt(lat: number, lng: number) {
     }
   }
   if (distance > 4)
-    return { lat, lng, city: "Dropped pin", country: "Unspecified" };
+    return { lat, lng, city: "Map marker", country: "Unspecified" };
   return { lat, lng, city: distance > 0.0025 ? "Near " + city : city, country };
 }
 
+export function AreaHelp() {
+  return (
+    <small>
+      Only used to place this event on the map and show a rough area label. It
+      doesn’t need to be exact. Only people invited to this event can see it.
+    </small>
+  );
+}
 export function LocationPicker({
+  initialLabel,
   value,
   onChange,
 }: {
+  initialLabel?: string;
   value?: Place;
   onChange: (p: Place) => void;
 }) {
   const [postcode, setPostcode] = useState(value?.postcode || "");
-  const [address, setAddress] = useState(value?.address || "");
-  const [map, setMap] = useState(!value);
+  const [address, setAddress] = useState(value?.address ?? initialLabel ?? "");
+  const [map, setMap] = useState(false);
+  const [nearby, center] = useState<[number, number]>();
   const [status, info] = useState("");
   const request = useRef(0);
   function pick(
@@ -65,11 +76,15 @@ export function LocationPicker({
     try {
       navigator.geolocation.getCurrentPosition(
         ({ coords }) => {
-          if (id === request.current)
-            pick(placeAt(coords.latitude, coords.longitude));
+          if (id === request.current) {
+            center([coords.latitude, coords.longitude]);
+            info(
+              "Move the map to choose a rough area, then select Use this area.",
+            );
+          }
         },
         fail,
-        { timeout: 12000, enableHighAccuracy: true },
+        { timeout: 12000, enableHighAccuracy: false },
       );
     } catch {
       fail();
@@ -80,7 +95,21 @@ export function LocationPicker({
     (postcode !== (value.postcode || "") || address !== (value.address || ""));
   return (
     <div className="locationPicker">
-      <b>Event location</b>
+      <label>
+        Rough area
+        <input
+          name="roughArea"
+          maxLength={180}
+          value={address}
+          placeholder="Town, city, or rough area (optional)"
+          onChange={(e) => {
+            request.current++;
+            info("");
+            setAddress(e.target.value);
+          }}
+        />
+      </label>
+      <AreaHelp />
       {value && !map && (
         <>
           <MiniMap point={value} />
@@ -88,9 +117,11 @@ export function LocationPicker({
         </>
       )}
       <div className="choices">
-        <button className="soft" type="button" onClick={locate}>
-          Use my location
-        </button>
+        {map && (
+          <button className="soft" type="button" onClick={locate}>
+            Center map near me
+          </button>
+        )}
         <button
           className="soft"
           type="button"
@@ -100,17 +131,18 @@ export function LocationPicker({
             setMap(!map);
           }}
         >
-          {map ? "Hide map" : value ? "Adjust pin" : "Choose on map"}
+          {map ? "Hide map" : value ? "Adjust map marker" : "Choose on map"}
         </button>
       </div>
       {status && <small role="status">{status}</small>}
       {map && (
         <>
-          <small>Pan and zoom until the pin is in the right place.</small>
+          <small>Pan and zoom until the marker is in the right place.</small>
           <div className="picker">
             <World
               events={[]}
-              centre={value ? [value.lat, value.lng] : undefined}
+              key={nearby?.join(",")}
+              centre={nearby ?? (value ? [value.lat, value.lng] : undefined)}
               open={() => {}}
               choose={(a, b) => pick(placeAt(a, b))}
             />
@@ -131,19 +163,6 @@ export function LocationPicker({
           }}
         />
       </label>
-      <label>
-        Street address or place (optional)
-        <input
-          maxLength={180}
-          value={address}
-          placeholder="Street, venue or country"
-          onChange={(e) => {
-            request.current++;
-            info("");
-            setAddress(e.target.value);
-          }}
-        />
-      </label>
       <AddressLookup
         query={[address.trim(), postcode.trim()].filter(Boolean).join(", ")}
         onPick={(match) => {
@@ -159,12 +178,14 @@ export function LocationPicker({
           );
         }}
       />
+      {!value && address.trim() && (
+        <small>Select a result for a map marker, or keep just the label.</small>
+      )}
       {dirty && (
         <small role="status">
-          Choose a search result to replace the saved pin and address.
+          Choose a search result to replace the saved marker and address.
         </small>
       )}
-      <small>Members can see the selected pin and address.</small>
     </div>
   );
 }

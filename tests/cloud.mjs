@@ -46,7 +46,9 @@ let guestToken,
   guestRegistered = false,
   attempts = 0;
 const jpeg = readFileSync("public/photos/0.jpg");
-async function profile(who, email) {
+async function profile(who, email, onboarding = false) {
+  let details,
+    verified = false;
   const context = await browser.newContext({
     viewport: { width: 390, height: 844 },
   });
@@ -54,7 +56,7 @@ async function profile(who, email) {
   page.setDefaultTimeout(8000);
   page.on("pageerror", (e) => errors.push(e.message));
   let dark = false,
-    registered = who === userId,
+    registered = !onboarding && who === userId,
     issued = false;
   const separate = who === "second-guest";
   await context.route("**/*", async (route) => {
@@ -70,6 +72,11 @@ async function profile(who, email) {
       route.fulfill({ json: body, headers, status });
     try {
       if (url.origin === app) {
+        if (/^\/photos\/\d+\.jpg$/.test(path))
+          return route.fulfill({
+            body: readFileSync("public" + path),
+            contentType: "image/jpeg",
+          });
         if (path === "/icon.svg")
           return route.fulfill({
             body: readFileSync("public/icon.svg"),
@@ -103,7 +110,8 @@ async function profile(who, email) {
         if (req.method() === "PUT") {
           assert.equal(h["if-none-match"], "*");
           assert.equal(h["content-type"], "image/jpeg");
-          if (path === "/thumb" && attempts === 1) return json({}, 503);
+          if (!onboarding && path === "/thumb" && attempts === 1)
+            return json({}, 503);
           const exists = uploads.has(path);
           uploads.add(path);
           return json({}, exists ? 412 : 200);
@@ -143,6 +151,7 @@ async function profile(who, email) {
       if (path === "/auth/v1/verify") {
         assert.equal(data.type, "email");
         assert.equal(data.token, "012345");
+        verified = true;
         return json({
           user: { id: who, email },
           access_token: who,
@@ -187,6 +196,7 @@ async function profile(who, email) {
                     end: "",
                     lat: 51,
                     lng: 0,
+                    ...details,
                     passes: 0,
                     mode: "person",
                     closed: false,
@@ -299,11 +309,20 @@ async function profile(who, email) {
         if (data.command.type === "create") {
           assert.equal(data.command.details.tag, "General");
           assert.equal(data.command.details.mode, "person");
-          assert.equal(data.command.details.lat, 51.5);
+          if (onboarding) {
+            assert(registered && verified);
+            assert.equal(data.command.value, "free");
+            assert.equal(data.command.details.lat, null);
+            assert.equal(data.command.details.lng, null);
+            assert.equal(data.command.details.title, "First adventure");
+            assert(data.command.introId);
+            assert(!created);
+            details = data.command.details;
+          } else assert.equal(data.command.details.lat, 51.5);
           created = true;
           pin = data.command.pin;
           assert.match(pin, /^\d{4}$/);
-          assert.equal(data.command.countryCode, "GB");
+          assert.equal(data.command.countryCode, onboarding ? "ZZ" : "GB");
           return json({ eventId, pinVersion });
         }
         if (data.command.type === "claim") {
@@ -328,7 +347,10 @@ async function profile(who, email) {
         assert.equal(h.authorization, "Bearer " + who);
         return json({ url: "https://storage.test/get" });
       }
-      assert(!h.authorization);
+      if (onboarding) {
+        assert.equal(h.authorization, "Bearer " + who);
+        assert(created && verified);
+      } else assert(!h.authorization);
       if (data.action === "preview") {
         if (rosterFull) return json({ error: "full" }, 409);
         assert.equal(data.inviteCode, links[0]);
@@ -337,6 +359,7 @@ async function profile(who, email) {
           guest: {
             id: eventId,
             title: "Cloud trip",
+            hostName: "Ben",
             planTier: "free",
             photoLimit: 30,
             mode: "person",
@@ -378,6 +401,7 @@ async function profile(who, email) {
               : [],
             id: eventId,
             title: "Cloud trip",
+            hostName: "Ben",
             planTier: "free",
             photoLimit: 30,
             mode: "person",
@@ -422,15 +446,103 @@ async function profile(who, email) {
 }
 
 try {
+  mkdirSync(".local", { recursive: true });
+  const intro = await profile(userId, "ben@example.test", true);
+  const first = intro.page;
+  const tap = (name) =>
+    first.getByRole("button", { name, exact: true }).click();
+  const requests = [];
+  first.on("request", (req) => {
+    if (!req.url().startsWith(app) && req.url().startsWith("https:"))
+      requests.push(req.url());
+  });
+  await first.goto(app);
+  await tap("Start a free album");
+  await first.getByLabel("Event name").fill("First adventure");
+  await tap("Next");
+  await first
+    .locator(".spotTarget input[type=file]")
+    .setInputFiles("public/photos/9.jpg");
+  await tap("Preview with my photos");
+  await tap("My scrapbook");
+  await first.getByText(/unlocks when you save/).waitFor();
+  await first.screenshot({ path: ".local/intro4.png" });
+  await tap("Next");
+  await tap("Enter your email to save & share this event");
+  assert.deepEqual(requests, []);
+  await intro.login();
+  assert.equal(await first.getByLabel("Group name").inputValue(), "ben");
+  assert(!created && !writes.length);
+  await first.getByRole("checkbox").check();
+  await tap("Save name");
+  await first.getByAltText("Scan invitation QR code").waitFor();
+  await first.locator("dialog").getByText("0123 4567").waitFor();
+  await tap("Close");
+  await first.getByText(/1 \/ 30 photos/).waitFor();
+  assert.equal(writes.length, 1);
+  await tap("Your events");
+  await first.getByRole("button", { name: "Add to map" }).waitFor();
+  assert.equal(await first.locator(".marker").count(), 0);
+  await first.context().close();
+  assert.deepEqual(errors, []);
+  created = false;
+  guestRegistered = false;
+  count = 0;
+  attempts = 0;
+  uploads.clear();
+  writes.length = 0;
   const { page: p, login } = await profile(userId, "tester@example.test");
   const click = (name) => p.getByRole("button", { name, exact: true }).click();
   mkdirSync(".local", { recursive: true });
   await p.goto(app);
   await p.getByRole("button", { name: "Sign in", exact: true }).waitFor();
+  await p.getByText(/Hi, I.m Ben/).waitFor();
+  await p
+    .locator(".sampleLeaf img")
+    .first()
+    .evaluate((img) => img.decode());
+  await p.screenshot({ path: ".local/welcome.png" });
+  await click("Have a code?");
+  await p.getByLabel("Event code", { exact: true }).fill("0123 4567");
+  await click("Sign in to join");
+  await p.getByLabel("Email address").waitFor();
+  await click("Back");
+  await click("Back");
+  await click("Turn scrapbook page");
+  await p.getByText("Page 2 of 3").waitFor();
+  await click("Start a free album");
+  await p.getByText("1 of 5").waitFor();
+  await p.screenshot({ path: ".local/intro1.png" });
+  await p.keyboard.press("Shift+Tab");
+  assert.equal(
+    await p.evaluate(() => document.activeElement.textContent),
+    "Skip tutorial",
+  );
+  await p.keyboard.press("Escape");
+  await p.getByRole("button", { name: "Start your first album" }).waitFor();
+  await p.reload();
+  await click("Look at a sample trip");
+  await click("Start a free album");
+  await click("Try a demo trip");
+  assert.equal(await p.locator(".introGrid img").count(), 6);
+  await click("Preview with sample photos");
+  await click("My scrapbook");
+  await p.getByText(/unlocks when you save/).waitFor();
+  assert.equal(await p.locator(".spotTarget canvas,.spotTarget a").count(), 0);
+  await click("Next");
+  await click("Keep exploring without saving");
+  await p.getByRole("status").waitFor();
+  await click("Back");
+  assert(!created && !writes.length && !eventOtps);
+  await p.evaluate(() => localStorage.removeItem("spoolbox:intro:v1"));
+  await p.reload();
+  await click("Sign in");
   await p.getByText(/6-digit code/).waitFor();
   assert.equal((await p.locator(".logo").innerText()).trim(), "spoolbox");
   assert.equal(await p.locator("h1").innerText(), "Sign in to spoolbox");
   await login();
+  await click("Skip tutorial");
+  await click("Explore map");
   await p.getByText("Join with event code", { exact: true }).waitFor();
   await p.screenshot({ path: ".local/ux-home.png" });
   for (const [mode, width] of [
@@ -484,11 +596,13 @@ try {
   await p.mouse.down();
   await p.waitForTimeout(750);
   await p.mouse.up();
-  await click("Create event here");
+  await click("Start event");
   await p.locator(".miniMap").waitFor();
   await click("Close");
   await click("New event");
-  await p.getByLabel("Event title").fill("Cloud trip");
+  await p.getByLabel("Event name").fill("Cloud trip");
+  await p.getByText("Add a rough area for your map (optional)").click();
+  await click("Choose on map");
   const chooser = p.locator(".picker .world");
   await chooser.scrollIntoViewIfNeeded();
   const pickerArea = await chooser.boundingBox();
@@ -500,21 +614,22 @@ try {
   await p.mouse.move(pickerArea.x + 121, pickerArea.y + 108, { steps: 5 });
   await p.mouse.up();
   assert.notEqual(await transform(), initialTransform);
-  await click("Use approximate pin");
+  await click("Use this area");
   await p.locator("dialog .miniMap").waitFor();
   assert.equal(await p.getByLabel("City", { exact: true }).count(), 0);
   assert.equal(await p.getByLabel("Latitude").count(), 0);
   assert.equal(await p.locator("select[name=mode]").isVisible(), false);
   await p.getByText("Advanced settings", { exact: true }).click();
   await p.getByText(/Helps organize/).waitFor();
-  await p.getByText(/maximum number of photos each guest/).waitFor();
+  await p.getByText(/sharing evenly gives/).waitFor();
   await p.evaluate(() =>
     Object.defineProperty(navigator, "geolocation", {
       configurable: true,
       value: { getCurrentPosition: (_, fail) => fail({ code: 1 }) },
     }),
   );
-  await click("Use my location");
+  await click("Adjust map marker");
+  await click("Center map near me");
   await p.getByText(/Location permission denied/).waitFor();
   await p.evaluate(() =>
     Object.defineProperty(navigator, "geolocation", {
@@ -525,10 +640,12 @@ try {
       },
     }),
   );
-  await click("Use my location");
+  await click("Center map near me");
+  await p.getByText(/Move the map to choose/).waitFor();
+  await click("Use this area");
   await p.locator(".miniMap").waitFor();
   await p.getByLabel("Postcode", { exact: true }).fill("SW1A 1AA");
-  await click("Find address or postcode");
+  await click("Find area");
   await p.locator(".addressOption").first().click();
   assert(!/51\.5|-0\.13/.test(await p.locator("dialog").innerText()));
   await p
@@ -551,13 +668,13 @@ try {
   assert.equal(link, app + "/e/" + links[0]);
   const qr = p.getByAltText("Scan invitation QR code");
   await qr.evaluate((img) => img.decode());
-  assert.equal(await p.getByText("Event PIN").count(), 0);
+  assert.equal(await p.getByText("Passcode").count(), 0);
   await click("Pause invite link");
   await click("Resume invite link");
   p.once("dialog", (d) => d.accept());
   await click("Regenerate event code");
-  await p.getByText("9876 5432").waitFor();
-  await click("Viewer");
+  await p.locator("dialog").getByText("9876 5432").waitFor();
+  await click("View-only link");
   const viewerLink = await p.locator("dialog input").inputValue();
   assert.equal(viewerLink, app + "/e/" + links[1] + "?viewer=1");
   await click("Close");
@@ -589,8 +706,9 @@ try {
   await g.reload();
   await g.getByRole("button", { name: "Sign in", exact: true }).waitFor();
   await g.getByText("Add photos", { exact: true }).waitFor();
+  await g.getByText('Ben invited you to "Cloud trip"').waitFor();
   await g.screenshot({ path: ".local/ux-guest.png" });
-  assert.equal(await g.getByLabel("Event PIN").count(), 0);
+  assert.equal(await g.getByLabel("Passcode").count(), 0);
   await g.locator("input[type=file]").setInputFiles("public/photos/8.jpg");
   await g.getByText("Add photo", { exact: true }).click();
   await g.getByText("Retry", { exact: true }).waitFor();
@@ -602,15 +720,15 @@ try {
   await g.getByText("TB-ABCD-2345").waitFor();
   await g.getByRole("button", { name: "Sign in", exact: true }).click();
   await other.login();
-  await g.getByLabel("Display name").fill("Guest");
+  await g.getByLabel("Group name").fill("Guest");
   await g.getByRole("checkbox").check();
-  await g.getByRole("button", { name: "Create profile" }).click();
+  await g.getByRole("button", { name: "Save name" }).click();
 
   await g.getByText(/1 \/ 30 photos/).waitFor();
   assert(guestRegistered && claimed);
   assert.equal(eventOtps, 1);
   await g.goto(viewerLink);
-  await g.getByLabel("PIN", { exact: true }).fill(pin);
+  await g.getByLabel("Passcode", { exact: true }).fill(pin);
   await g.getByRole("button", { name: "Join", exact: true }).click();
   await g.getByText(/1 \/ 30 photos/).waitFor();
 
@@ -639,14 +757,14 @@ try {
     .locator(".grid img[src]")
     .first()
     .evaluate((img) => img.decode());
-  await click("Save private snapshot");
-  await p.getByText(/Private snapshot.*Frozen/).waitFor();
+  await click("Save frozen copy");
+  await p.getByText(/Frozen copy.*Saved/).waitFor();
   assert.equal(await p.locator(".grid img").count(), 2);
   count = 0;
   await click("Your events");
-  await click("Saved Snapshots 1");
+  await click("Frozen copy 1");
   await p.locator(".card").first().click();
-  await p.getByText(/Private snapshot.*Frozen/).waitFor();
+  await p.getByText(/Frozen copy.*Saved/).waitFor();
   assert.equal(await p.locator(".grid img").count(), 2);
   delaySign = true;
   await click("Download all photos");
@@ -681,7 +799,7 @@ try {
   await p.reload();
   await click("Settings");
   assert.equal(await mapSize.inputValue(), "105");
-  await p.getByLabel("Have a guest claim code?").fill(crossDevice);
+  await p.getByLabel("Move uploads to your account").fill(crossDevice);
   await click("Claim photos");
   await p.locator("dialog").waitFor({ state: "detached" });
   assert(manual);
@@ -697,10 +815,11 @@ try {
   const free = await profile(userId, "free@example.test");
   const page = free.page;
   await page.goto(app);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await free.login();
   await page.locator(".card").first().click();
   await page.locator(".grid img").first().waitFor();
-  for (const name of ["Save private snapshot", "Download all photos"])
+  for (const name of ["Save frozen copy", "Download all photos"])
     assert.equal(
       await page.getByRole("button", { name, exact: true }).count(),
       0,

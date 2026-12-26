@@ -3,13 +3,14 @@ import { PhotoImage } from "./PhotoImage";
 import { groupPins, extent } from "../mobile/shared/mapGroups";
 import { native, post } from "./native";
 import { useState, useRef, useLayoutEffect } from "react";
-import { cover, type EventData } from "./domain";
+import { cover, type EventData, type Place } from "./domain";
 import { Btn, I, Modal, date } from "./ui";
 import { Atlas } from "./Atlas";
 export function pinImage(e: EventData) {
   return e.photos.find((p) => p.id === e.book.pinPhoto) ?? cover(e);
 }
 
+type MappedEvent = EventData & Place;
 type Camera = [number, number, number];
 type Point = [number, number];
 function zoomAt([dx, dy, k]: Camera, f: number, [px, py]: Point): Camera {
@@ -26,7 +27,7 @@ export function World({
   photoScale = 1,
   centre,
 }: {
-  events: EventData[];
+  events: MappedEvent[];
   open: (id: string) => void;
   createAt?: (lat: number, lng: number) => void;
   choose?: (lat: number, lng: number) => void;
@@ -45,7 +46,7 @@ export function World({
   const fingers = useRef(new Map<number, Point>());
   const [[w, h], size] = useState([900, 700]),
     [[dx, dy, k], set] = useState<Camera>([0, 0, 1]),
-    [pick, select] = useState<EventData[]>([]);
+    [pick, select] = useState<MappedEvent[]>([]);
   useLayoutEffect(() => {
     const node = el.current!;
     const ro = new ResizeObserver(([a]) =>
@@ -144,7 +145,7 @@ export function World({
   const width = compactPins || plain ? baseWidth : baseWidth * photoScale;
   const height = width * 1.06;
   const groups = groupPins(events, width / z, height / (z * 1.37));
-  const label = (group: EventData[]) =>
+  const label = (group: MappedEvent[]) =>
     group.every(
       (e) => e.city === group[0].city && e.country === group[0].country,
     )
@@ -319,7 +320,7 @@ export function World({
             )
           }
         >
-          Use approximate pin
+          Use this area
         </button>
       )}
       <div className="controls">
@@ -382,7 +383,7 @@ export function World({
               onClick={() => chooseCountry(!showCountry)}
             >
               {showCountry
-                ? "Back to this pin"
+                ? "Back to this marker"
                 : "All events in " + pick[0].country}
             </button>
           )}

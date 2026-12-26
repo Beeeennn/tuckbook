@@ -116,9 +116,11 @@ export function EventChooser({
               onChange={(ev) => place(ev.target.value)}
             >
               <option value="">All countries</option>
-              {[...new Set(events.map((e) => e.country))].sort().map((c) => (
-                <option key={c}>{c}</option>
-              ))}
+              {[...new Set(events.map((e) => e.country).filter(Boolean))]
+                .sort()
+                .map((c) => (
+                  <option key={c}>{c}</option>
+                ))}
             </select>
             <select
               aria-label="With person"
@@ -172,7 +174,7 @@ export function EventChooser({
                 <span>
                   {e.title}
                   <small>
-                    {e.country} ·{" "}
+                    {e.country && e.country + " · "}
                     {rangeLabel({ from: e.date, to: e.end || e.date })}
                   </small>
                 </span>
