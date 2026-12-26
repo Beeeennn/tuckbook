@@ -16,12 +16,12 @@ try {
       .evaluate((x) => x.naturalWidth > 0),
   );
   await p.screenshot({ path: ".local/file.jpg" });
-  await p.getByText("Amalfi days", { exact: true }).click();
+  await p.locator(".card").filter({ hasText: "Amalfi days" }).first().click();
   await p.locator(".grid button").nth(2).click();
   await p.getByText("Favourite", { exact: true }).click();
   await p.getByText("Favourite cover").waitFor();
   await p.reload();
-  await p.getByText("Amalfi days", { exact: true }).click();
+  await p.locator(".card").filter({ hasText: "Amalfi days" }).first().click();
   await p.locator(".grid b").waitFor();
   console.log("Standalone photos, favourite and persistence passed");
 } finally {

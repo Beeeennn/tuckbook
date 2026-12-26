@@ -1,3 +1,4 @@
+import { useBack } from "./navigation";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { type EventData } from "./domain";
@@ -43,6 +44,7 @@ function Reader({
   events: EventData[];
   close: () => void;
 }) {
+  useBack("dialog", true, close);
   const dialog = useRef<HTMLDialogElement>(null),
     rail = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState(0),

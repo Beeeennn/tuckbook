@@ -14,7 +14,7 @@
     "e2e": "node --experimental-strip-types tests/browser.mjs",
     "standalone": "node scripts/standalone.mjs",
     "test:cloud": "node tests/cloud.mjs",
-    "verify": "npm run build && npm run standalone && npm test && npm run e2e && node tests/file.mjs && node tests/flow.mjs && node tests/offline.mjs && node tests/map.mjs && node tests/atlas.mjs && node tests/date-range.mjs && node tests/tray.mjs && node tests/post.mjs && node tests/projects.mjs && node tests/library.mjs && node tests/pricing.mjs && npm run test:cloud"
+    "verify": "npm run build && npm run standalone && npm test && npm run e2e && node tests/file.mjs && node tests/flow.mjs && node tests/navigation.mjs && node tests/offline.mjs && node tests/map.mjs && node tests/atlas.mjs && node tests/date-range.mjs && node tests/tray.mjs && node tests/post.mjs && node tests/projects.mjs && node tests/library.mjs && node tests/pricing.mjs && npm run test:cloud"
   },
   "dependencies": {
     "qrcode-generator": "1.5.2",

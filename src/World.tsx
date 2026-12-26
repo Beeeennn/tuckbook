@@ -274,12 +274,9 @@ export function World({
                   <I n="photo" />
                 )}
                 <strong
-                  style={{
-                    fontSize:
-                      e.city.length > 10 ? "min(2.4vw,12px)" : undefined,
-                  }}
+                  className={e.title.length > 10 ? "longTitle" : undefined}
                 >
-                  {label(group)}
+                  {e.title}
                 </strong>
               </>
             )}

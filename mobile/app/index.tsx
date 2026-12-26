@@ -159,11 +159,14 @@ function Pins({
                         { fontSize: 11 * scale, maxWidth: 65 * scale },
                       ]}
                     >
-                      {items.length > 1
-                        ? items.length + " events"
-                        : items[0].city}
+                      {items[0].title}
                     </Text>
                   </View>
+                  {items.length > 1 && (
+                    <Text style={[styles.count, { top: 0, bottom: undefined }]}>
+                      {items.length}
+                    </Text>
+                  )}
                   <Image
                     source={icon}
                     contentFit="contain"

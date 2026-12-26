@@ -1,3 +1,4 @@
+import { useBack } from "./navigation";
 import { appName, plusName } from "../mobile/shared/brand";
 import {
   eventPlans,
@@ -54,6 +55,7 @@ export function Editor({
     [lat, y] = useState(String(d?.lat ?? "")),
     [lng, x] = useState(String(d?.lng ?? ""));
   const [map, pin] = useState(false);
+  useBack("picker", map, () => pin(false));
   const [address, setAddress] = useState(d?.address || ""),
     [postcode, setPostcode] = useState(d?.postcode || "");
   const [position, setPosition] = useState(
@@ -660,7 +662,7 @@ export function Settings({
               ) : (
                 <I n="photo" />
               )}
-              <strong>{event?.city || appName}</strong>
+              <strong>{event?.title || appName}</strong>
             </div>
           </div>
           <div>

@@ -112,7 +112,7 @@ export function useQueue(
 export function UploadPrivacy() {
   return (
     <small className="uploadPrivacy">
-      Location data (EXIF/GPS) is stripped from every photo automatically—we
+      Location data (EXIF/GPS) is stripped from every photo automatically. We
       never guess where your event happened from your photos.
     </small>
   );

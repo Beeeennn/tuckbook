@@ -10,7 +10,11 @@ try {
   p.on("pageerror", (e) => console.log(e.message));
   const click = (t) => p.getByText(t, { exact: true }).first().click();
   await p.goto(url);
-  await click("Barcelona weekend");
+  await p
+    .locator(".card")
+    .filter({ hasText: "Barcelona weekend" })
+    .first()
+    .click();
   const checkTape = async (expected) => {
     const tape = await p
       .locator(".grid button")
@@ -62,14 +66,22 @@ try {
   await p.reload();
   await p.locator(".card").first().waitFor();
   await p.waitForSelector("html[data-theme=light]");
-  await click("Barcelona weekend");
+  await p
+    .locator(".card")
+    .filter({ hasText: "Barcelona weekend" })
+    .first()
+    .click();
   await checkTape(false);
   await click("Your events");
   await p.getByLabel("Settings", { exact: true }).click();
   assert(await appearance("Light").isChecked());
   await p.getByLabel("Switch account").selectOption("leo");
   await p.waitForSelector("html[data-theme=scrapbook]");
-  await click("Barcelona weekend");
+  await p
+    .locator(".card")
+    .filter({ hasText: "Barcelona weekend" })
+    .first()
+    .click();
   assert.equal(await p.locator(".grid button").count(), 5);
   await click("Your events");
   await p.getByLabel("Settings", { exact: true }).click();

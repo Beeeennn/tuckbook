@@ -1,3 +1,4 @@
+import { useBack } from "./navigation";
 import { useRef, useState } from "react";
 import { locations } from "./Atlas";
 import { AddressLookup } from "./AddressLookup";
@@ -46,6 +47,7 @@ export function LocationPicker({
   const [postcode, setPostcode] = useState(value?.postcode || "");
   const [address, setAddress] = useState(value?.address ?? initialLabel ?? "");
   const [map, setMap] = useState(false);
+  useBack("picker", map, () => setMap(false));
   const [nearby, center] = useState<[number, number]>();
   const [status, info] = useState("");
   const request = useRef(0);

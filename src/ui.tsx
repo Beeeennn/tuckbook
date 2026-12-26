@@ -1,3 +1,4 @@
+import { useBack } from "./navigation";
 import { appName } from "../mobile/shared/brand";
 import { displayByteLimit } from "../supabase/functions/_shared/limits.ts";
 import { native, post } from "./native";
@@ -100,6 +101,7 @@ export function Modal({
   children: ReactNode;
   wide?: boolean;
 }) {
+  useBack("dialog", true, close);
   const ref = useRef<HTMLDialogElement>(null);
   const backdropPress = useRef(false);
   useEffect(() => {

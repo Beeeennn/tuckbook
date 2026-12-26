@@ -13,7 +13,11 @@ try {
   const click = (t) => p.getByText(t, { exact: true }).first().click();
   const wait = (t) => p.getByText(t).first().waitFor();
   await p.goto(pathToFileURL("Tuckbook.html").href);
-  await click("Barcelona weekend");
+  await p
+    .locator(".card")
+    .filter({ hasText: "Barcelona weekend" })
+    .first()
+    .click();
   await ctx.setOffline(true);
   await p.locator("input[type=file]").setInputFiles({
     name: "gps.jpg",
@@ -70,7 +74,11 @@ try {
     assert(bytes.equals(cleanJpeg(bytes, max).bytes));
   }
   await p.reload();
-  await click("Barcelona weekend");
+  await p
+    .locator(".card")
+    .filter({ hasText: "Barcelona weekend" })
+    .first()
+    .click();
   await wait("Waiting to upload");
   await ctx.setOffline(false);
   await wait(/5 \/ 24 photos/);

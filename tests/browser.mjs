@@ -17,7 +17,7 @@ try {
   await click("Explore Barcelona");
   await get("Zoom to location").click();
   await click("List");
-  await get("Amalfi days").click();
+  await p.locator(".card").filter({ hasText: "Amalfi days" }).first().click();
   await p.locator(".grid button").nth(1).click();
   await click("Favourite");
   await get("Favourite cover").waitFor();
@@ -73,7 +73,11 @@ try {
   const file = await download;
   assert(file.suggestedFilename().endsWith(".jpg"));
   await click("Your events");
-  await get("Barcelona weekend").click();
+  await p
+    .locator(".card")
+    .filter({ hasText: "Barcelona weekend" })
+    .first()
+    .click();
   await click("Invite");
   const url = await p.locator("dialog input").inputValue();
   await click("Close");

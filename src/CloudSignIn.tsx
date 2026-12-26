@@ -1,3 +1,4 @@
+import { useBack } from "./navigation";
 import { appName } from "../mobile/shared/brand";
 import { useState } from "react";
 import {
@@ -46,10 +47,12 @@ export function CloudSignIn({
   profile = false,
   finish,
   back,
+  repeat,
 }: {
   profile?: boolean;
   finish?: () => Promise<void>;
   back?: () => void;
+  repeat?: () => void;
 }) {
   const [verified, markVerified] = useState(false);
   const [needsName, askName] = useState(profile);
@@ -68,6 +71,14 @@ export function CloudSignIn({
       identity()?.email.split("@")[0].slice(0, 80) || "",
     );
   const user = (needsName || verified) && identity();
+  function changeEmail() {
+    setSent(false);
+    setOtp("");
+    fail("");
+  }
+  useBack("otp", sent && !user, () => {
+    if (!busy) changeEmail();
+  });
   const title = needsName
     ? "Choose the name your group will see"
     : verified
@@ -153,7 +164,7 @@ export function CloudSignIn({
             </>
           ) : (
             <>
-              <p>We'll email you a 6-digit code&mdash;no password needed.</p>
+              <p>We'll email you a 6-digit code. You won’t need a password.</p>
               <label>
                 Email address
                 <input
@@ -183,16 +194,18 @@ export function CloudSignIn({
                     : "Send code"}
           </button>
           {!user && sent && (
+            <button type="button" className="link" onClick={changeEmail}>
+              Resend or change email
+            </button>
+          )}
+          {repeat && !user && !sent && (
             <button
               type="button"
               className="link"
-              onClick={() => {
-                setSent(false);
-                setOtp("");
-                fail("");
-              }}
+              disabled={busy}
+              onClick={repeat}
             >
-              Resend or change email
+              Repeat tutorial
             </button>
           )}
           {back && !user && (

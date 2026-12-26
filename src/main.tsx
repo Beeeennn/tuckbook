@@ -1,3 +1,4 @@
+import { useBack } from "./navigation";
 import { AppHeader, HomeActions } from "./AppHeader";
 import { appName } from "../mobile/shared/brand";
 import { PhotoImage } from "./PhotoImage";
@@ -65,11 +66,11 @@ const mapSizeKey = "tuckbook:mapPhotoSize:" + account;
 const themeKey = "spoolbox:appearance:" + account;
 import type { Reply } from "./demo";
 function App() {
-  const [intro, setIntro] = useState<"welcome" | "empty" | "sample" | null>(
+  const [intro, setIntro] = useState<"welcome" | "login" | "sample" | null>(
     () =>
       cloud && !code && !viewer && !identity() && !resumingInvite()
         ? localStorage.getItem(introKey)
-          ? "empty"
+          ? "login"
           : "welcome"
         : null,
   );
@@ -110,6 +111,14 @@ function App() {
       drop(undefined);
       show("");
     };
+  useBack("home", browse && !data?.events.length, () => setBrowse(false));
+  useBack("home", list, () => layout(false));
+  useBack("home", saved, () => showSaved(false));
+  useBack("page", library || !!data?.events.some((e) => e.id === event), () => {
+    setReveal("");
+    open("");
+  });
+  useBack("intro", !!intro && !!data, () => setIntro(null));
   async function request(action?: Action) {
     try {
       const today = iso(Date.now());
@@ -1007,7 +1016,7 @@ function App() {
         <Modal
           title="Join event"
           close={() => {
-            history.replaceState({}, "", base);
+            history.replaceState(history.state, "", base);
             show("none");
           }}
         >
@@ -1026,7 +1035,7 @@ function App() {
                   value: String(f.get("pin")),
                 })
               ) {
-                history.replaceState({}, "", base);
+                history.replaceState(history.state, "", base);
                 show("done");
               }
             }}

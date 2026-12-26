@@ -187,7 +187,8 @@ async function profile(who, email, onboarding = false) {
                   {
                     id: eventId,
                     joinCode: watching ? undefined : eventCode,
-                    viewerCode: who === userId ? viewerCode : undefined,
+                    viewerCode:
+                      who === userId && !onboarding ? viewerCode : undefined,
                     invitePaused: paused,
                     title: "Cloud trip",
                     planTier: "free",
@@ -500,7 +501,7 @@ try {
     await first
       .locator(".spotTarget input[type=file]")
       .dispatchEvent("cancel", { bubbles: true });
-    await first.getByText("2 of 5").waitFor();
+    await first.getByText("4 of 7").waitFor();
     await first.getByRole("heading", { name: "First adventure" }).waitFor();
   };
   await cancelPhotos();
@@ -522,6 +523,10 @@ try {
   await tap("Save name");
   await first.getByAltText("Scan invitation QR code").waitFor();
   await first.locator("dialog").getByText("0123 4567").waitFor();
+  await tap("View-only link");
+  await first.getByText(/eight-digit viewer code is unavailable/).waitFor();
+  assert.equal(await first.locator("dialog .inviteCode strong").count(), 0);
+  assert.equal(await first.locator("dialog").getByText("0123 4567").count(), 0);
   await tap("Close");
   await first.getByText(/1 \/ 30 photos/).waitFor();
   assert.equal(writes.length, 1);
@@ -540,7 +545,9 @@ try {
   const click = (name) => p.getByRole("button", { name, exact: true }).click();
   mkdirSync(".local", { recursive: true });
   await p.goto(app);
-  await p.getByRole("button", { name: "Sign in", exact: true }).waitFor();
+  await p
+    .getByRole("button", { name: "Sign in with email", exact: true })
+    .waitFor();
   await p.getByText(/Hi, I.m Ben/).waitFor();
   await p
     .locator(".sampleLeaf img")
@@ -556,7 +563,7 @@ try {
   await click("Turn scrapbook page");
   await p.getByText("Page 2 of 3").waitFor();
   await click("Start a free album");
-  await p.getByText("1 of 5").waitFor();
+  await p.getByText("1 of 7").waitFor();
   await p.screenshot({ path: ".local/intro1.png" });
   await p.keyboard.press("Shift+Tab");
   assert.equal(
@@ -564,31 +571,60 @@ try {
     "Skip tutorial",
   );
   await p.keyboard.press("Escape");
-  await p.getByRole("button", { name: "Start your first album" }).waitFor();
+  await p.getByLabel("Email address").waitFor();
+  await click("Repeat tutorial");
+  await p.locator("#welcomeTitle").waitFor();
+  assert.equal(await p.locator("#stepNumber").count(), 0);
+  await click("Skip tutorial");
+  await p.getByLabel("Email address").waitFor();
   await p.reload();
-  await click("Look at a sample trip");
+  await p.getByLabel("Email address").waitFor();
+  await click("Repeat tutorial");
+  await p.locator("#welcomeTitle").waitFor();
+  for (const [i, name] of [
+    "Start a free album",
+    "New event",
+    "Try a demo trip",
+    "Open Amalfi days",
+    "Preview with sample photos",
+    "My scrapbook",
+    "Next",
+  ].entries()) {
+    await click(name);
+    await p.getByText(i + 1 + " of 7", { exact: true }).waitFor();
+    if (i === 3) {
+      assert.equal(await p.locator(".introGrid img").count(), 6);
+      await p.goBack();
+      await p.getByText("3 of 7").waitFor();
+      await click("Open Amalfi days");
+    }
+    if (i === 5) {
+      await p.getByText(/unlocks when you save/).waitFor();
+      assert.equal(
+        await p.locator(".spotTarget canvas,.spotTarget a").count(),
+        0,
+      );
+    }
+  }
+  assert.equal(await p.getByText(/Keep exploring/).count(), 0);
+  await click("Repeat tutorial");
+  await p.locator("#welcomeTitle").waitFor();
   await click("Start a free album");
   await click("New event");
-  await click("Try a demo trip");
-  await click("Open Amalfi days");
-  assert.equal(await p.locator(".introGrid img").count(), 6);
-  await click("Preview with sample photos");
-  await click("My scrapbook");
-  await p.getByText(/unlocks when you save/).waitFor();
-  assert.equal(await p.locator(".spotTarget canvas,.spotTarget a").count(), 0);
-  await click("Next");
-  await click("Keep exploring without saving");
-  await p.getByRole("status").waitFor();
-  await click("Back");
+  await click("Skip tutorial");
+  await p.getByLabel("Email address").waitFor();
+  await p.goBack();
+  await p.getByText("2 of 7").waitFor();
+  await p.goBack();
+  await p.getByText("1 of 7").waitFor();
+  await p.goBack();
+  await p.locator("#welcomeTitle").waitFor();
   assert(!created && !writes.length && !eventOtps);
-  await p.evaluate(() => localStorage.removeItem("spoolbox:intro:v1"));
-  await p.reload();
-  await click("Sign in");
+  await click("Sign in with email");
   await p.getByText(/6-digit code/).waitFor();
   assert.equal((await p.locator(".logo").innerText()).trim(), "spoolbox");
   assert.equal(await p.locator("h1").innerText(), "Sign in to spoolbox");
   await login();
-  await click("Skip tutorial");
   await click("Explore map");
   await p.getByText("Join with event code", { exact: true }).waitFor();
   await p.screenshot({ path: ".local/ux-home.png" });
@@ -720,6 +756,8 @@ try {
     "0123 4567",
   );
   await click("Invite");
+  const uploadPanel = p.getByRole("group", { name: "Upload event code" });
+  await uploadPanel.getByText("0123 4567").waitFor();
   const link = await p.locator("dialog input").inputValue();
   assert.equal(link, app + "/e/" + links[0]);
   const qr = p.getByAltText("Scan invitation QR code");
@@ -731,7 +769,7 @@ try {
   await click("Regenerate event code");
   await p.locator("dialog").getByText("9876 5432").waitFor();
   await click("View-only link");
-  const viewerPanel = p.locator("dialog .inviteCode");
+  const viewerPanel = p.getByRole("group", { name: "View-only event code" });
   await viewerPanel.getByText("0045 1234").waitFor();
   await viewerPanel.getByRole("button", { name: "Copy code" }).click();
   assert.equal(
@@ -897,7 +935,9 @@ try {
   const free = await profile(userId, "free@example.test");
   const page = free.page;
   await page.goto(app);
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Sign in with email", exact: true })
+    .click();
   await free.login();
   await page.locator(".card").first().click();
   await page.locator(".grid img").first().waitFor();

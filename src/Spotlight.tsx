@@ -6,7 +6,8 @@ import { blank, mapped, type Details, type EventData } from "./domain";
 import { I } from "./ui";
 import { format } from "./design";
 
-export type Stage = "start" | "event" | 1 | 2 | 3 | 4 | 5;
+export const stages = ["start", 1, "event", 2, 3, 4, 5] as const;
+export type Stage = (typeof stages)[number];
 const idle = () => {};
 
 function TourMap({
@@ -116,7 +117,7 @@ export function Spotlight({
         : stage === 3
           ? ".tabs button:nth-child(2)"
           : "";
-  const number = stage === "start" ? 1 : stage === "event" ? 2 : stage;
+  const number = stage === 0 ? 0 : stages.indexOf(stage) + 1;
   useLayoutEffect(() => {
     const dialog = ref.current!;
     dialog.showModal();
@@ -179,10 +180,14 @@ export function Spotlight({
   const prompt = stage !== 0 && (
     <div className="spotTip" aria-live="polite">
       <div className="row">
-        <strong id="stepNumber">{number} of 5</strong>
-        <button className="link" onClick={skip}>
-          Skip tutorial
-        </button>
+        <strong id="stepNumber">
+          {number} of {stages.length}
+        </strong>
+        {stage !== 5 && (
+          <button className="link" onClick={skip}>
+            Skip tutorial
+          </button>
+        )}
       </div>
       <p id="stepTip">{tip}</p>
     </div>

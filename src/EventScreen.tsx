@@ -1,3 +1,4 @@
+import { useBack } from "./navigation";
 import { EventTabs } from "./EventTabs";
 import { appName, plusName } from "../mobile/shared/brand";
 import {
@@ -36,7 +37,7 @@ function PrivateHint() {
   return (
     <small className="privateHint">
       <I n="lock" s={14} />
-      Only you can see this—not even the event host.
+      Only you can see this. Even the event host can’t see your edits.
     </small>
   );
 }
@@ -61,8 +62,17 @@ export function EventScreen({
   const [saving, freeze] = useState(false);
 
   const frozen = !!e.snapshotAt;
-  const [tab, page] = useState("Explore"),
-    [modal, show] = useState(inviteOnOpen ? "Invite friends" : ""),
+  const [tabs, setTabs] = useState(["Explore"]);
+  const tab = tabs.at(-1)!;
+  function page(next: string) {
+    setTabs((prev) =>
+      prev.includes(next)
+        ? prev.slice(0, prev.indexOf(next) + 1)
+        : [...prev, next],
+    );
+  }
+  useBack("tab", tabs.length - 1, () => setTabs((prev) => prev.slice(0, -1)));
+  const [modal, show] = useState(inviteOnOpen ? "Invite friends" : ""),
     [photoId, select] = useState(""),
     [role, invite] = useState(0),
     [slides, slide] = useState(false);
@@ -72,9 +82,15 @@ export function EventScreen({
     m = e.members.find((m) => m.id === me)!,
     host = m.role === "host";
   const formatCode = (code?: string) =>
-    code?.replace(/^(\d{4})(\d{4})$/, "$1 $2");
+    code && /^\d{8}$/.test(code)
+      ? code.slice(0, 4) + " " + code.slice(4)
+      : undefined;
   const eventCode = m.role === "viewer" ? undefined : formatCode(e.joinCode);
-  const inviteCode = role === 1 ? formatCode(e.viewerCode) : eventCode;
+  const viewerCode = formatCode(e.viewerCode);
+  // Never offer an upload credential as the view-only invitation.
+  const inviteCode =
+    role === 0 ? eventCode : viewerCode !== eventCode ? viewerCode : undefined;
+  const codeLabel = role === 1 ? "View-only event code" : "Upload event code";
   async function copyCode(code: string) {
     try {
       await navigator.clipboard.writeText(code);
@@ -462,9 +478,9 @@ export function EventScreen({
           {modal === "Invite friends" && (
             <>
               <small>
-                Invite-only—there’s no public feed, no automatic posting, and
-                nothing leaves this event unless you choose to export or share
-                it.
+                This event is invite-only. There’s no public feed or automatic
+                posting, and nothing leaves this event unless you choose to
+                export or share it.
               </small>
               <div className="choices">
                 {["Upload link & QR", "View-only link"].map((r, i) => (
@@ -477,9 +493,14 @@ export function EventScreen({
                   </button>
                 ))}
               </div>
-              {inviteCode && (
+              {inviteCode ? (
                 <>
-                  <div className="planSummary inviteCode">
+                  <div
+                    className="planSummary inviteCode"
+                    role="group"
+                    aria-label={codeLabel}
+                  >
+                    <small>{codeLabel}</small>
                     <div className="row">
                       <strong>{inviteCode}</strong>
                       <button
@@ -519,9 +540,15 @@ export function EventScreen({
                     Regenerate event code
                   </button>
                 </>
-              )}
-              {role === 1 && !inviteCode && (
-                <small>View-only access for signed-in viewers.</small>
+              ) : (
+                <div className="planSummary inviteCode" role="status">
+                  <b>{codeLabel}</b>
+                  <small>
+                    {role === 1
+                      ? "The eight-digit viewer code is unavailable. Share the view-only link and its passcode instead."
+                      : "The eight-digit upload code is unavailable."}
+                  </small>
+                </div>
               )}
               {cloud && role === 0 && (
                 <>
@@ -558,21 +585,19 @@ export function EventScreen({
                     />
                   )}
                   {(!cloud || role === 1) && (
-                    <>
+                    <div className="linkPasscode">
                       <small>
-                        {inviteCode
-                          ? "Passcode for the link or QR only"
-                          : "Passcode"}
+                        {cloud ? "Link and QR passcode" : "Link passcode"}
                       </small>
                       {e.pin ? (
-                        <h1>{e.pin}</h1>
+                        <strong>{e.pin}</strong>
                       ) : (
-                        <p>
-                          The passcode is only shown in the tab that created it.
-                          Regenerate it here if you need a new one.
-                        </p>
+                        <small>
+                          Only the tab that created this passcode can display
+                          it. Regenerate it here if you need a new one.
+                        </small>
                       )}
-                    </>
+                    </div>
                   )}
                   <input
                     readOnly
@@ -588,7 +613,7 @@ export function EventScreen({
                           ` on ${appName} ` +
                           url +
                           (e.pin && (!cloud || role === 1)
-                            ? " · Passcode " + e.pin
+                            ? " · Link passcode " + e.pin
                             : "") +
                           (inviteCode
                             ? "\n" +

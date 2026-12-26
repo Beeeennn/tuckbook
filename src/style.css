@@ -537,6 +537,15 @@ footer button {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.marker strong.longTitle {
+  font-size: clamp(9px, 2.4vw, 12px);
+  line-height: 1.1;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
 .marker b {
   position: absolute;
   top: -10px;
@@ -1970,4 +1979,16 @@ header.entryHeader {
 }
 .inviteCode .link {
   min-height: 36px;
+}
+
+.linkPasscode {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.linkPasscode strong {
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
 }

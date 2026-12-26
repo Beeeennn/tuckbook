@@ -1,4 +1,5 @@
-import { Spotlight, type Stage } from "./Spotlight";
+import { useBack } from "./navigation";
+import { Spotlight, stages, type Stage } from "./Spotlight";
 import { EventTabs } from "./EventTabs";
 import { useRef, useState } from "react";
 import { CloudSignIn } from "./CloudSignIn";
@@ -128,14 +129,14 @@ export function Onboarding({
   create,
   join,
 }: {
-  initial: "welcome" | "empty" | "sample";
+  initial: "welcome" | "login" | "sample";
   saveDemo?: (details: Details, photos: Photo[]) => Promise<void>;
   exit?: () => void;
   create?: () => void;
   join?: () => void;
 }) {
   const [screen, view] = useState<
-    "welcome" | "empty" | "sample" | "login" | "auth" | "join"
+    "welcome" | "sample" | "login" | "auth" | "join"
   >(initial);
   const [step, advance] = useState<Stage | 0>(0);
   const [name, setName] = useState("");
@@ -144,8 +145,6 @@ export function Onboarding({
   const [files, setFiles] = useState<Photo[]>([]);
   const [busy, wait] = useState(false);
   const [error, fail] = useState("");
-  const [notice, notify] = useState("");
-  const [showSample, setShowSample] = useState(false);
   const [code, setCode] = useState("");
   const [introId] = useState(uid);
   const picker = useRef<HTMLInputElement>(null);
@@ -174,19 +173,26 @@ export function Onboarding({
   function dismiss() {
     localStorage.setItem(introKey, "skipped");
     fail("");
-    advance(0);
     if (exit) exit();
-    else view("empty");
+    else view("login");
   }
-  function explore() {
-    localStorage.setItem(introKey, "completed");
+  function repeat() {
+    fail("");
+    setCode("");
     advance(0);
-    setShowSample(true);
-    notify(
-      "This draft isn’t saved. Your photos stay only in this browser tab until you leave or reload.",
-    );
-    view("sample");
+    view("welcome");
   }
+  function backFromAuth() {
+    view(screen === "auth" && code ? "join" : "welcome");
+  }
+  useBack("tutorial", step === 0 ? 0 : stages.indexOf(step) + 1, () => {
+    if (step && !busy) {
+      fail("");
+      advance(stages[stages.indexOf(step) - 1] ?? 0);
+    }
+  });
+  useBack("auth", screen === "join" || (screen === "auth" && !!code), repeat);
+  useBack("auth", screen === "login" || screen === "auth", backFromAuth);
   async function addPhotos(selected: FileList | null) {
     if (!selected?.length || busy) return;
     const incoming = Array.from(selected);
@@ -257,14 +263,12 @@ export function Onboarding({
       view("join");
     }
   }
-  if (screen === "login") return <CloudSignIn back={() => view(initial)} />;
-  if (screen === "auth")
+  if (screen === "login")
     return (
-      <CloudSignIn
-        finish={finish}
-        back={() => view(code ? "join" : "welcome")}
-      />
+      <CloudSignIn back={step ? backFromAuth : undefined} repeat={repeat} />
     );
+  if (screen === "auth")
+    return <CloudSignIn finish={finish} back={backFromAuth} />;
   if (screen === "welcome" || step !== 0)
     return (
       <Spotlight
@@ -281,7 +285,7 @@ export function Onboarding({
               ? tips[step]
               : ""
         }
-        skip={step === 5 ? explore : dismiss}
+        skip={dismiss}
       >
         {(prompt) => (
           <>
@@ -289,8 +293,8 @@ export function Onboarding({
               <div className="welcomeWidget">
                 <div className="row">
                   {!signed ? (
-                    <button className="link" onClick={() => view("login")}>
-                      Sign in
+                    <button className="link" onClick={dismiss}>
+                      Sign in with email
                     </button>
                   ) : (
                     <span />
@@ -522,7 +526,7 @@ export function Onboarding({
                         onClick={() => advance(5)}
                       >
                         <span aria-hidden="true">•••• ••••</span>
-                        <b>Preview — unlocks when you save</b>
+                        <b>Preview (unlocks when you save)</b>
                       </button>
                       <button className="primary" onClick={() => advance(5)}>
                         Next
@@ -541,8 +545,11 @@ export function Onboarding({
                       ? "Save & share this event"
                       : "Enter your email to save & share this event"}
                 </button>
-                <button className="link" disabled={busy} onClick={explore}>
-                  Keep exploring without saving
+                <button className="soft" disabled={busy} onClick={dismiss}>
+                  {signed ? "Your events" : "Sign in with email"}
+                </button>
+                <button className="link" disabled={busy} onClick={repeat}>
+                  Repeat tutorial
                 </button>
               </>
             )}
@@ -569,16 +576,7 @@ export function Onboarding({
         </div>
       </header>
       <main className="intro">
-        {screen === "empty" ? (
-          <FirstAlbum
-            start={() => {
-              setCode("");
-              advance("start");
-            }}
-            look={() => view("sample")}
-            join={joinByCode}
-          />
-        ) : screen === "join" ? (
+        {screen === "join" ? (
           <form
             className="panel"
             onSubmit={(ev) => {
@@ -618,35 +616,14 @@ export function Onboarding({
           </form>
         ) : screen === "sample" ? (
           <div className="panel introSample">
-            {notice && <p role="status">{notice}</p>}
-            <h1>{notice && !showSample ? title : "A sample trip"}</h1>
-            <BookPreview
-              key={showSample ? "sample" : "draft"}
-              title={notice && !showSample ? title : trip}
-              photos={notice && !showSample ? images : samples}
-              date={notice && !showSample ? date : undefined}
-            />
-            {notice && files.length > 0 && (
-              <button
-                className="soft"
-                onClick={() => setShowSample(!showSample)}
-              >
-                {showSample ? "View my draft" : "Look at a sample trip"}
-              </button>
-            )}
-            <button
-              className="primary"
-              onClick={() => {
-                if (notice) advance(5);
-                else if (create) create();
-                else advance("start");
-              }}
-            >
-              {notice ? "Back to saving" : "Start a free album"}
+            <h1>A sample trip</h1>
+            <BookPreview />
+            <button className="primary" onClick={create ?? repeat}>
+              Start a free album
             </button>
             <button
               className="link"
-              onClick={() => (exit ? exit() : view("empty"))}
+              onClick={() => (exit ? exit() : view("welcome"))}
             >
               Back
             </button>
