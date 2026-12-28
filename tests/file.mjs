@@ -6,7 +6,7 @@ const p = await browser.newPage();
 p.setDefaultTimeout(5000);
 p.on("pageerror", (e) => console.log(e.message));
 try {
-  await p.goto(pathToFileURL(process.argv[2] || "Tuckbook.html").href);
+  await p.goto(pathToFileURL(process.argv[2] || "Snapestry.html").href);
   await p.waitForSelector(".marker img");
   await p.waitForTimeout(500);
   assert(

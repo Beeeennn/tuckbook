@@ -12,17 +12,18 @@ import { UploadPrivacy } from "./Upload";
 import { eventPlans } from "./lib/entitlements";
 import "./onboarding.css";
 
-export const introKey = "spoolbox:intro:v1";
+export const introKey = "snapestry:intro:v1";
 const samples = [3, 18, 17, 12, 2, 21].map(sample);
 const trip = "Weekend trip";
 const tips: Record<Stage, string> = {
-  start: "Tap + at the top of the map to start the example event.",
+  start:
+    "We?ve added a sample trip so you can practise. Tap + to try creating an event.",
   1: "We filled in a weekend in Paris. Try changing the details or tap Next to use the example.",
   event:
     "Find your albums in Your events below the map. Tap your event to open it.",
-  2: "Use Add photos to try your own pictures, or preview the sample photos below.",
+  2: "Tap Preview with sample photos. You don?t need to upload anything.",
   3: "Tap My scrapbook to make a private book from the shared photos. Only you can see your edits.",
-  4: "In your own event, tap Invite to share a private link or code. This preview cannot send invitations.",
+  4: "Invite shares a private link or code in a real event. This code is an example. Tap Next.",
   5: "The tour is complete! Sign in to start your own album. The example stays in the tutorial.",
 };
 const sampleDetails: Details = {
@@ -297,14 +298,16 @@ export function Onboarding({
             : step === 5 && !exampleOnly
               ? saveDemo
                 ? "Save your changes to this offline demo profile. Sample photos stay in the tutorial."
-                : "You can save your changes as a real event. Only photos you added will be saved."
-              : step
-                ? tips[step]
-                : ""
+                : "Only photos you added will be saved."
+              : step === 2 && files.length
+                ? "Tap Preview with my photos to try your draft."
+                : step
+                  ? tips[step]
+                  : ""
         }
         skip={dismiss}
       >
-        {(prompt) => (
+        {() => (
           <>
             {step === 0 && (
               <div className="welcomeWidget">
@@ -327,9 +330,8 @@ export function Onboarding({
                       Everyone’s photos.
                     </h1>
                     <p>
-                      Try an example trip to Paris. See how six sample photos
-                      become a private scrapbook. Nothing is saved
-                      automatically.
+                      An event is a shared photo album. Turn its photos into
+                      your private scrapbook. Nothing is saved automatically.
                     </p>
                     <button
                       className="primary"
@@ -338,7 +340,7 @@ export function Onboarding({
                         advance("start");
                       }}
                     >
-                      See how Spoolbox works <I n="right" s={16} />
+                      See how Snapestry works <I n="right" s={16} />
                     </button>
                     <button className="link" onClick={joinByCode}>
                       Have a code?
@@ -349,7 +351,7 @@ export function Onboarding({
                 <aside className="founderNote">
                   <b aria-hidden="true">B</b>
                   <p>
-                    Hi, I’m Ben. I built Spoolbox in the UK to give our holiday
+                    Hi, I’m Ben. I built Snapestry in the UK to give our holiday
                     photos a home. There are no ads or public profiles. Only you
                     can see your scrapbooks.
                   </p>
@@ -358,9 +360,14 @@ export function Onboarding({
             )}
             {step === 1 && (
               <form
+                onDragOver={(ev) => ev.preventDefault()}
+                onDrop={(ev) => {
+                  ev.preventDefault();
+                  void addPhotos(ev.dataTransfer.files);
+                }}
                 onSubmit={(ev) => {
                   ev.preventDefault();
-                  if (name.trim()) advance("event");
+                  if (!busy && name.trim()) advance("event");
                 }}
               >
                 <label>
@@ -404,24 +411,56 @@ export function Onboarding({
                       </option>
                     ))}
                 </datalist>
-                <button className="primary" disabled={!name.trim()}>
+                <input
+                  hidden
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  ref={picker}
+                  onChange={(ev) => void addPhotos(ev.target.files)}
+                />
+
+                <button
+                  type="button"
+                  className="soft"
+                  disabled={busy}
+                  onClick={() => picker.current?.click()}
+                >
+                  {busy ? "Preparing photos..." : "Add photos (optional)"}
+                </button>
+                {files.length > 0 && (
+                  <div className="introGrid">
+                    {files.map((file, i) => (
+                      <button
+                        type="button"
+                        key={file.id}
+                        aria-label={"Remove photo " + (i + 1)}
+                        disabled={busy}
+                        onClick={() =>
+                          setFiles(files.filter((_, n) => n !== i))
+                        }
+                      >
+                        <img src={file.thumb} alt="" />
+                        <I n="x" s={18} />
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {error && <p role="alert">{error}</p>}
+                <button className="primary" disabled={busy || !name.trim()}>
                   Next
                 </button>
               </form>
             )}
             {(step === 2 || step === 3 || step === 4) && (
-              <main className="event tourEvent tourFocus spotTarget" key={step}>
+              <main className="event tourEvent spotTarget" key={step}>
                 <div className="row">
                   <button className="link" inert>
                     <I n="left" />
                     Your events
                   </button>
                   <div className="bar">
-                    <button
-                      className={"soft" + (step === 4 ? " tourRing" : "")}
-                      onClick={() => advance(5)}
-                      inert={step !== 4}
-                    >
+                    <button className="soft" inert>
                       <I n="people" /> Invite
                     </button>
                     <button className="icon" inert aria-label="Manage event">
@@ -446,22 +485,8 @@ export function Onboarding({
                       {images.length === 1 ? "photo" : "photos"}
                     </small>
                   </div>
-                  <input
-                    hidden
-                    type="file"
-                    accept="image/*"
-                    multiple
-                    ref={picker}
-                    onChange={(ev) => void addPhotos(ev.target.files)}
-                  />
-                  <button
-                    className={"primary" + (step === 2 ? " tourRing" : "")}
-                    disabled={busy}
-                    inert={step !== 2}
-                    onClick={() => picker.current?.click()}
-                  >
-                    <I n="plus" />
-                    {busy ? "Preparing photos..." : "Add photos"}
+                  <button className="soft" inert>
+                    <I n="plus" /> Add photos (optional)
                   </button>
                   {step !== 4 && <UploadPrivacy />}
                 </div>
@@ -471,45 +496,26 @@ export function Onboarding({
                     page={() => advance(4)}
                   />
                 </nav>
-                {step === 2 && prompt}
-                {step === 2 && error && <p role="alert">{error}</p>}
                 {step !== 4 ? (
-                  <div
-                    className="introStack"
-                    onDragOver={(ev) => ev.preventDefault()}
-                    onDrop={(ev) => {
-                      ev.preventDefault();
-                      if (step === 2) void addPhotos(ev.dataTransfer.files);
-                    }}
-                  >
+                  <div className="introStack">
                     <small>
                       {files.length
                         ? "Your photos in this draft"
                         : "Sample photos only. These won’t be uploaded."}
                     </small>
                     <div className="introGrid">
-                      {images.map((src, i) =>
-                        files.length ? (
-                          <button
-                            key={files[i].id}
-                            aria-label={"Remove photo " + (i + 1)}
-                            disabled={busy}
-                            onClick={() =>
-                              setFiles(files.filter((_, n) => n !== i))
-                            }
-                          >
-                            <img src={files[i].thumb} alt="" />
-                            <I n="x" s={18} />
-                          </button>
-                        ) : (
-                          <img key={src} src={src} alt="Sample trip" />
-                        ),
-                      )}
+                      {images.map((src, i) => (
+                        <img
+                          key={src}
+                          src={files[i]?.thumb || src}
+                          alt={files.length ? "Draft photo" : "Sample trip"}
+                        />
+                      ))}
                     </div>
 
                     {step === 2 && (
                       <button
-                        className="primary"
+                        className="primary previewPhotos"
                         disabled={busy}
                         onClick={() => {
                           fail("");
@@ -530,15 +536,11 @@ export function Onboarding({
                       area={area.trim()}
                       photos={images}
                     />
-                    {prompt}
                     <div className="inviteActions">
-                      <button
-                        className="previewInvite"
-                        onClick={() => advance(5)}
-                      >
+                      <div className="previewInvite">
                         <span aria-hidden="true">•••• ••••</span>
                         <b>Example invite code</b>
-                      </button>
+                      </div>
                       <button className="primary" onClick={() => advance(5)}>
                         Next
                       </button>
@@ -555,7 +557,7 @@ export function Onboarding({
                       ? "Save demo album"
                       : signed
                         ? "Save as a real event"
-                        : "Sign in to save as a real event"}
+                        : "Sign in and save my draft"}
                   </button>
                 )}
                 {exampleOnly && create && (
@@ -574,7 +576,11 @@ export function Onboarding({
                   disabled={busy}
                   onClick={dismiss}
                 >
-                  {signed ? "Your events" : "Sign in with email"}
+                  {signed
+                    ? "Your events"
+                    : exampleOnly
+                      ? "Sign in with email"
+                      : "Sign in without saving my draft"}
                 </button>
                 <button className="link" disabled={busy} onClick={repeat}>
                   Repeat tutorial

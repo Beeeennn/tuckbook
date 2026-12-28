@@ -22,48 +22,48 @@ grant select(id,user_id,source_event_id,title,event_date,location_lat,location_l
 create policy owner_only on public.event_snapshots for select to authenticated using(user_id=(select auth.uid()));
 grant select,insert,update,delete on public.event_snapshots to service_role;
 alter policy own_projects on public.projects with check (
-  user_id=(select auth.uid()) and event_ids <@ (tuckbook_private.my_event_ids() ||
+  user_id=(select auth.uid()) and event_ids <@ (snapestry_private.my_event_ids() ||
     array(select s.id from public.event_snapshots s where s.user_id=(select auth.uid())))
 );
 
 -- Store cleanup work in the same transaction as removing the reference. This
 -- also handles cascades when an event or an owner's auth account disappears.
-create table tuckbook_private.media_cleanup (
+create table snapestry_private.media_cleanup (
   object_key text primary key, thumb_key text not null, queued_at timestamptz not null default now()
 );
-revoke all on tuckbook_private.media_cleanup from public,anon,authenticated;
-grant select,delete on tuckbook_private.media_cleanup to service_role;
-create function tuckbook_private.queue_media() returns trigger
+revoke all on snapestry_private.media_cleanup from public,anon,authenticated;
+grant select,delete on snapestry_private.media_cleanup to service_role;
+create function snapestry_private.queue_media() returns trigger
 language plpgsql security definer set search_path='' as $$
 begin
   if tg_table_name='photos' then
-    insert into tuckbook_private.media_cleanup values(old.r2_key,old.thumb_r2_key) on conflict do nothing;
+    insert into snapestry_private.media_cleanup values(old.r2_key,old.thumb_r2_key) on conflict do nothing;
   else
-    insert into tuckbook_private.media_cleanup(object_key,thumb_key)
+    insert into snapestry_private.media_cleanup(object_key,thumb_key)
       select r->>'full',r->>'thumb' from jsonb_array_elements(old.photo_refs) r on conflict do nothing;
   end if;
   return old;
 end;
 $$;
-revoke all on function tuckbook_private.queue_media() from public,anon,authenticated;
-create trigger live_cleanup after delete on public.photos for each row execute function tuckbook_private.queue_media();
-create trigger snapshot_cleanup after delete on public.event_snapshots for each row execute function tuckbook_private.queue_media();
+revoke all on function snapestry_private.queue_media() from public,anon,authenticated;
+create trigger live_cleanup after delete on public.photos for each row execute function snapestry_private.queue_media();
+create trigger snapshot_cleanup after delete on public.event_snapshots for each row execute function snapestry_private.queue_media();
 
-create function tuckbook_private.media_used(k text) returns boolean
+create function snapestry_private.media_used(k text) returns boolean
 language sql stable security definer set search_path='' as $$
   select exists(select from public.photos where r2_key=k)
     or exists(select from public.event_snapshots where photo_refs @> jsonb_build_array(jsonb_build_object('full',k)));
 $$;
-revoke all on function tuckbook_private.media_used(text) from public,anon,authenticated;
-grant execute on function tuckbook_private.media_used(text) to service_role;
+revoke all on function snapestry_private.media_used(text) from public,anon,authenticated;
+grant execute on function snapestry_private.media_used(text) to service_role;
 
 -- Only trusted Edge Function code can retrieve or acknowledge object keys.
 create function public.photo_cleanup(p_done text[]) returns jsonb
 language plpgsql security invoker set search_path='' as $$
 begin
-  delete from tuckbook_private.media_cleanup where object_key=any(p_done);
+  delete from snapestry_private.media_cleanup where object_key=any(p_done);
   return jsonb_build_object('items',coalesce((select jsonb_agg(jsonb_build_object('full',object_key,'thumb',thumb_key))
-    from (select * from tuckbook_private.media_cleanup where not tuckbook_private.media_used(object_key)
+    from (select * from snapestry_private.media_cleanup where not snapestry_private.media_used(object_key)
           order by queued_at limit 10) q),'[]'::jsonb));
 end;
 $$;
@@ -72,7 +72,7 @@ grant execute on function public.photo_cleanup(text[]) to service_role;
 
 -- Snapshot reads use the snapshot UUID as the source ID and the same storage
 -- keys as the live event. No access is inferred from former event membership.
-alter function public.photo_slot(text,uuid,uuid,uuid,text,integer,integer,uuid,numeric) set schema tuckbook_private;
+alter function public.photo_slot(text,uuid,uuid,uuid,text,integer,integer,uuid,numeric) set schema snapestry_private;
 create function public.photo_slot(p_action text,p_event uuid,p_photo uuid,p_user uuid,p_token_hash text,
   p_bytes integer default null,p_thumb_bytes integer default null,p_attempt uuid default null,p_ratio numeric default null)
 returns jsonb language plpgsql security invoker set search_path='' as $$
@@ -88,15 +88,15 @@ begin
       and not e.invite_paused for update of e;
     if not found then return '{"error":"forbidden"}'; end if;
   end if;
-  return tuckbook_private.photo_slot(p_action,p_event,p_photo,p_user,p_token_hash,p_bytes,p_thumb_bytes,p_attempt,p_ratio);
+  return snapestry_private.photo_slot(p_action,p_event,p_photo,p_user,p_token_hash,p_bytes,p_thumb_bytes,p_attempt,p_ratio);
 end;
 $$;
 revoke all on function public.photo_slot(text,uuid,uuid,uuid,text,integer,integer,uuid,numeric) from public,anon,authenticated;
 grant execute on function public.photo_slot(text,uuid,uuid,uuid,text,integer,integer,uuid,numeric) to service_role;
 
-alter function public.tuckbook_action(uuid,jsonb,text,inet,boolean,text) rename to previous_action;
-alter function public.previous_action(uuid,jsonb,text,inet,boolean,text) set schema tuckbook_private;
-create function public.tuckbook_action(p_user uuid,p_request jsonb,p_guest_hash text,p_address inet,
+alter function public.snapestry_action(uuid,jsonb,text,inet,boolean,text) rename to previous_action;
+alter function public.previous_action(uuid,jsonb,text,inet,boolean,text) set schema snapestry_private;
+create function public.snapestry_action(p_user uuid,p_request jsonb,p_guest_hash text,p_address inet,
   p_pre_beta boolean default false,p_code_hash text default null)
 returns jsonb language plpgsql security invoker set search_path='' as $$
 declare
@@ -142,8 +142,8 @@ begin
   end if;
   if op='join' and exists(select from public.events where upload_invite::text=p_request->>'id' and invite_paused)
     then return '{"error":"paused"}'; end if;
-  result:=tuckbook_private.previous_action(p_user,p_request,p_guest_hash,p_address,p_pre_beta,p_code_hash);
-  if op='deletePhoto' and result ? 'full' and tuckbook_private.media_used(result->>'full') then
+  result:=snapestry_private.previous_action(p_user,p_request,p_guest_hash,p_address,p_pre_beta,p_code_hash);
+  if op='deletePhoto' and result ? 'full' and snapestry_private.media_used(result->>'full') then
     return '{"retained":true}';
   elsif op='guestStatus' and result ? 'guest' and exists(
     select from public.events live join public.guest_sessions g on g.event_id=live.id
@@ -153,14 +153,14 @@ begin
   return result;
 end;
 $$;
-revoke all on function public.tuckbook_action(uuid,jsonb,text,inet,boolean,text) from public,anon,authenticated;
-grant execute on function public.tuckbook_action(uuid,jsonb,text,inet,boolean,text) to service_role;
+revoke all on function public.snapestry_action(uuid,jsonb,text,inet,boolean,text) from public,anon,authenticated;
+grant execute on function public.snapestry_action(uuid,jsonb,text,inet,boolean,text) to service_role;
 
-alter function public.tuckbook_view() set schema tuckbook_private;
-revoke all on function tuckbook_private.tuckbook_view() from public,anon,authenticated;
-create function public.tuckbook_view() returns jsonb
+alter function public.snapestry_view() set schema snapestry_private;
+revoke all on function snapestry_private.snapestry_view() from public,anon,authenticated;
+create function public.snapestry_view() returns jsonb
 language sql stable security definer set search_path='' as $$
-  with state as (select tuckbook_private.tuckbook_view() as doc)
+  with state as (select snapestry_private.snapestry_view() as doc)
   select jsonb_set(doc,'{events}',coalesce((
     select jsonb_agg(item || jsonb_build_object('joinCode',e.join_code,'invitePaused',e.invite_paused) order by ord)
     from jsonb_array_elements(doc->'events') with ordinality as live(item,ord)
@@ -175,5 +175,5 @@ language sql stable security definer set search_path='' as $$
       order by s.created_at desc) from public.event_snapshots s where s.user_id=auth.uid()
   ),'[]'::jsonb)) from state;
 $$;
-revoke all on function public.tuckbook_view() from public,anon;
-grant execute on function public.tuckbook_view() to authenticated;
+revoke all on function public.snapestry_view() from public,anon;
+grant execute on function public.snapestry_view() to authenticated;

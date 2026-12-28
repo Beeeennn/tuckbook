@@ -1725,7 +1725,15 @@ header.entryHeader {
 .entryBody {
   padding: 4dvh 0 max(24px, env(safe-area-inset-bottom));
 }
-.locationPicker {
+.locationPicker > * {
+  min-width: 0;
+  flex-shrink: 0;
+}
+.locationPicker > .link {
+  align-self: flex-start;
+  min-height: 44px;
+}
+details[open] > .locationPicker {
   display: flex;
   flex-direction: column;
   gap: 10px;

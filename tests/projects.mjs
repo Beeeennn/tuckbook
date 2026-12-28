@@ -28,7 +28,7 @@ const state = () =>
   p.evaluate(
     () =>
       new Promise((resolve) => {
-        const db = indexedDB.open("tuckbook-demo", 1);
+        const db = indexedDB.open("snapestry-demo", 1);
         db.onsuccess = () => {
           const r = db.result
             .transaction("state")
@@ -42,7 +42,7 @@ const state = () =>
       }),
   );
 try {
-  await p.goto(pathToFileURL("Tuckbook-Demo.htm").href);
+  await p.goto(pathToFileURL("Snapestry-Demo.htm").href);
   await open("Amalfi days");
   await click("Post");
   await click("Add events");
@@ -148,7 +148,7 @@ try {
   await click("Export");
   const download = p.waitForEvent("download");
   await click("Save this page · 4:5");
-  assert.equal((await download).suggestedFilename(), "spoolbox-Post-2.jpg");
+  assert.equal((await download).suggestedFilename(), "Snapestry-Post-2.jpg");
   await click("Close");
   await click("Settings");
   await get("Developer mode").click();

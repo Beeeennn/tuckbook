@@ -33,8 +33,8 @@ begin
   assert (select role='host' and remaining_slots=23 from public.event_members where user_id=h and event_id=ev);
   assert public.photo_slot('reserve',ev,gen_random_uuid(),a,null,100,20)->>'error'='forbidden';
   rotate:=jsonb_build_object('type','rotateViewerCode','event',ev);
-  assert public.tuckbook_action(a,rotate,null,null)->>'error'='forbidden';
-  assert public.tuckbook_action(h,rotate,null,null)='{}'::jsonb;
+  assert public.snapestry_action(a,rotate,null,null)->>'error'='forbidden';
+  assert public.snapestry_action(h,rotate,null,null)='{}'::jsonb;
   select viewer_code into fresh from public.events where id=ev;
   assert fresh<>watch and (select join_code=upload from public.events where id=ev);
   assert public.join_event_by_code(b,'192.0.2.53',watch)->>'error'='bad_code';
@@ -50,13 +50,13 @@ declare item jsonb;
 begin
   perform set_config('request.jwt.claim.sub','63000000-0000-4000-8000-000000000002',true);
   perform set_config('request.jwt.claims','{"sub":"63000000-0000-4000-8000-000000000002","role":"authenticated"}',true);
-  item:=public.tuckbook_view()#>'{events,0}';
+  item:=public.snapestry_view()#>'{events,0}';
   assert item->>'title'='Viewer codes';
   assert item->>'joinCode' is null and item->>'viewerCode' is null;
   assert jsonb_array_length(item->'links')=0;
   perform set_config('request.jwt.claim.sub','63000000-0000-4000-8000-000000000001',true);
   perform set_config('request.jwt.claims','{"sub":"63000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
-  item:=public.tuckbook_view()#>'{events,0}';
+  item:=public.snapestry_view()#>'{events,0}';
   assert item->>'viewerCode'=current_setting('test.viewer_code');
   assert item->>'joinCode'=current_setting('test.upload_code');
 end;

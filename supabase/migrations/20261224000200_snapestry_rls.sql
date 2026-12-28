@@ -1,12 +1,12 @@
 -- Task 1.1. Only the service manages memberships, hashes, uploads, payments,
 -- admins and preset publication. No grants to anon, including guest sessions.
-create schema tuckbook_private;
-revoke all on schema tuckbook_private from public, anon, authenticated;
-grant usage on schema tuckbook_private to authenticated;
+create schema snapestry_private;
+revoke all on schema snapestry_private from public, anon, authenticated;
+grant usage on schema snapestry_private to authenticated;
 
 -- The owner reads membership directly to avoid recursive event_members RLS.
 -- The caller cannot supply a user ID. Keep this schema out of the Data API.
-create function tuckbook_private.my_event_ids()
+create function snapestry_private.my_event_ids()
 returns uuid[]
 language sql stable security definer
 set search_path = ''
@@ -18,10 +18,10 @@ as $$
     where m.user_id = (select auth.uid()) and e.expires_at > now()
   );
 $$;
-revoke all on function tuckbook_private.my_event_ids() from public, anon, authenticated;
-grant execute on function tuckbook_private.my_event_ids() to authenticated;
+revoke all on function snapestry_private.my_event_ids() from public, anon, authenticated;
+grant execute on function snapestry_private.my_event_ids() to authenticated;
 
-create function tuckbook_private.touch_project()
+create function snapestry_private.touch_project()
 returns trigger language plpgsql
 set search_path = ''
 as $$
@@ -30,9 +30,9 @@ begin
   return new;
 end;
 $$;
-revoke all on function tuckbook_private.touch_project() from public, anon, authenticated;
+revoke all on function snapestry_private.touch_project() from public, anon, authenticated;
 create trigger projects_touch before update on public.projects
-  for each row execute function tuckbook_private.touch_project();
+  for each row execute function snapestry_private.touch_project();
 
 -- A client may initialise its own profile, never its tier, credits or billing.
 grant select, insert (id, display_name, avatar_url, terms_accepted_at),
@@ -56,9 +56,9 @@ grant select (id, event_id, uploaded_by, aspect_ratio, created_at)
   on public.photos to authenticated;
 
 create policy event_read on public.events for select to authenticated
-  using (id = any (tuckbook_private.my_event_ids()));
+  using (id = any (snapestry_private.my_event_ids()));
 create policy member_read on public.event_members for select to authenticated
-  using (event_id = any (tuckbook_private.my_event_ids()));
+  using (event_id = any (snapestry_private.my_event_ids()));
 
 -- Allocation, passes, admission and PIN changes require a trusted backend.
 grant update (title, event_date, end_date, country_code, location_city, neighbourhood,
@@ -73,7 +73,7 @@ create policy event_host_edit on public.events for update to authenticated
 
 create policy photo_read on public.photos for select to authenticated
   using (
-    event_id = any (tuckbook_private.my_event_ids())
+    event_id = any (snapestry_private.my_event_ids())
     and not exists (
       select 1 from public.blocked_users b
       where b.blocker_id = (select auth.uid()) and b.blocked_id = photos.uploaded_by
@@ -91,7 +91,7 @@ grant select, delete, insert (user_id, event_id, photo_id, is_favourite, is_excl
   on public.user_photo_preferences to authenticated;
 create policy own_photo_preferences on public.user_photo_preferences
   for all to authenticated
-  using (user_id = (select auth.uid()) and event_id = any (tuckbook_private.my_event_ids()))
+  using (user_id = (select auth.uid()) and event_id = any (snapestry_private.my_event_ids()))
   with check (
     user_id = (select auth.uid())
     and exists (
@@ -110,7 +110,7 @@ create policy own_projects on public.projects for all to authenticated
   using (user_id = (select auth.uid()))
   with check (
     user_id = (select auth.uid())
-    and event_ids <@ tuckbook_private.my_event_ids()
+    and event_ids <@ snapestry_private.my_event_ids()
   );
 
 grant select on public.purchases to authenticated;

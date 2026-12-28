@@ -5,7 +5,7 @@ export function PhotoImage({
   ...props
 }: ImgHTMLAttributes<HTMLImageElement>) {
   const [pair, set] = useState<{ src: string; url: string }>();
-  const remote = src?.startsWith("tuckbook:");
+  const remote = src?.startsWith("snapestry:");
   useEffect(() => {
     if (!remote || !src) return;
     let active = true;

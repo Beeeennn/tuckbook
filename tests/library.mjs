@@ -23,7 +23,7 @@ async function exportFirstPage(marked) {
   await page
     .getByText(
       marked
-        ? /This post includes a spoolbox watermark/
+        ? /This post includes a Snapestry watermark/
         : /whole post watermark-free/,
     )
     .waitFor();
@@ -39,7 +39,7 @@ const save = async () => {
   await click("Close");
 };
 try {
-  await page.goto(pathToFileURL("Tuckbook-Demo.htm").href);
+  await page.goto(pathToFileURL("Snapestry-Demo.htm").href);
   await page.locator(".libraryButton").waitFor();
   for (const width of [320, 375, 760, 910, 1024, 1280, 390]) {
     await page.setViewportSize({ width, height: 844 });

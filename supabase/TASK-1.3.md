@@ -7,7 +7,7 @@ Use a development Supabase project and a dedicated private bucket first. The sin
 Run PowerShell in the project folder. These commands use Supabase CLI 3.8.0, the version found in this workspace. Sign in if prompted. Find your project reference in the Supabase dashboard URL. Run the link command only if the folder is unlinked or points to another project.
 
 ```powershell
-Set-Location "C:\Users\benja\OneDrive\Desktop\tuckbook"
+Set-Location "C:\Users\benja\OneDrive\Desktop\snapestry"
 npx.cmd supabase@3.8.0 login
 npx.cmd supabase@3.8.0 link --project-ref YOUR_PROJECT_REF
 npx.cmd supabase@3.8.0 migration list --remote
@@ -20,11 +20,11 @@ On a new project, expect the two Task 1.1 migrations followed by `20261224000300
 npx.cmd supabase@3.8.0 db push --remote
 ```
 
-In Supabase SQL Editor, run the entire contents of [the RLS test](tests/task_1_1_rls.sql) and then [the photo access test](tests/task_1_3_photo_access.sql) separately on the test project. Each rolls back. Expect no errors. The new test covers the sixth PIN attempt, the rolling window, repeated guest admission, exclusions from downloads, quotas, stale attempts, cancellation and idempotent completion. The migration expects Supabase's pgcrypto functions in `extensions`. Keep `tuckbook_private` out of exposed API schemas.
+In Supabase SQL Editor, run the entire contents of [the RLS test](tests/task_1_1_rls.sql) and then [the photo access test](tests/task_1_3_photo_access.sql) separately on the test project. Each rolls back. Expect no errors. The new test covers the sixth PIN attempt, the rolling window, repeated guest admission, exclusions from downloads, quotas, stale attempts, cancellation and idempotent completion. The migration expects Supabase's pgcrypto functions in `extensions`. Keep `snapestry_private` out of exposed API schemas.
 
 ## 2. Create private storage
 
-1. In Cloudflare, open **R2 Object Storage → Overview**. Create a private bucket such as `tuckbook-photos`. If you need EU jurisdiction, select it at creation. Keep the public development URL and public custom domains disabled.
+1. In Cloudflare, open **R2 Object Storage → Overview**. Create a private bucket such as `snapestry-photos`. If you need EU jurisdiction, select it at creation. Keep the public development URL and public custom domains disabled.
 2. Under **Manage API Tokens**, create an R2 token with **Object Read & Write** access limited to that bucket. Save the **Access Key ID** and **Secret Access Key** in your password manager. Use the S3 credentials, separate from the general Cloudflare API token.
 3. In the bucket's **Settings → Object Lifecycle Rules**, add a rule to delete objects after **1 day** with the exact prefix **`pending/`**. Check the prefix before enabling it. An empty prefix would delete published photos too. Temporary uploads are private and expire under this rule even when a user goes offline. Published objects live under `photos/`.
 4. Under **Settings → CORS Policy**, paste the JSON in [r2-cors.json](r2-cors.json). Replace the example HTTPS origin with your real web origin or remove it until you have one. Use exact origins with protocol and port, no paths or trailing slashes. Remove localhost from production. Save the policy.
@@ -38,7 +38,7 @@ In the **Supabase Dashboard → Edge Functions → Secrets** for the same projec
 | Secret | Value |
 | --- | --- |
 | `R2_ENDPOINT` | `https://YOUR_ACCOUNT_ID.eu.r2.cloudflarestorage.com` for EU jurisdiction, or `https://YOUR_ACCOUNT_ID.r2.cloudflarestorage.com` for default jurisdiction. Use the 32-character Cloudflare account ID and omit the bucket name. |
-| `R2_BUCKET` | `tuckbook-photos` or the actual private bucket name |
+| `R2_BUCKET` | `snapestry-photos` or the actual private bucket name |
 | `R2_ACCESS_KEY_ID` | The R2 S3 Access Key ID |
 | `R2_SECRET_ACCESS_KEY` | The R2 S3 Secret Access Key |
 | `APP_ORIGINS` | Exactly the same origins as the bucket, comma-separated, e.g. `http://localhost:5173,https://app.example.com` |

@@ -300,7 +300,7 @@ test("claim codes are generated once, normalised and never sent in plaintext to 
   });
   const first = await (await send("guestStatus", {}, guest)).json();
   const code = first.guest.claimCode;
-  assert.match(code, /^TB-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/);
+  assert.match(code, /^SNAPESTRY-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/);
   assert.equal(
     (await (await send("guestStatus", {}, guest)).json()).guest.claimCode,
     undefined,
@@ -376,7 +376,7 @@ test("event codes bind to the authenticated user, preserve zeroes, and throttle 
     p_address: "192.0.2.1",
     p_code: "01234567",
   });
-  const limited = await send(action, { code: "TB-ABCD-1234" });
+  const limited = await send(action, { code: "SNAPESTRY-ABCD-1234" });
   assert.equal(limited.status, 429);
   assert.equal(limited.headers.get("Retry-After"), "900");
   assert.equal(calls[1].p_code, "");

@@ -2,7 +2,7 @@ import { launch } from "./launch.mjs";
 import assert from "node:assert/strict";
 import { build } from "vite";
 import { readFileSync, mkdirSync } from "node:fs";
-const app = "https://tuckbook.test",
+const app = "https://snapestry.test",
   root = "https://cloud.test";
 const buildApp = (beta) =>
   build({
@@ -162,7 +162,7 @@ async function profile(who, email, onboarding = false) {
           expires_in: 3600,
         });
       }
-      if (path === "/rest/v1/rpc/tuckbook_view") {
+      if (path === "/rest/v1/rpc/snapestry_view") {
         assert.equal(h.authorization, "Bearer " + who);
         if (!registered) return json(null);
         return json({
@@ -348,7 +348,7 @@ async function profile(who, email, onboarding = false) {
         }
         if (data.command.type === "claim") {
           if (data.claimCode) {
-            assert.equal(data.claimCode, "TB-EFGH-6789");
+            assert.equal(data.claimCode, "SNAPESTRY-EFGH-6789");
             manual = true;
             return json({ eventId });
           }
@@ -414,8 +414,8 @@ async function profile(who, email, onboarding = false) {
           guest: {
             claimCode: issue
               ? separate
-                ? "TB-EFGH-6789"
-                : "TB-ABCD-2345"
+                ? "SNAPESTRY-EFGH-6789"
+                : "SNAPESTRY-ABCD-2345"
               : undefined,
             ownPhotos: count
               ? [{ id: writes.at(-1), createdAt: new Date().toISOString() }]
@@ -483,7 +483,7 @@ try {
     await first.locator(".welcomeWidget").innerText(),
     /whatsapp/i,
   );
-  await tap("See how Spoolbox works");
+  await tap("See how Snapestry works");
   await tap("New event");
   assert.equal(
     await first.getByLabel("Event name").inputValue(),
@@ -493,12 +493,11 @@ try {
   assert.equal(await areaField.inputValue(), "Paris");
   await areaField.fill("");
   await first.getByLabel("Event name").fill("First adventure");
-  await tap("Next");
-  await tap("Open First adventure");
+
   const choosePhotos = async (files) => {
     const [picker] = await Promise.all([
       first.waitForEvent("filechooser"),
-      tap("Add photos"),
+      tap("Add photos (optional)"),
     ]);
     await picker.setFiles(files);
   };
@@ -508,20 +507,22 @@ try {
     await first
       .locator(".spotTarget input[type=file]")
       .dispatchEvent("cancel", { bubbles: true });
-    await first.getByText("4 of 7").waitFor();
-    await first.getByRole("heading", { name: "First adventure" }).waitFor();
+    await first.getByText("2 of 7").waitFor();
+    await first.getByLabel("Event name").waitFor();
   };
   await cancelPhotos();
   await choosePhotos("public/photos/9.jpg");
-  await first.getByRole("button", { name: "Preview with my photos" }).waitFor();
+  await first.locator(".introGrid img").waitFor();
   await cancelPhotos();
   assert.equal(await first.locator(".introGrid img").count(), 1);
+  await tap("Next");
+  await tap("Open First adventure");
   await tap("Preview with my photos");
   await tap("My scrapbook");
   await first.getByText("Example invite code").waitFor();
   await first.screenshot({ path: ".local/intro4.png" });
   await tap("Next");
-  await tap("Sign in to save as a real event");
+  await tap("Sign in and save my draft");
   assert.deepEqual(requests, []);
   await intro.login();
   assert.equal(await first.getByLabel("Group name").inputValue(), "ben");
@@ -569,7 +570,7 @@ try {
   await click("Back");
   await click("Turn scrapbook page");
   await p.getByText("Page 2 of 3").waitFor();
-  await click("See how Spoolbox works");
+  await click("See how Snapestry works");
   await p.getByText("1 of 7").waitFor();
   await p.screenshot({ path: ".local/intro1.png" });
   await p.keyboard.press("Shift+Tab");
@@ -589,7 +590,7 @@ try {
   await click("Repeat tutorial");
   await p.locator("#welcomeTitle").waitFor();
   for (const [i, name] of [
-    "See how Spoolbox works",
+    "See how Snapestry works",
     "New event",
     "Next",
     "Open Weekend trip",
@@ -649,7 +650,7 @@ try {
   assert(!created && !writes.length && !eventOtps);
   await click("Repeat tutorial");
   await p.locator("#welcomeTitle").waitFor();
-  await click("See how Spoolbox works");
+  await click("See how Snapestry works");
   await click("New event");
   await click("Skip tutorial");
   await p.getByLabel("Email address").waitFor();
@@ -662,8 +663,8 @@ try {
   assert(!created && !writes.length && !eventOtps);
   await click("Sign in with email");
   await p.getByText(/6-digit code/).waitFor();
-  assert.equal((await p.locator(".logo").innerText()).trim(), "spoolbox");
-  assert.equal(await p.locator("h1").innerText(), "Sign in to spoolbox");
+  assert.equal((await p.locator(".logo").innerText()).trim(), "Snapestry");
+  assert.equal(await p.locator("h1").innerText(), "Sign in to Snapestry");
   await login();
   await click("Explore map");
   await p.getByText("Join with event code", { exact: true }).waitFor();
@@ -877,7 +878,7 @@ try {
   await g.getByText("1 photo added by you").waitFor();
   assert.equal(new Set(writes).size, 1);
   assert.equal(count, 1);
-  await g.getByText("TB-ABCD-2345").waitFor();
+  await g.getByText("SNAPESTRY-ABCD-2345").waitFor();
   await g.getByRole("button", { name: "Sign in", exact: true }).click();
   await other.login();
   await g.getByLabel("Group name").fill("Guest");
@@ -899,7 +900,7 @@ try {
   assert.equal(await second.getByText("Copy code").count(), 0);
   await second.getByText("Add photo", { exact: true }).click();
   const crossDevice = await second.locator(".claimCode").innerText();
-  assert.equal(crossDevice, "TB-EFGH-6789");
+  assert.equal(crossDevice, "SNAPESTRY-EFGH-6789");
   second.once("dialog", (dialog) => dialog.accept());
   await second.getByRole("button", { name: "Delete photo 1" }).click();
   await second

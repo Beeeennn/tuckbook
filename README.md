@@ -1,8 +1,8 @@
-# spoolbox
+# Snapestry
 
 For the online beta, start with the [current status and two-phone checklist](instructions/CURRENT-STATE.md) and [Phase 1 deployment guide](supabase/PLAN-FOUNDATIONS.md). The standalone files below use simulated accounts and plans.
 
-The spoolbox demo works offline. On Windows, run **Open spoolbox.cmd**. You can also open **Tuckbook.html** in Edge or Chrome. Both standalone files keep their original filenames so you can return to saved work. Use the same file, location and browser profile each time. The app includes sample photos and stores changes in the browser’s IndexedDB. Clearing browser storage removes the demo data.
+The Snapestry demo works offline. On Windows, run **Open Snapestry.cmd**. You can also open **Snapestry.html** in Edge or Chrome. Use the same file, location and browser profile each time. The app includes sample photos and stores changes in the browser’s IndexedDB. Clearing browser storage removes the demo data.
 
 ## Try it
 
@@ -59,7 +59,7 @@ The Android emulator uses `http://10.0.2.2:4173` and the iOS simulator uses `htt
 ## Build and verification
 
 - `npm.cmd run build` checks strict TypeScript for the shared application and creates `dist/`.
-- `npm.cmd run standalone` regenerates Tuckbook.html from the same sources and embedded sample photography.
+- `npm.cmd run standalone` regenerates Snapestry.html from the same sources and embedded sample photography.
 - `npm.cmd test` exercises membership, allocation, purchase and privacy rules.
 - `npm.cmd run verify` rebuilds both browser versions and runs domain and browser tests. Playwright requires Chromium. Use `npx.cmd playwright install chromium` if needed or set `CHROME_PATH` to an available executable. Browser tests use the same demo dispatcher through Playwright routing and open the actual standalone file. They do not exercise live HTTP transport.
 

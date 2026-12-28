@@ -14,7 +14,7 @@ try {
     window.watermarks = [];
     const drawText = CanvasRenderingContext2D.prototype.fillText;
     CanvasRenderingContext2D.prototype.fillText = function (text, ...args) {
-      if (/^(spoolbox|tuckbook)$/i.test(text)) window.watermarks.push(text);
+      if (/^(Snapestry|snapestry)$/i.test(text)) window.watermarks.push(text);
       return drawText.call(this, text, ...args);
     };
   });
@@ -41,9 +41,9 @@ try {
             document.documentElement.scrollWidth <= window.innerWidth,
         ),
     );
-  await p.goto(pathToFileURL("Tuckbook-Demo.htm").href);
-  assert.equal(await p.title(), "spoolbox \u00b7 Your events");
-  assert.equal((await p.locator(".logo").innerText()).trim(), "spoolbox");
+  await p.goto(pathToFileURL("Snapestry-Demo.htm").href);
+  assert.equal(await p.title(), "Snapestry \u00b7 Your events");
+  assert.equal((await p.locator(".logo").innerText()).trim(), "Snapestry");
   await open("Amalfi days");
   for (const width of [320, 375, 390, 430, 500]) {
     await p.setViewportSize({ width, height: 844 });
@@ -82,7 +82,7 @@ try {
   const download = p.waitForEvent("download");
   await click("Save image");
   const file = await download;
-  assert.equal(file.suggestedFilename(), "spoolbox-post.jpg");
+  assert.equal(file.suggestedFilename(), "Snapestry-post.jpg");
   const bytes = await readFile(await file.path());
   assert.equal(bytes.readUInt16BE(0), 0xffd8);
   assert.equal(
@@ -95,7 +95,7 @@ try {
   await click("Post");
   assert.deepEqual(await dimensions(), [1080, 1350]);
   assert.deepEqual(await p.evaluate(() => [...new Set(window.watermarks)]), [
-    "spoolbox",
+    "Snapestry",
   ]);
   assert.match(await caption.inputValue(), /Barcelona weekend/);
   await p.setViewportSize({ width: 1280, height: 840 });

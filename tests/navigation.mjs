@@ -10,7 +10,7 @@ p.setDefaultTimeout(5000);
 const errors = [];
 p.on("pageerror", (e) => errors.push(e.message));
 const click = (name) => p.getByRole("button", { name, exact: true }).click();
-const url = pathToFileURL("Tuckbook.html").href;
+const url = pathToFileURL("Snapestry.html").href;
 async function back(selector) {
   await p.goBack();
   assert.equal(p.url(), url);
@@ -61,7 +61,7 @@ try {
   await back(".home .world");
   await click("Settings");
   await click("Close");
-  await p.waitForFunction(() => !history.state?.spoolboxDepth);
+  await p.waitForFunction(() => !history.state?.SnapestryDepth);
   await p.goBack();
   assert.equal(p.url(), "about:blank#outside");
   assert.deepEqual(errors, []);

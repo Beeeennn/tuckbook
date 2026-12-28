@@ -6,48 +6,48 @@ update public.guest_sessions set claimed_at=revoked_at where claimed_by_user_id 
 create unique index guest_code_unique on public.guest_sessions(claim_code_hash)
   where claim_code_hash is not null;
 
-create table tuckbook_private.claim_failures (
+create table snapestry_private.claim_failures (
   address inet not null,
   failed_at timestamptz not null default clock_timestamp()
 );
-create index claim_failures_ip on tuckbook_private.claim_failures(address,failed_at);
-create index claim_failures_time on tuckbook_private.claim_failures(failed_at);
-revoke all on tuckbook_private.claim_failures from public,anon,authenticated;
-grant select,insert,delete on tuckbook_private.claim_failures to service_role;
+create index claim_failures_ip on snapestry_private.claim_failures(address,failed_at);
+create index claim_failures_time on snapestry_private.claim_failures(failed_at);
+revoke all on snapestry_private.claim_failures from public,anon,authenticated;
+grant select,insert,delete on snapestry_private.claim_failures to service_role;
 
 -- Retain a deletion receipt so a lost response can be retried without restoring a photo.
-create table tuckbook_private.deleted_photos (
+create table snapestry_private.deleted_photos (
   photo_id uuid primary key,
   event_id uuid not null references public.events on delete cascade,
   member_id uuid not null,
   r2_key text not null,
   thumb_r2_key text not null
 );
-revoke all on tuckbook_private.deleted_photos from public,anon,authenticated;
-grant select,insert,delete on tuckbook_private.deleted_photos to service_role;
+revoke all on snapestry_private.deleted_photos from public,anon,authenticated;
+grant select,insert,delete on snapestry_private.deleted_photos to service_role;
 
 -- photo_slot already locks and counts live reservations for both guests and accounts.
 -- Also protect writes outside that RPC and prevent stale retries of deleted uploads.
-create function tuckbook_private.guard_photo_insert() returns trigger
+create function snapestry_private.guard_photo_insert() returns trigger
 language plpgsql security definer set search_path='' as $$
 declare maximum integer;
 begin
   select photo_limit into maximum from public.events where id=new.event_id for update;
   if (select count(*) from public.photos where event_id=new.event_id)>=maximum
-    or exists(select from tuckbook_private.deleted_photos where photo_id=new.id) then
+    or exists(select from snapestry_private.deleted_photos where photo_id=new.id) then
     raise exception 'Photo cannot be inserted' using errcode='23514';
   end if;
   return new;
 end;
 $$;
-revoke all on function tuckbook_private.guard_photo_insert() from public,anon,authenticated;
+revoke all on function snapestry_private.guard_photo_insert() from public,anon,authenticated;
 create trigger photo_insert_guard before insert on public.photos
-  for each row execute function tuckbook_private.guard_photo_insert();
+  for each row execute function snapestry_private.guard_photo_insert();
 
 -- Keep existing operations behind a service-only wrapper. The pre-beta flag
 -- comes from the function environment and never changes billing or credit counts.
-alter function public.tuckbook_action(uuid,jsonb,text,inet) set schema tuckbook_private;
-create function public.tuckbook_action(p_user uuid,p_request jsonb,p_guest_hash text,p_address inet,
+alter function public.snapestry_action(uuid,jsonb,text,inet) set schema snapestry_private;
+create function public.snapestry_action(p_user uuid,p_request jsonb,p_guest_hash text,p_address inet,
   p_pre_beta boolean default false, p_code_hash text default null)
 returns jsonb language plpgsql security invoker set search_path='' as $$
 declare
@@ -58,13 +58,13 @@ declare
   existing public.event_members;
   seat public.event_members;
   ph public.photos;
-  receipt tuckbook_private.deleted_photos;
+  receipt snapestry_private.deleted_photos;
   cutoff timestamptz;
   assigned uuid;
   restore integer;
 begin
   if op='guestStatus' then
-    result := tuckbook_private.tuckbook_action(null,p_request,p_guest_hash,null);
+    result := snapestry_private.snapestry_action(null,p_request,p_guest_hash,null);
     if result ? 'error' then return result; end if;
     select * into g from public.guest_sessions where token_hash=p_guest_hash and event_id=ev
       and revoked_at is null and claimed_at is null for update;
@@ -86,8 +86,8 @@ begin
       then return '{"error":"forbidden"}'; end if;
     perform pg_advisory_xact_lock(1501,hashtext(host(p_address)));
     cutoff:=clock_timestamp()-interval '15 minutes';
-    delete from tuckbook_private.claim_failures where failed_at<=cutoff;
-    if (select count(*) from tuckbook_private.claim_failures where address=p_address and failed_at>cutoff)>=5
+    delete from snapestry_private.claim_failures where failed_at<=cutoff;
+    if (select count(*) from snapestry_private.claim_failures where address=p_address and failed_at>cutoff)>=5
       then return '{"error":"rate_limited"}'; end if;
     perform 1 from public.users where id=p_user for update;
     if not found then return '{"error":"forbidden"}'; end if;
@@ -107,10 +107,10 @@ begin
       end if;
     end if;
     if assigned is null then
-      insert into tuckbook_private.claim_failures(address) values(p_address);
+      insert into snapestry_private.claim_failures(address) values(p_address);
       return '{"error":"forbidden"}';
     end if;
-    if exists(select from tuckbook_private.photo_leases where member_id=seat.id and expires_at>clock_timestamp())
+    if exists(select from snapestry_private.photo_leases where member_id=seat.id and expires_at>clock_timestamp())
       then return '{"error":"pending"}'; end if;
     select * into existing from public.event_members where event_id=ev and user_id=p_user for update;
     update public.photos set uploaded_by=p_user,guest_session_id=null
@@ -144,7 +144,7 @@ begin
       where m.event_id=ev and (m.user_id=p_user or (gs.token_hash=p_guest_hash and gs.revoked_at is null
         and gs.claimed_at is null)) for update of m;
     if not found then return '{"error":"forbidden"}'; end if;
-    select * into receipt from tuckbook_private.deleted_photos where event_id=ev and photo_id=(p_request->>'id')::uuid;
+    select * into receipt from snapestry_private.deleted_photos where event_id=ev and photo_id=(p_request->>'id')::uuid;
     if found then
       if receipt.member_id<>seat.id and seat.role<>'host' then return '{"error":"forbidden"}'; end if;
     else
@@ -152,7 +152,7 @@ begin
         (seat.role='host' or uploaded_by=p_user or guest_session_id=seat.guest_session_id)
         returning * into ph;
       if not found then return '{"error":"forbidden"}'; end if;
-      insert into tuckbook_private.deleted_photos values(ph.id,ev,seat.id,ph.r2_key,ph.thumb_r2_key)
+      insert into snapestry_private.deleted_photos values(ph.id,ev,seat.id,ph.r2_key,ph.thumb_r2_key)
         returning * into receipt;
       -- Return just one place without resetting everybody else's allowance.
       update public.event_members set remaining_slots=remaining_slots+1 where id=(
@@ -163,15 +163,15 @@ begin
     return jsonb_build_object('full',receipt.r2_key,'thumb',receipt.thumb_r2_key);
   end if;
 
-  result:=tuckbook_private.tuckbook_action(p_user,p_request,p_guest_hash,p_address);
+  result:=snapestry_private.snapestry_action(p_user,p_request,p_guest_hash,p_address);
   if op='book' and p_pre_beta and not (result ? 'error') and
       exists(select from public.events where id=ev and (ever_closed or is_closed)) then
-    update tuckbook_private.books set book=book||jsonb_strip_nulls(jsonb_build_object(
+    update snapestry_private.books set book=book||jsonb_strip_nulls(jsonb_build_object(
       'font',p_request#>'{book,font}','bg',p_request#>'{book,bg}','template',p_request#>'{book,template}'))
       where event_id=ev and user_id=p_user;
   end if;
   return result;
 end;
 $$;
-revoke all on function public.tuckbook_action(uuid,jsonb,text,inet,boolean,text) from public,anon,authenticated;
-grant execute on function public.tuckbook_action(uuid,jsonb,text,inet,boolean,text) to service_role;
+revoke all on function public.snapestry_action(uuid,jsonb,text,inet,boolean,text) from public,anon,authenticated;
+grant execute on function public.snapestry_action(uuid,jsonb,text,inet,boolean,text) to service_role;

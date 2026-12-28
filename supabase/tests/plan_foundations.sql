@@ -22,17 +22,17 @@ begin
   assert not has_column_privilege('authenticated','public.users','plus_period_end','update');
   assert not has_column_privilege('authenticated','public.events','plan_tier','update');
   insert into public.users(id,display_name) values(h,'Host'),(a,'Member');
-  ev:=(public.tuckbook_action(h,creation||'{"planTier":"event"}'::jsonb,null,null)->>'eventId')::uuid;
+  ev:=(public.snapestry_action(h,creation||'{"planTier":"event"}'::jsonb,null,null)->>'eventId')::uuid;
   select upload_invite,viewer_invite into invite,viewer from public.events where id=ev;
   assert (select plan_tier='free' and photo_limit=30 and uploader_limit=6 and byte_size_total=0
     and expires_at=now()+interval '2 years' and grace_until=expires_at+interval '90 days'
     from public.events where id=ev);
-  extra:=(public.tuckbook_action(h,creation,null,null)->>'eventId')::uuid;
-  assert public.tuckbook_action(h,creation||'{"preBeta":true}'::jsonb,null,null)->>'error'='limit';
-  assert public.tuckbook_action(h,creation,null,null,true) ? 'eventId';
-  assert public.tuckbook_action(h,credit,null,null,true)->>'error'='limit';
+  extra:=(public.snapestry_action(h,creation,null,null)->>'eventId')::uuid;
+  assert public.snapestry_action(h,creation||'{"preBeta":true}'::jsonb,null,null)->>'error'='limit';
+  assert public.snapestry_action(h,creation,null,null,true) ? 'eventId';
+  assert public.snapestry_action(h,credit,null,null,true)->>'error'='limit';
   update public.events set is_archived=true where id=extra;
-  assert tuckbook_private.active_free(h)=2;
+  assert snapestry_private.active_free(h)=2;
   assert public.photo_slot('reserve',extra,ph,h,null,100,10)->>'error'='closed';
 
   -- One host plus five anonymous uploaders. No email is needed for admission.
@@ -58,47 +58,47 @@ begin
   assert public.photo_slot('get',ev,ph,h,null)->>'full'=object_name;
   assert public.photo_slot('bulk',ev,ph,h,null)->>'error'='plan_required';
   take_snapshot:=jsonb_build_object('type','snapshot','event',ev);
-  assert public.tuckbook_action(h,take_snapshot,null,null)->>'error'='plan_required';
-  perform public.tuckbook_action(h,jsonb_build_object('type','book','event',ev,
+  assert public.snapestry_action(h,take_snapshot,null,null)->>'error'='plan_required';
+  perform public.snapestry_action(h,jsonb_build_object('type','book','event',ev,
     'book','{"font":"Georgia","template":"film"}'::jsonb),null,null);
-  assert (select book->>'template'='film' from tuckbook_private.books where event_id=ev and user_id=h);
+  assert (select book->>'template'='film' from snapestry_private.books where event_id=ev and user_id=h);
 
   update public.events set plan_tier='trip' where id=ev;
   assert (select photo_limit=150 and uploader_limit=12 and expires_at=now()+interval '5 years'
     from public.events where id=ev);
-  assert public.tuckbook_action(h,take_snapshot,null,null)->>'error'='plan_required';
+  assert public.snapestry_action(h,take_snapshot,null,null)->>'error'='plan_required';
   assert public.photo_slot('bulk',ev,ph,h,null)->>'error'='plan_required';
   update public.events set plan_tier='event' where id=ev;
   assert (select photo_limit=500 and uploader_limit is null and upgraded_from_trip
     and expires_at=now()+interval '10 years' from public.events where id=ev);
   insert into public.event_members(event_id,user_id,role) values(ev,a,'viewer');
   assert public.photo_slot('bulk',ev,ph,a,null)->>'full'=object_name;
-  snap:=(public.tuckbook_action(a,take_snapshot,null,null)->>'eventId')::uuid;
+  snap:=(public.snapestry_action(a,take_snapshot,null,null)->>'eventId')::uuid;
   assert (select parent_event_id=ev and owner_user_id=a and expires_at=now()+interval '10 years'
     and photo_refs#>>'{0,full}'=object_name from public.event_snapshots where id=snap);
   update public.users set subscription_tier='plus',plus_period_end=now()+interval '11 years' where id=a;
   assert (select expires_at=now()+interval '11 years' from public.event_snapshots where id=snap);
   delete from public.photos where id=ph;
   assert (select byte_size_total=0 from public.events where id=ev);
-  assert tuckbook_private.media_used(object_name);
+  assert snapestry_private.media_used(object_name);
   update public.event_snapshots set expires_at=now()-interval '1 second' where id=snap;
-  assert not tuckbook_private.media_used(object_name);
+  assert not snapestry_private.media_used(object_name);
   assert public.photo_slot('get',snap,ph,a,null)->>'error'='forbidden';
 
   update public.users set subscription_tier='plus',plus_period_end=now()+interval '1 day',
     monthly_upgrade_month='2000-01',monthly_upgrades_used=1 where id=h;
-  assert public.tuckbook_action(h,creation,null,null) ? 'eventId';
+  assert public.snapestry_action(h,creation,null,null) ? 'eventId';
   assert (select monthly_upgrades_used=0 from public.users where id=h);
   select id into extra from public.events where plan_tier='free' and not is_archived
     and id in (select event_id from public.event_members where user_id=h) limit 1;
-  assert public.tuckbook_action(h,jsonb_build_object('type','monthlyUpgrade','event',extra),null,null) ? 'eventId';
+  assert public.snapestry_action(h,jsonb_build_object('type','monthlyUpgrade','event',extra),null,null) ? 'eventId';
   assert (select plan_tier='plus' and photo_limit=500 and uploader_limit is null from public.events where id=extra);
-  assert public.tuckbook_action(h,credit,null,null)->>'error'='upgrade_used';
+  assert public.snapestry_action(h,credit,null,null)->>'error'='upgrade_used';
   update public.users set monthly_upgrade_month='2000-01' where id=h;
-  assert public.tuckbook_action(h,credit,null,null) ? 'eventId';
-  assert public.tuckbook_action(h,credit,null,null)->>'error'='upgrade_used';
+  assert public.snapestry_action(h,credit,null,null) ? 'eventId';
+  assert public.snapestry_action(h,credit,null,null)->>'error'='upgrade_used';
   update public.users set plus_period_end=now() where id=h;
-  assert public.tuckbook_action(h,credit,null,null)->>'error'='limit';
+  assert public.snapestry_action(h,credit,null,null)->>'error'='limit';
 end;
 $$;
 rollback;

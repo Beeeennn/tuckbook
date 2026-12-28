@@ -1,3 +1,3 @@
-// Public names only. Session keys and deployed app identifiers stay stable.
-export const appName = "spoolbox";
+// Shared public names.
+export const appName = "Snapestry";
 export const plusName = appName + "+";

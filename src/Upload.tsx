@@ -76,7 +76,7 @@ export function useQueue(
           !sending.current.has(next.key) &&
           navigator.onLine &&
           document.visibilityState === "visible" &&
-          (!wifi || window.tuckWifi || network?.type === "wifi")
+          (!wifi || window.snapestryWifi || network?.type === "wifi")
         ) {
           sending.current.add(next.key);
           const ok = await sender.current({

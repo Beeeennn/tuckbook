@@ -24,7 +24,7 @@ const root = (import.meta.env.VITE_SUPABASE_URL || "").replace(/\/$/, "");
 const key =
   import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
   import.meta.env.VITE_SUPABASE_ANON_KEY;
-const scope = "tuckbook:" + root + ":";
+const scope = "snapestry:" + root + ":";
 const sessionKey = scope + "session";
 let initialUser = cloud ? identity()?.id : undefined;
 type Session = {
@@ -268,7 +268,7 @@ function edge<T>(data: object, guest?: string) {
 }
 export async function hasProfile() {
   return !!(await authenticated<Snapshot | null>(
-    "/rest/v1/rpc/tuckbook_view",
+    "/rest/v1/rpc/snapestry_view",
     {},
   ));
 }
@@ -587,7 +587,7 @@ function unpack(state: Snapshot) {
     if (book.pinPhoto && !included.has(book.pinPhoto)) delete book.pinPhoto;
     e.book = book;
     for (const p of e.photos) {
-      const source = "tuckbook:" + user.id + ":" + e.id + ":" + p.id + ":";
+      const source = "snapestry:" + user.id + ":" + e.id + ":" + p.id + ":";
       p.url = source + "full";
       p.thumb = source + "thumb";
     }
@@ -671,12 +671,12 @@ export async function cloudApi(
     }
   }
   let state = await authenticated<Snapshot | null>(
-    "/rest/v1/rpc/tuckbook_view",
+    "/rest/v1/rpc/snapestry_view",
     {},
   );
   if (state && !a && (await autoClaim()))
     state = await authenticated<Snapshot | null>(
-      "/rest/v1/rpc/tuckbook_view",
+      "/rest/v1/rpc/snapestry_view",
       {},
     );
   return { version, data: state ? unpack(state) : null };
@@ -701,7 +701,7 @@ function expireMedia(events: EventData[]) {
 // Bulk downloads bypass the canvas cache so completed parts can be released.
 export async function downloadBlob(src: string, signal: AbortSignal) {
   let url = src;
-  if (src.startsWith("tuckbook:")) {
+  if (src.startsWith("snapestry:")) {
     const [, owner, eventId, photoId, variant] = src.split(":");
     if (owner !== identity()?.id) throw Error("Sign in to view this photo.");
     url = (
@@ -724,7 +724,7 @@ export async function downloadBlob(src: string, signal: AbortSignal) {
   return response.blob();
 }
 export async function imageUrl(src: string) {
-  if (!src.startsWith("tuckbook:")) return src;
+  if (!src.startsWith("snapestry:")) return src;
   const [, owner, eventId, photoId, variant] = src.split(":");
   if (owner !== identity()?.id) throw Error("Sign in to view this photo.");
   let pending = media.get(src);

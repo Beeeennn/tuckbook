@@ -1,8 +1,8 @@
 {
   "expo": {
-    "name": "spoolbox",
-    "slug": "tuckbook",
-    "scheme": "tuckbook",
+    "name": "Snapestry",
+    "slug": "snapestry",
+    "scheme": "snapestry",
     "userInterfaceStyle": "automatic",
     "plugins": [
       "expo-router",
@@ -16,12 +16,12 @@
       [
         "expo-media-library",
         {
-          "savePhotosPermission": "Save selected spoolbox pages and photos."
+          "savePhotosPermission": "Save selected Snapestry pages and photos."
         }
       ]
     ],
     "ios": {
-      "bundleIdentifier": "app.tuckbook.demo",
+      "bundleIdentifier": "app.snapestry.demo",
       "infoPlist": {
         "NSAppTransportSecurity": {
           "NSAllowsLocalNetworking": true
@@ -29,7 +29,7 @@
       }
     },
     "android": {
-      "package": "app.tuckbook.demo",
+      "package": "app.snapestry.demo",
       "blockedPermissions": [
         "android.permission.READ_MEDIA_IMAGES",
         "android.permission.READ_CONTACTS",

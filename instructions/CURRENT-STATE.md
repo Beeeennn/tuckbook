@@ -1,4 +1,4 @@
-# spoolbox status and release checklist
+# Snapestry status and release checklist
 
 **25 December 2026 · Phase 1 implemented locally · Hosted checks outstanding**
 
@@ -21,7 +21,7 @@ Start with the [roadmap](ROADMAP.md) for the next task and the [product specific
 - [ ] Verify that the R2 bucket is private. Check for a one-day object deletion rule scoped **only to `pending/`**. A blank prefix could delete published photos. The incomplete multipart upload rule covers a different case.
 - [ ] Match the exact website origin in R2 CORS and `APP_ORIGINS`. Check the Supabase Auth site URL and both new and returning user templates for six-digit email codes.
 - [ ] Verify the Edge Function secrets for the R2 endpoint, bucket and S3 credentials, plus `CLAIM_CODE_SECRET`, `MEDIA_CLEANUP_SECRET` and `PRE_BETA`. See [R2 setup](../supabase/TASK-1.3.md) and [Auth setup](../supabase/TASK-1.4.md) for setup details.
-- [ ] Check the two Vault entries `tuckbook_photo_access_url` and `tuckbook_media_cleanup` and the existing cleanup job described in [Keepsakes](../supabase/KEEPSAKES.md). This job processes removed references. Scheduled event expiry is separate Phase 3 work.
+- [ ] Check the two Vault entries `snapestry_photo_access_url` and `snapestry_media_cleanup` and the existing cleanup job described in [Keepsakes](../supabase/KEEPSAKES.md). This job processes removed references. Scheduled event expiry is separate Phase 3 work.
 
 ### 2. Verify the backend before the website
 
@@ -53,4 +53,4 @@ Use disposable photos and two different accounts. The [two-phone walkthrough](..
 
 ## Run locally
 
-Use `npm.cmd run dev:cloud` with the public cloud settings for the connected client. Use `Tuckbook.html` or `Tuckbook-Demo.htm` for sample data and simulated plans. These files run offline. Their demo accounts, purchase controls and invitation links cannot verify hosted behaviour.
+Use `npm.cmd run dev:cloud` with the public cloud settings for the connected client. Use `Snapestry.html` or `Snapestry-Demo.htm` for sample data and simulated plans. These files run offline. Their demo accounts, purchase controls and invitation links cannot verify hosted behaviour.

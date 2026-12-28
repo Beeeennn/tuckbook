@@ -96,7 +96,7 @@ export function photoAccess(settings: Settings) {
     const result = await crypto.subtle.sign(
       "HMAC",
       key,
-      encoder.encode("tuckbook-claim-v1:" + code),
+      encoder.encode("snapestry-claim-v1:" + code),
     );
     return Array.from(new Uint8Array(result), (b) =>
       b.toString(16).padStart(2, "0"),
@@ -106,7 +106,7 @@ export function photoAccess(settings: Settings) {
     name:
       | "photo_guest"
       | "photo_slot"
-      | "tuckbook_action"
+      | "snapestry_action"
       | "join_event_by_code"
       | "photo_sizes"
       | "photo_cleanup"
@@ -338,7 +338,7 @@ export function photoAccess(settings: Settings) {
         crypto.getRandomValues(new Uint8Array(8)),
         (b) => alphabet[b % 32],
       ).join("");
-      const status = await rpc("tuckbook_action", {
+      const status = await rpc("snapestry_action", {
         p_request: { type: "guestStatus", event: id(data.eventId) },
         p_user: null,
         p_guest_hash: await digest(guest),
@@ -346,11 +346,11 @@ export function photoAccess(settings: Settings) {
         p_address: null,
       });
       if (status.issued && status.guest?.uploaded > 0)
-        status.guest.claimCode = "TB-" + raw.slice(0, 4) + "-" + raw.slice(4);
+        status.guest.claimCode = "SNAPESTRY-" + raw.slice(0, 4) + "-" + raw.slice(4);
       return { guest: status.guest };
     }
     if (action === "deletePhoto") {
-      const row = await rpc("tuckbook_action", {
+      const row = await rpc("snapestry_action", {
         p_request: {
           type: "deletePhoto",
           event: id(data.eventId),
@@ -389,7 +389,7 @@ export function photoAccess(settings: Settings) {
             .trim()
             .toUpperCase()
             .replace(/[-\s]/g, "")
-            .replace(/^TB(?=.{8}$)/, "");
+            .replace(/^SNAPESTRY(?=.{8}$)/, "");
           manual = await codeHash(code.length === 8 ? code : "invalid");
         }
       }
@@ -407,7 +407,7 @@ export function photoAccess(settings: Settings) {
         (command.type === "rotate" && command.id === "pin")
       )
         check(typeof command.pin === "string" && /^\d{4}$/.test(command.pin));
-      return rpc("tuckbook_action", {
+      return rpc("snapestry_action", {
         p_request:
           command.type === "claim"
             ? { type: "claim", event: command.event ? id(command.event) : null }

@@ -33,5 +33,5 @@ const html = fs
         .replaceAll(/<\/script/gi, "<\\/script") +
       "</script>",
   );
-fs.writeFileSync("Tuckbook.html", html);
-fs.writeFileSync("Tuckbook-Demo.htm", html);
+fs.writeFileSync("Snapestry.html", html);
+fs.writeFileSync("Snapestry-Demo.htm", html);

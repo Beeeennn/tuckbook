@@ -13,7 +13,7 @@ try {
     toggle = p.locator(".trayToggle"),
     rail = p.locator("#event-strip");
   const height = () => p.locator(".world").evaluate((el) => el.clientHeight);
-  await p.goto(pathToFileURL("Tuckbook-Demo.htm").href);
+  await p.goto(pathToFileURL("Snapestry-Demo.htm").href);
   await toggle.waitFor();
   for (const [width, h] of [
     [1360, 850],
@@ -148,7 +148,7 @@ try {
     reducedMotion: "reduce",
   });
   desktop.setDefaultTimeout(4500);
-  await desktop.goto(pathToFileURL("Tuckbook-Demo.htm").href);
+  await desktop.goto(pathToFileURL("Snapestry-Demo.htm").href);
   const arrow = (direction) =>
     desktop.getByRole("button", { name: "Scroll events " + direction });
   await arrow("right").click();

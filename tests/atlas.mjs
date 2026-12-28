@@ -32,7 +32,7 @@ async function focus(x, y) {
   await page.waitForTimeout(120);
 }
 try {
-  await page.goto(pathToFileURL("Tuckbook-Demo.htm").href);
+  await page.goto(pathToFileURL("Snapestry-Demo.htm").href);
   await page.waitForSelector(".marker");
   await page.waitForTimeout(250);
   await capture("europe");

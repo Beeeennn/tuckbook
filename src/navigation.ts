@@ -21,7 +21,7 @@ let scheduled = false;
 let rewinding = false;
 
 function depth() {
-  return history.state?.spoolboxDepth ?? 0;
+  return history.state?.snapestryDepth ?? 0;
 }
 
 // Batch the unmount and mount when one dialog replaces another. If an in-app
@@ -40,7 +40,7 @@ function sync() {
       history.go(wanted - current);
     } else {
       for (let i = current + 1; i <= wanted; i++)
-        history.pushState({ ...history.state, spoolboxDepth: i }, "");
+        history.pushState({ ...history.state, snapestryDepth: i }, "");
     }
   });
 }

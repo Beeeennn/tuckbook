@@ -359,7 +359,7 @@ export function Editor({
               <input
                 name="venue"
                 defaultValue={d?.venue}
-                placeholder="Only people invited to this event can see this"
+                placeholder="e.g. Hyde Park"
               />
             </label>
             {(cloud
@@ -560,7 +560,7 @@ export function Settings({
             <input
               required
               name="claimCode"
-              placeholder="TB-XXXX-XXXX"
+              placeholder="SNAPESTRY-XXXX-XXXX"
               autoCapitalize="characters"
               maxLength={20}
               autoComplete="off"

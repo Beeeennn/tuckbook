@@ -10,7 +10,7 @@ try {
   const picker = page.locator(".dateButton");
   const count = async (n) =>
     assert.equal(await page.locator(".card").count(), n);
-  const url = pathToFileURL("Tuckbook-Demo.htm").href;
+  const url = pathToFileURL("Snapestry-Demo.htm").href;
   await page.goto(url);
   await picker.waitFor();
   await picker.click();

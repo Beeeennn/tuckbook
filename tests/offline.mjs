@@ -12,7 +12,7 @@ try {
   p.on("pageerror", (e) => console.error(e.message));
   const click = (t) => p.getByText(t, { exact: true }).first().click();
   const wait = (t) => p.getByText(t).first().waitFor();
-  await p.goto(pathToFileURL("Tuckbook.html").href);
+  await p.goto(pathToFileURL("Snapestry.html").href);
   await p
     .locator(".card")
     .filter({ hasText: "Barcelona weekend" })
@@ -53,7 +53,7 @@ try {
   const queued = await p.evaluate(
     () =>
       new Promise((resolve, reject) => {
-        const request = indexedDB.open("tuckbook");
+        const request = indexedDB.open("snapestry");
         request.onerror = () => reject(request.error);
         request.onsuccess = () => {
           const all = request.result

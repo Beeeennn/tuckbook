@@ -62,8 +62,8 @@ const api: typeof localApi = cloud
   : localApi;
 const actor = sessionStorage.account ?? "mia";
 const account = cloud ? identity()?.id : actor;
-const mapSizeKey = "tuckbook:mapPhotoSize:" + account;
-const themeKey = "spoolbox:appearance:" + account;
+const mapSizeKey = "snapestry:mapPhotoSize:" + account;
+const themeKey = "Snapestry:appearance:" + account;
 import type { Reply } from "./demo";
 function App() {
   const [intro, setIntro] = useState<"welcome" | "login" | "sample" | null>(

@@ -17,7 +17,7 @@ const point = async () =>
     return { left, top, err: Math.hypot(pos.x - left, pos.y - top) };
   });
 try {
-  await p.goto(pathToFileURL("Tuckbook-Demo.htm").href);
+  await p.goto(pathToFileURL("Snapestry-Demo.htm").href);
   await p.waitForSelector('[data-anchor="Positano0"]');
   await p.waitForTimeout(250);
   const before = await point();

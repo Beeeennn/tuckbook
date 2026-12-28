@@ -104,7 +104,7 @@ export function Spotlight({
   image: string;
   skip: () => void;
   tip: string;
-  children: (prompt: ReactNode) => ReactNode;
+  children: () => ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const scene = useRef<HTMLDivElement>(null);
@@ -116,7 +116,11 @@ export function Spotlight({
         ? ".card"
         : stage === 3
           ? ".tabs button:nth-child(2)"
-          : "";
+          : stage === 2
+            ? ".previewPhotos"
+            : stage === 4
+              ? ".inviteActions .primary"
+              : "";
   const number = stage === 0 ? 0 : stages.indexOf(stage) + 1;
   useLayoutEffect(() => {
     const dialog = ref.current!;
@@ -128,10 +132,7 @@ export function Spotlight({
     const layout = scene.current!;
     dialog.scrollTop = 0;
     const target = anchor ? layout.querySelector<HTMLElement>(anchor)! : null;
-    const restore = isolate(
-      target || layout.querySelector<HTMLElement>(".tourFocus") || layout,
-      layout,
-    );
+    const restore = isolate(target || layout, layout);
     const focus =
       target ||
       dialog.querySelector<HTMLElement>(
@@ -141,17 +142,16 @@ export function Spotlight({
     if (!target) return restore;
     // Align the cutout and arrow after layout changes, including phone rotation.
     const pointer = dialog.querySelector<HTMLElement>(".tourPointer")!;
-    const tray = target.closest(".eventTray");
+
     const align = () => {
       const box = target.getBoundingClientRect();
       const height = pointer.offsetHeight + 24;
       const above =
         stage === "event" ||
+        stage === 3 ||
         (box.bottom + height > dialog.clientHeight && box.top > height);
-      const trayTop = tray?.getBoundingClientRect().top;
-      const edge = trayTop && trayTop > height ? trayTop : box.top;
       pointer.classList.toggle("above", above);
-      pointer.style.top = (above ? edge - height : box.bottom + 23) + "px";
+      pointer.style.top = (above ? box.top - height : box.bottom + 23) + "px";
       const style = dialog.style;
       style.setProperty("--tour-x", box.left + "px");
       style.setProperty("--tour-y", box.top + "px");
@@ -226,7 +226,7 @@ export function Spotlight({
         }
       }}
     >
-      <div ref={scene} className="tourScene" inert={!anchor && !eventView}>
+      <div ref={scene} className="tourScene" inert={!anchor}>
         <AppHeader
           home={idle}
           layout={idle}
@@ -238,7 +238,7 @@ export function Spotlight({
           }}
         />
         {eventView ? (
-          children(anchor ? null : prompt)
+          children()
         ) : (
           <TourMap details={details} image={image} open={() => advance(2)} />
         )}
@@ -252,11 +252,11 @@ export function Spotlight({
         !eventView && (
           <div className="tourLayer" key={stage}>
             {stage === 0 ? (
-              children(null)
+              children()
             ) : (
               <div className="spotContent">
                 {prompt}
-                <div className="spotTarget">{children(null)}</div>
+                <div className="spotTarget">{children()}</div>
               </div>
             )}
           </div>

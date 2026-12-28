@@ -1,4 +1,4 @@
-# spoolbox roadmap
+# Snapestry roadmap
 
 **25 December 2026 · One plan for product, engineering and founder work**
 
@@ -11,12 +11,12 @@
 | 3 | The public website can take payments, export books and handle expiring events. | Planned |
 | 4 | iOS and Android share accounts, purchases and projects with the web app. | Planned after web validation |
 
-This is the single phase sequence for spoolbox. The plans and retention brief described payment work as its own second step. That work is **Task 3.1** in the product roadmap. The [product specification](scrapbooking-app-v1-specification.md) owns pricing, limits, privacy and retention rules. Use the [status checklist](CURRENT-STATE.md) for deployment and test evidence.
+This is the single phase sequence for Snapestry. The plans and retention brief described payment work as its own second step. That work is **Task 3.1** in the product roadmap. The [product specification](scrapbooking-app-v1-specification.md) owns pricing, limits, privacy and retention rules. Use the [status checklist](CURRENT-STATE.md) for deployment and test evidence.
 
 ## Phase 1 — Online foundation
 
 - [x] **1.1 · Database and privacy.** Supabase schema, row-level security, event roles, private preferences and projects, and rollback tests.
-- [x] **1.2 · Plans and entitlements.** Cloud Free, Trip Pass, Big Event Pass and spoolbox+ rules. The latest implementation covers active slots, monthly upgrades, retention, free editing, watermark decisions and beta access.
+- [x] **1.2 · Plans and entitlements.** Cloud Free, Trip Pass, Big Event Pass and Snapestry+ rules. The latest implementation covers active slots, monthly upgrades, retention, free editing, watermark decisions and beta access.
 - [x] **1.3 · Photo storage.** Private R2, signed uploads and reads, atomic capacity reservations, metadata stripping, JPEG limits, measured byte totals and protection for snapshot references.
 - [x] **1.4 · Cloud client and phone UX.** Email sign-in, QR uploads, event and claim codes, map picker, mobile framing, guest deletion, private projects, recovery, snapshots and ZIP downloads.
 - [ ] **Hosted acceptance.** Follow [the checklist](CURRENT-STATE.md). Confirm real sessions, privacy, retry without duplicates, measured uploads and two independent private exports. Record the result before marking this phase complete.

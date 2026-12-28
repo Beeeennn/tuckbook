@@ -1,6 +1,6 @@
-# Task 1.4 — connect spoolbox to Supabase
+# Task 1.4 — connect Snapestry to Supabase
 
-The cloud adapter is opt-in. Opening `Tuckbook.html` or `Tuckbook-Demo.htm` still runs the offline demo. The cloud version starts with your verified account and its own data. Demo photos, sample users and simulated purchases stay local.
+The cloud adapter is opt-in. Opening `Snapestry.html` or `Snapestry-Demo.htm` still runs the offline demo. The cloud version starts with your verified account and its own data. Demo photos, sample users and simulated purchases stay local.
 
 ## 1. Check the existing setup
 
@@ -9,7 +9,7 @@ Use a development Supabase project and your private R2 bucket. If you already se
 Use PowerShell in the project folder. These examples use the Supabase CLI version found in this workspace. If necessary, sign in with `npx.cmd supabase@3.8.0 login` and link the intended project with `npx.cmd supabase@3.8.0 link --project-ref YOUR_PROJECT_REF`.
 
 ```powershell
-Set-Location "C:\Users\benja\OneDrive\Desktop\tuckbook"
+Set-Location "C:\Users\benja\OneDrive\Desktop\snapestry"
 npx.cmd supabase@3.8.0 migration list --remote
 npx.cmd supabase@3.8.0 db push --remote --dry-run
 ```
@@ -30,16 +30,16 @@ npx.cmd supabase@3.8.0 db push --remote
 npx.cmd supabase@3.8.0 functions deploy photo-access --use-api
 ```
 
-**Redeploy before releasing the new website.** The same function now verifies membership changes, guest status and photo claims. Its per-function JWT setting permits PIN-free contributor links. Member operations require a verified Supabase account token. Keep `tuckbook_private` outside the exposed Data API schemas.
+**Redeploy before releasing the new website.** The same function now verifies membership changes, guest status and photo claims. Its per-function JWT setting permits PIN-free contributor links. Member operations require a verified Supabase account token. Keep `snapestry_private` outside the exposed Data API schemas.
 
 In the test project's SQL Editor run [the Task 1.4 test](tests/task_1_4_cloud.sql) as a single script. It rolls back after checking limits, different roles, guest claims, revoked access, private drafts and host isolation. Run [guest_claim_codes.sql](tests/guest_claim_codes.sql) separately. It rolls back after checking one-time redemption, seat and photo ownership, caps, deletion and the five-failure limit. If you have not run the [Task 1.1](tests/task_1_1_rls.sql) or [Task 1.3](tests/task_1_3_photo_access.sql) tests yet, run those separately too.
 
 ## 3. Set up email codes
 
-Enable email sign-in and new signups in Supabase Authentication. Set email OTP length to six digits. In the email templates, set both **Magic Link or OTP** and **Confirm signup** to include the code. Use **Your spoolbox sign-in code** as the subject and **spoolbox** as the sender name where configured. An example template body is
+Enable email sign-in and new signups in Supabase Authentication. Set email OTP length to six digits. In the email templates, set both **Magic Link or OTP** and **Confirm signup** to include the code. Use **Your Snapestry sign-in code** as the subject and **Snapestry** as the sender name where configured. An example template body is
 
 ```html
-<p>Your spoolbox sign-in code is <strong>{{ .Token }}</strong>.</p>
+<p>Your Snapestry sign-in code is <strong>{{ .Token }}</strong>.</p>
 <p>Enter it in the same browser where you requested it.</p>
 ```
 

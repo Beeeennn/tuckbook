@@ -2,18 +2,18 @@
 create extension if not exists pgcrypto with schema extensions;
 alter table public.events add column upload_invite uuid not null default gen_random_uuid() unique;
 
-create table tuckbook_private.pin_failures (
+create table snapestry_private.pin_failures (
   address inet not null,
   failed_at timestamptz not null default clock_timestamp()
 );
-create index pin_failures_ip on tuckbook_private.pin_failures(address, failed_at);
-create index pin_failures_age on tuckbook_private.pin_failures(failed_at);
+create index pin_failures_ip on snapestry_private.pin_failures(address, failed_at);
+create index pin_failures_age on snapestry_private.pin_failures(failed_at);
 
 
 alter table public.event_members
   add constraint event_members_event_id_id_key unique (event_id, id);
 
-create table tuckbook_private.photo_leases (
+create table snapestry_private.photo_leases (
   photo_id uuid primary key,
   attempt uuid not null default gen_random_uuid(),
   event_id uuid not null,
@@ -23,12 +23,12 @@ create table tuckbook_private.photo_leases (
   expires_at timestamptz not null default (clock_timestamp() + interval '10 minutes'),
   foreign key (event_id, member_id) references public.event_members(event_id,id) on delete cascade
 );
-create index photo_leases_event on tuckbook_private.photo_leases(event_id, expires_at);
-revoke all on tuckbook_private.pin_failures, tuckbook_private.photo_leases
+create index photo_leases_event on snapestry_private.photo_leases(event_id, expires_at);
+revoke all on snapestry_private.pin_failures, snapestry_private.photo_leases
   from public, anon, authenticated;
-grant usage on schema tuckbook_private to service_role;
-grant select, insert, delete on tuckbook_private.pin_failures,
-  tuckbook_private.photo_leases to service_role;
+grant usage on schema snapestry_private to service_role;
+grant select, insert, delete on snapestry_private.pin_failures,
+  snapestry_private.photo_leases to service_role;
 
 -- The edge passes a SHA-256 digest of a browser-generated 256-bit secret.
 -- Normal failures must return (not raise), so the rolling counter commits.
@@ -48,8 +48,8 @@ begin
   end if;
   perform pg_advisory_xact_lock(1301, hashtext(host(p_address)));
   cutoff := clock_timestamp() - interval '15 minutes';
-  delete from tuckbook_private.pin_failures where failed_at <= cutoff;
-  if (select count(*) from tuckbook_private.pin_failures
+  delete from snapestry_private.pin_failures where failed_at <= cutoff;
+  if (select count(*) from snapestry_private.pin_failures
       where address = p_address and failed_at > cutoff) >= 5 then
     return '{"error":"rate_limited"}';
   end if;
@@ -58,7 +58,7 @@ begin
   if not found or e.expires_at <= clock_timestamp()
       or e.pin_hash not like '$2%' or
       extensions.crypt(p_pin, e.pin_hash) is distinct from e.pin_hash then
-    insert into tuckbook_private.pin_failures(address) values (p_address);
+    insert into snapestry_private.pin_failures(address) values (p_address);
     return '{"error":"forbidden"}';
   end if;
   -- Serialize admission with reservations. Recheck invite and PIN after any wait.
@@ -86,15 +86,15 @@ begin
 
   if e.cap_mode = 'person' then
     -- Keep pending slots assigned. Divide only the unreserved remainder.
-    delete from tuckbook_private.photo_leases
+    delete from snapestry_private.photo_leases
       where event_id=e.id and expires_at <= clock_timestamp();
     available := greatest(0,e.photo_limit -
       (select count(*) from public.photos where event_id=e.id) -
-      (select count(*) from tuckbook_private.photo_leases where event_id=e.id));
+      (select count(*) from snapestry_private.photo_leases where event_id=e.id));
     with shares as (
       select m.id, row_number() over(order by m.joined_at,m.id) as pos,
         count(*) over() as n,
-        (select count(*) from tuckbook_private.photo_leases l where l.member_id=m.id) as held
+        (select count(*) from snapestry_private.photo_leases l where l.member_id=m.id) as held
       from public.event_members m where m.event_id=e.id and m.role <> 'viewer'
     )
     update public.event_members m set remaining_slots =
@@ -117,7 +117,7 @@ declare
   e public.events;
   m public.event_members;
   p public.photos;
-  l tuckbook_private.photo_leases;
+  l snapestry_private.photo_leases;
   prefix text;
   used integer;
 begin
@@ -155,9 +155,9 @@ begin
     end if;
     return '{"error":"conflict"}';
   end if;
-  delete from tuckbook_private.photo_leases
+  delete from snapestry_private.photo_leases
     where event_id=e.id and expires_at <= clock_timestamp();
-  select * into l from tuckbook_private.photo_leases where photo_id=p_photo;
+  select * into l from snapestry_private.photo_leases where photo_id=p_photo;
   if found and (l.event_id<>e.id or l.member_id<>m.id) then
     return '{"error":"conflict"}';
   end if;
@@ -165,7 +165,7 @@ begin
     return '{"error":"stale"}';
   end if;
   if p_action='cancel' then
-    delete from tuckbook_private.photo_leases where photo_id=p_photo;
+    delete from snapestry_private.photo_leases where photo_id=p_photo;
     return '{"state":"cancelled"}';
   end if;
   if e.is_closed then return '{"error":"closed"}'; end if;
@@ -181,12 +181,12 @@ begin
       end if;
     else
       used := (select count(*) from public.photos where event_id=e.id) +
-              (select count(*) from tuckbook_private.photo_leases where event_id=e.id);
+              (select count(*) from snapestry_private.photo_leases where event_id=e.id);
       if used >= e.photo_limit or (e.cap_mode='person' and m.remaining_slots <=
-          (select count(*) from tuckbook_private.photo_leases where member_id=m.id)) then
+          (select count(*) from snapestry_private.photo_leases where member_id=m.id)) then
         return '{"error":"full"}';
       end if;
-      insert into tuckbook_private.photo_leases(photo_id,event_id,member_id,image_bytes,thumb_bytes)
+      insert into snapestry_private.photo_leases(photo_id,event_id,member_id,image_bytes,thumb_bytes)
         values(p_photo,e.id,m.id,p_bytes,p_thumb_bytes) returning * into l;
     end if;
   end if;
@@ -206,7 +206,7 @@ begin
     if e.cap_mode='person' then
       update public.event_members set remaining_slots=remaining_slots-1 where id=m.id;
     end if;
-    delete from tuckbook_private.photo_leases where photo_id=p_photo;
+    delete from snapestry_private.photo_leases where photo_id=p_photo;
     return '{"state":"complete"}';
   end if;
   return jsonb_build_object('state','pending','attempt',l.attempt,'prefix',prefix,

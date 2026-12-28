@@ -35,7 +35,7 @@ async function exportPage(message) {
   }, bytes.toString("base64"));
 }
 try {
-  await page.goto(pathToFileURL("Tuckbook-Demo.htm").href);
+  await page.goto(pathToFileURL("Snapestry-Demo.htm").href);
   await plan("plus");
   await page
     .locator(".card")
@@ -77,7 +77,7 @@ try {
   await click("Edit scrapbook");
   await page.getByText(/This page uses free events/).waitFor();
   assert.deepEqual(
-    await exportPage(/standard resolution with a spoolbox watermark/),
+    await exportPage(/standard resolution with a Snapestry watermark/),
     [1080, 1350],
   );
   await click("Close");

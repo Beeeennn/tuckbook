@@ -5,7 +5,7 @@ const b = await launch();
 try {
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 } }),
     p = await ctx.newPage(),
-    url = pathToFileURL("Tuckbook.html").href;
+    url = pathToFileURL("Snapestry.html").href;
   p.setDefaultTimeout(6000);
   p.on("pageerror", (e) => console.log(e.message));
   const click = (t) => p.getByText(t, { exact: true }).first().click();
@@ -86,18 +86,18 @@ try {
   await click("Your events");
   await p.getByLabel("Settings", { exact: true }).click();
   await click("Replay intro");
-  await click("See how Spoolbox works");
+  await click("See how Snapestry works");
   await p.getByRole("button", { name: "New event" }).click();
   assert.equal(await p.getByLabel("Event name").inputValue(), "Weekend trip");
   assert.equal(
     await p.getByLabel("Rough area (optional)").inputValue(),
     "Paris",
   );
+  await p
+    .locator(".spotTarget input[type=file]")
+    .dispatchEvent("cancel", { bubbles: true });
   await click("Next");
   await p.getByRole("button", { name: "Open Weekend trip" }).click();
-  await p
-    .locator(".tourEvent input[type=file]")
-    .dispatchEvent("cancel", { bubbles: true });
   await click("Preview with sample photos");
   await click("My scrapbook");
   await click("Next");

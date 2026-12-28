@@ -21,7 +21,7 @@ export async function api(payload: RequestData): Promise<Reply> {
     return response.json();
   }
   return new Promise((ok, no) => {
-    const request = indexedDB.open("tuckbook-demo", 1);
+    const request = indexedDB.open("snapestry-demo", 1);
     request.onerror = () => no(request.error);
     request.onupgradeneeded = () => request.result.createObjectStore("state");
     request.onsuccess = () => {

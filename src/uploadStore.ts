@@ -1,6 +1,6 @@
 export function store(mode: IDBTransactionMode): Promise<IDBObjectStore> {
   return new Promise((ok, no) => {
-    const r = indexedDB.open("tuckbook", 1);
+    const r = indexedDB.open("snapestry", 1);
     r.onupgradeneeded = () =>
       r.result.createObjectStore("uploads", { keyPath: "key" });
     r.onerror = () => no(r.error);

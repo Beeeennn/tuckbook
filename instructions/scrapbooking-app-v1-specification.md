@@ -1,4 +1,4 @@
-# spoolbox product specification
+# Snapestry product specification
 
 **25 December 2026 · Mobile-first web app · English interface for an international audience**
 
@@ -33,15 +33,15 @@ These are the reference prices and implemented cloud limits. Billing is planned 
 | Free · `free` | £0 | 30 | 6 | 2 years | No |
 | Trip Pass · `trip` | £1.99 once | 150 | 12 | 5 years | No |
 | Big Event Pass · `event` | £10 once | 500 | Unlimited | 10 years | Yes |
-| spoolbox+ upgraded event · `plus` | One monthly upgrade from an £18/year subscription | 500 | Unlimited | 10 years | Yes |
+| Snapestry+ upgraded event · `plus` | One monthly upgrade from an £18/year subscription | 500 | Unlimited | 10 years | Yes |
 
 - **Free slots.** Each creator has two active Free events. Past memories and closed Free events count. Joining someone else’s event does not. Upgraded, expired and archived events release a slot. Moving into a new month does not refill these slots.
 - **Seats.** Uploaders include the host, contributors and admitted QR guests. Free also has two viewer seats. Paid events have unlimited viewers. A preview consumes no seat. Enforce limits when admitting a member, changing a role and accepting uploads.
 - **Upgrades.** Trip to Big Event costs £8.01 after credit. Upgrades set the tier’s total capacity and extend retention without shortening an existing longer term. Legacy events keep larger allowances and longer dates. A purchaser leaving does not remove an event upgrade.
-- **Accounts.** Account tiers are Free and spoolbox+. An active subscriber has a future `plus_period_end`. Each UTC month provides one upgrade for creation or a hosted Free event. Unused upgrades expire. Ending Plus preserves upgraded events and saved work.
+- **Accounts.** Account tiers are Free and Snapestry+. An active subscriber has a future `plus_period_end`. Each UTC month provides one upgrade for creation or a hosted Free event. Unused upgrades expire. Ending Plus preserves upgraded events and saved work.
 - **Editing.** Opening, editing and saving scrapbooks and posts are free, including during open uploads. A paid event is never required to use the page editor.
 - **Exports.** Active subscribers can export any project without a watermark. Otherwise every included photo placed in the project must come from a paid event. Recheck all pages, Polaroids and film frames after replacement, exclusion or removal. Unused event selections do not count. A Free photo in a mixed book or post means a subtle watermark across the export. Explain this before export. Empty projects with no placed photos also receive a watermark outside Plus or preview access.
-- **Downloads.** Active subscribers can use ZIPs and snapshots across all their events. Other members receive these perks through Big Event and spoolbox+ upgraded events. Single-photo saving remains available to every signed-in member.
+- **Downloads.** Active subscribers can use ZIPs and snapshots across all their events. Other members receive these perks through Big Event and Snapestry+ upgraded events. Single-photo saving remains available to every signed-in member.
 - **Pre-beta.** Pair `VITE_PRE_BETA=true` with `PRE_BETA=true` on the server. Grant clean exports, ZIPs, snapshots and unlimited active Free slots. Keep per-event limits and role checks. Preview access neither creates a paid subscription nor issues a monthly upgrade. Keep checkout hidden.
 
 Use [the entitlement helpers](../src/lib/entitlements.ts) and [migration 008](../supabase/migrations/20261225000800_plan_foundations.sql) when implementing or testing these rules.
@@ -58,7 +58,7 @@ Use one email flow for new and returning members. Support numeric input and one-
 | Contributor QR or `/e/<token>` | Open the guest uploader directly without an event PIN. The host can pause, resume or replace the contributor link. |
 | Viewer link and four-digit PIN | Admit a signed-in viewer without upload rights. Only the host manages the PIN. |
 | Eight-digit event code, e.g. `0123 4567` | Join as a signed-in contributor. Accept spaces or hyphens and preserve leading zeros. Repeat joins retain the existing seat and role. Show the code on a taped Polaroid with a copy button and joining instructions. Explain when the contributor seats are full. Members can copy the code. Only the host can regenerate it. |
-| Guest claim code, e.g. `TB-ABCD-2345` | Claim previous uploads once from another device. Show it after the first successful upload and offer Copy. |
+| Guest claim code, e.g. `SNAPESTRY-ABCD-2345` | Claim previous uploads once from another device. Show it after the first successful upload and offer Copy. |
 
 Limit failed join-code attempts to five per 15 minutes by account and IP. Rate-limit PIN and claim attempts by IP. Store only protected proofs server-side. After sign-in, automatically claim valid guest sessions from the same browser. For either claim path, transfer attribution and convert or merge the original seat atomically. Preserve the remaining allowance, invalidate the proof and prevent duplicate photos.
 

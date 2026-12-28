@@ -1,11 +1,11 @@
--- Contributor links are independent of viewer PINs. Only tuckbook_view exposes codes.
+-- Contributor links are independent of viewer PINs. Only snapestry_view exposes codes.
 alter table public.events add column join_code text,
   add column invite_paused boolean not null default false;
 alter table public.events drop constraint events_category_check,
   add constraint events_category_check check (category in
     ('General','Trip','Holiday','Birthday','Night Out','Family','Other'));
 
-create function tuckbook_private.new_event_code() returns text
+create function snapestry_private.new_event_code() returns text
 language plpgsql volatile security definer set search_path='' as $$
 declare candidate text; bytes bytea;
 begin
@@ -18,22 +18,22 @@ begin
   end loop;
 end;
 $$;
-revoke all on function tuckbook_private.new_event_code() from public,anon,authenticated;
-grant execute on function tuckbook_private.new_event_code() to service_role;
-alter table public.events alter column join_code set default tuckbook_private.new_event_code();
+revoke all on function snapestry_private.new_event_code() from public,anon,authenticated;
+grant execute on function snapestry_private.new_event_code() to service_role;
+alter table public.events alter column join_code set default snapestry_private.new_event_code();
 create unique index event_code_unique on public.events(join_code);
 update public.events set join_code=default;
 alter table public.events alter column join_code set not null,
   add constraint numeric_event_code check(join_code ~ '^[0-9]{8}$');
 
-create table tuckbook_private.join_failures (
+create table snapestry_private.join_failures (
   address inet not null, account uuid not null, failed_at timestamptz not null default clock_timestamp()
 );
-create index join_ip on tuckbook_private.join_failures(address,failed_at);
-create index join_account on tuckbook_private.join_failures(account,failed_at);
-create index join_time on tuckbook_private.join_failures(failed_at);
-revoke all on tuckbook_private.join_failures from public,anon,authenticated;
-grant select,insert,delete on tuckbook_private.join_failures to service_role;
+create index join_ip on snapestry_private.join_failures(address,failed_at);
+create index join_account on snapestry_private.join_failures(account,failed_at);
+create index join_time on snapestry_private.join_failures(failed_at);
+revoke all on snapestry_private.join_failures from public,anon,authenticated;
+grant select,insert,delete on snapestry_private.join_failures to service_role;
 
 create function public.join_event_by_code(p_user uuid,p_address inet,p_code text)
 returns jsonb language plpgsql security invoker set search_path='' as $$
@@ -47,24 +47,24 @@ begin
   perform pg_advisory_xact_lock(1601,hashtext(host(p_address)));
   perform pg_advisory_xact_lock(1602,hashtext(p_user::text));
   cutoff:=clock_timestamp()-interval '15 minutes';
-  delete from tuckbook_private.join_failures where failed_at<=cutoff;
-  if (select count(*) from tuckbook_private.join_failures where address=p_address and failed_at>cutoff)>=5
-    or (select count(*) from tuckbook_private.join_failures where account=p_user and failed_at>cutoff)>=5
+  delete from snapestry_private.join_failures where failed_at<=cutoff;
+  if (select count(*) from snapestry_private.join_failures where address=p_address and failed_at>cutoff)>=5
+    or (select count(*) from snapestry_private.join_failures where account=p_user and failed_at>cutoff)>=5
     then return '{"error":"rate_limited"}'; end if;
   select * into e from public.events where code ~ '^[0-9]{8}$' and join_code=code
     and expires_at>clock_timestamp() for update;
   if not found then
-    insert into tuckbook_private.join_failures(address,account) values(p_address,p_user);
+    insert into snapestry_private.join_failures(address,account) values(p_address,p_user);
     return '{"error":"bad_code"}';
   end if;
   if exists(select from public.event_members where event_id=e.id and user_id=p_user)
     then return jsonb_build_object('eventId',e.id); end if;
   if e.pass_count=0 and (select count(*) from public.event_members where event_id=e.id and role<>'viewer')>=4 then
-    insert into tuckbook_private.join_failures(address,account) values(p_address,p_user);
+    insert into snapestry_private.join_failures(address,account) values(p_address,p_user);
     return '{"error":"seats_full"}';
   end if;
   insert into public.event_members(event_id,user_id,role) values(e.id,p_user,'contributor');
-  perform tuckbook_private.redistribute(e.id);
+  perform snapestry_private.redistribute(e.id);
   return jsonb_build_object('eventId',e.id);
 end;
 $$;
@@ -87,13 +87,13 @@ begin
     then return '{"error":"invalid"}'; end if;
   perform pg_advisory_xact_lock(1301,hashtext(host(p_address)));
   cutoff:=clock_timestamp()-interval '15 minutes';
-  delete from tuckbook_private.pin_failures where failed_at<=cutoff;
-  if (select count(*) from tuckbook_private.pin_failures where address=p_address and failed_at>cutoff)>=5
+  delete from snapestry_private.pin_failures where failed_at<=cutoff;
+  if (select count(*) from snapestry_private.pin_failures where address=p_address and failed_at>cutoff)>=5
     then return '{"error":"rate_limited"}'; end if;
   select * into e from public.events where upload_invite=p_invite for update;
   if not found or e.expires_at<=clock_timestamp() or (p_pin is not null and
       (e.pin_hash not like '$2%' or extensions.crypt(p_pin,e.pin_hash) is distinct from e.pin_hash)) then
-    insert into tuckbook_private.pin_failures(address) values(p_address);
+    insert into snapestry_private.pin_failures(address) values(p_address);
     return '{"error":"forbidden"}';
   end if;
   if e.invite_paused then return '{"error":"paused"}'; end if;
@@ -110,7 +110,7 @@ begin
   -- A preview never consumes a seat or leaks other members' details.
   if p_name is null then
     available:=greatest(0,e.photo_limit-(select count(*) from public.photos where event_id=e.id)
-      -(select count(*) from tuckbook_private.photo_leases where event_id=e.id and expires_at>clock_timestamp()));
+      -(select count(*) from snapestry_private.photo_leases where event_id=e.id and expires_at>clock_timestamp()));
     return jsonb_build_object('guest',jsonb_build_object('id',e.id,'title',e.title,
       'photoLimit',e.photo_limit,'passes',e.pass_count,'mode',e.cap_mode,'total',e.photo_limit-available,
       'photos','[]'::jsonb,'members',jsonb_build_array(jsonb_build_object('name','Guest','id','guest',
@@ -121,7 +121,7 @@ begin
   insert into public.guest_sessions(event_id,display_name,token_hash,admitted_by)
     values(e.id,btrim(p_name),p_token_hash,p_invite) returning * into g;
   insert into public.event_members(event_id,guest_session_id,role) values(e.id,g.id,'contributor');
-  if e.cap_mode='person' then perform tuckbook_private.redistribute(e.id); end if;
+  if e.cap_mode='person' then perform snapestry_private.redistribute(e.id); end if;
   return jsonb_build_object('eventId',e.id);
 end;
 $$;

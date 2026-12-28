@@ -31,8 +31,8 @@ begin
   update public.events set uploader_limit=4 where id=ev; -- exercise a smaller custom cap
   assert code ~ '^[0-9]{8}$';
   insert into public.event_members(event_id,user_id,role,remaining_slots) values(ev,h,'host',24);
-  assert public.tuckbook_action(b,jsonb_build_object('type','rotateCode','event',ev),null,null)->>'error'='forbidden';
-  perform public.tuckbook_action(h,jsonb_build_object('type','rotateCode','event',ev),null,null);
+  assert public.snapestry_action(b,jsonb_build_object('type','rotateCode','event',ev),null,null)->>'error'='forbidden';
+  perform public.snapestry_action(h,jsonb_build_object('type','rotateCode','event',ev),null,null);
   assert (select join_code<>code from public.events where id=ev);
   assert public.join_event_by_code(a,'192.0.2.11',code)->>'error'='bad_code';
   select join_code into code from public.events where id=ev;
@@ -47,35 +47,35 @@ begin
   assert public.photo_guest(invite,null,'192.0.2.14',proof,null)#>>'{guest,id}'=ev::text;
   assert (select count(*) from public.event_members where event_id=ev)=2;
   assert public.photo_guest(invite,null,'192.0.2.14',proof,'Guest')->>'eventId'=ev::text;
-  perform public.tuckbook_action(h,jsonb_build_object('type','pauseInvite','event',ev),null,null);
+  perform public.snapestry_action(h,jsonb_build_object('type','pauseInvite','event',ev),null,null);
   assert public.photo_guest(invite,null,'192.0.2.14',proof,null)->>'error'='paused';
   assert public.photo_slot('reserve',ev,ph,null,proof,12,10)->>'error'='forbidden';
-  perform public.tuckbook_action(h,jsonb_build_object('type','resumeInvite','event',ev),null,null);
+  perform public.snapestry_action(h,jsonb_build_object('type','resumeInvite','event',ev),null,null);
   assert public.join_event_by_code(b,'192.0.2.15',code)->>'eventId'=ev::text;
   assert public.join_event_by_code(c,'192.0.2.16',code)->>'error'='seats_full';
   assert public.join_event_by_code(a,'192.0.2.11',code)->>'eventId'=ev::text;
   r:=public.photo_slot('reserve',ev,ph,null,proof,12,10);
   assert public.photo_slot('finish',ev,ph,null,proof,12,null,(r->>'attempt')::uuid,1)->>'state'='complete';
-  perform public.tuckbook_action(h,jsonb_build_object('type','rotate','event',ev,'id','0'),null,null);
+  perform public.snapestry_action(h,jsonb_build_object('type','rotate','event',ev,'id','0'),null,null);
   assert public.photo_guest(invite,null,'192.0.2.14',proof,null)->>'error'='forbidden';
   assert public.photo_slot('reserve',ev,later,null,proof,12,10)->>'error'='forbidden';
   select r2_key into k from public.photos where id=ph;
-  assert public.tuckbook_action(c,jsonb_build_object('type','snapshot','event',ev),null,null,true)->>'error'='forbidden';
-  snap:=(public.tuckbook_action(a,jsonb_build_object('type','snapshot','event',ev),null,null,true)->>'eventId')::uuid;
+  assert public.snapestry_action(c,jsonb_build_object('type','snapshot','event',ev),null,null,true)->>'error'='forbidden';
+  snap:=(public.snapestry_action(a,jsonb_build_object('type','snapshot','event',ev),null,null,true)->>'eventId')::uuid;
   assert snap is not null;
   update public.events set title='Changed live title' where id=ev;
   r:=public.photo_slot('reserve',ev,later,h,null,12,10);
   assert public.photo_slot('finish',ev,later,h,null,12,null,(r->>'attempt')::uuid,1)->>'state'='complete';
   assert public.photo_slot('get',snap,later,a,null)->>'error'='forbidden';
-  assert public.tuckbook_action(h,jsonb_build_object('type','deletePhoto','event',ev,'id',ph),null,null)->>'retained'='true';
-  perform public.tuckbook_action(a,jsonb_build_object('type','leave','event',ev),null,null);
+  assert public.snapestry_action(h,jsonb_build_object('type','deletePhoto','event',ev,'id',ph),null,null)->>'retained'='true';
+  perform public.snapestry_action(a,jsonb_build_object('type','leave','event',ev),null,null);
   assert public.photo_slot('get',snap,ph,a,null)->>'full'=k;
   assert public.photo_slot('get',snap,ph,h,null)->>'error'='forbidden';
   delete from public.events where id=ev;
   assert (select source_event_id is null and title='Frozen trip' and jsonb_array_length(photo_refs)=1
     from public.event_snapshots where id=snap);
   assert public.photo_slot('get',snap,ph,a,null)->>'full'=k;
-  assert tuckbook_private.media_used(k);
+  assert snapestry_private.media_used(k);
   assert not (public.photo_cleanup('{}')::text like '%'||k||'%');
   perform set_config('test.snapshot',snap::text,true);
   perform set_config('test.object',k,true);
@@ -88,7 +88,7 @@ declare snap uuid:=current_setting('test.snapshot')::uuid; state jsonb;
 begin
   perform set_config('request.jwt.claim.sub','61000000-0000-4000-8000-000000000002',true);
   perform set_config('request.jwt.claims','{"sub":"61000000-0000-4000-8000-000000000002","role":"authenticated"}',true);
-  state:=public.tuckbook_view();
+  state:=public.snapestry_view();
   assert state#>>'{events,0,id}'=snap::text and state#>>'{events,0,title}'='Frozen trip';
   assert state::text not like '%photos/%';
   assert (select count(id) from public.event_snapshots where id=snap)=1;
@@ -97,15 +97,15 @@ begin
   perform set_config('request.jwt.claim.sub','61000000-0000-4000-8000-000000000001',true);
   perform set_config('request.jwt.claims','{"sub":"61000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
   assert (select count(id) from public.event_snapshots where id=snap)=0;
-  assert jsonb_array_length(public.tuckbook_view()->'events')=0;
+  assert jsonb_array_length(public.snapestry_view()->'events')=0;
 end;
 $$;
 reset role;
 delete from auth.users where id='61000000-0000-4000-8000-000000000002';
 do $$
 begin
-  assert not tuckbook_private.media_used(current_setting('test.object'));
-  assert exists(select from tuckbook_private.media_cleanup where object_key=current_setting('test.object'));
+  assert not snapestry_private.media_used(current_setting('test.object'));
+  assert exists(select from snapestry_private.media_cleanup where object_key=current_setting('test.object'));
 end;
 $$;
 rollback;

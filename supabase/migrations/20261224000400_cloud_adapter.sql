@@ -11,25 +11,25 @@ alter table public.users
   add column plain_pins boolean not null default false;
 grant select (ever_closed,country_label) on public.events to authenticated;
 
-create table tuckbook_private.creations (
+create table snapestry_private.creations (
   event_id uuid primary key,
   creator uuid not null references public.users on delete cascade,
   kind text not null check(kind in ('free','credit','past')),
   created_at timestamptz not null default now()
 );
-create index creations_by_user on tuckbook_private.creations(creator,kind,created_at);
-create table tuckbook_private.books (
+create index creations_by_user on snapestry_private.creations(creator,kind,created_at);
+create table snapestry_private.books (
   user_id uuid not null,
   event_id uuid not null,
   book jsonb not null default '{}',
   primary key(user_id,event_id),
   foreign key(event_id,user_id) references public.event_members(event_id,user_id) on delete cascade
 );
-revoke all on tuckbook_private.books,tuckbook_private.creations from public,anon,authenticated;
-grant select,insert,update,delete on tuckbook_private.books,tuckbook_private.creations to service_role;
+revoke all on snapestry_private.books,snapestry_private.creations from public,anon,authenticated;
+grant select,insert,update,delete on snapestry_private.books,snapestry_private.creations to service_role;
 
 -- Return only the caller's private work. Never return object keys, hashes or other profiles.
-create function public.tuckbook_view() returns jsonb
+create function public.snapestry_view() returns jsonb
 language sql stable security definer set search_path='' as $$
   select jsonb_build_object(
     'now',floor(extract(epoch from now())*1000),
@@ -40,9 +40,9 @@ language sql stable security definer set search_path='' as $$
       'subscriptionExpiresAt',to_char(u.subscription_expires_at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS"Z"'),
       'proCreditPeriod',to_char(u.pro_credit_period,'YYYY-MM'),
       'monthlyProCreditsUsed',u.monthly_pro_credits_used,
-      'past',(select count(*) from tuckbook_private.creations where creator=u.id and kind='past'),
+      'past',(select count(*) from snapestry_private.creations where creator=u.id and kind='past'),
       'created',array(select floor(extract(epoch from created_at)*1000)
-        from tuckbook_private.creations where creator=u.id and kind='free'
+        from snapestry_private.creations where creator=u.id and kind='free'
         and created_at >= date_trunc('month',now(),'UTC')),
       'notifications','[]'::jsonb,
       'blocked',array(select blocked_id from public.blocked_users where blocker_id=u.id),
@@ -80,35 +80,35 @@ language sql stable security definer set search_path='' as $$
           'pinPhoto',coalesce((select photo_id::text from public.user_photo_preferences where event_id=e.id and user_id=u.id and is_pin_photo),''),
           'excluded',array(select photo_id from public.user_photo_preferences where event_id=e.id and user_id=u.id and is_excluded)))
       from public.events e join public.event_members me on me.event_id=e.id and me.user_id=u.id
-      left join tuckbook_private.books b on b.event_id=e.id and b.user_id=u.id
+      left join snapestry_private.books b on b.event_id=e.id and b.user_id=u.id
       where e.expires_at>now() order by e.created_at desc,e.id))
   from public.users u where u.id=auth.uid();
 $$;
-revoke all on function public.tuckbook_view() from public,anon;
-grant execute on function public.tuckbook_view() to authenticated;
+revoke all on function public.snapestry_view() from public,anon;
+grant execute on function public.snapestry_view() to authenticated;
 
 -- Called with the event locked. Preserve accepted photos and outstanding leases.
-create function tuckbook_private.redistribute(ev uuid) returns void
+create function snapestry_private.redistribute(ev uuid) returns void
 language plpgsql set search_path='' as $$
 declare available integer;
 begin
-  delete from tuckbook_private.photo_leases where event_id=ev and expires_at<=clock_timestamp();
+  delete from snapestry_private.photo_leases where event_id=ev and expires_at<=clock_timestamp();
   select greatest(0,photo_limit - (select count(*) from public.photos where event_id=ev)
-    - (select count(*) from tuckbook_private.photo_leases where event_id=ev))
+    - (select count(*) from snapestry_private.photo_leases where event_id=ev))
     into available from public.events where id=ev;
   with shares as (
     select m.id,row_number() over(order by m.joined_at,m.id) pos,count(*) over() n,
-      (select count(*) from tuckbook_private.photo_leases where member_id=m.id) held
+      (select count(*) from snapestry_private.photo_leases where member_id=m.id) held
     from public.event_members m where event_id=ev and role<>'viewer'
   )
   update public.event_members m set remaining_slots=s.held+available/s.n+(s.pos<=available%s.n)::integer
     from shares s where s.id=m.id;
 end;
 $$;
-revoke all on function tuckbook_private.redistribute(uuid) from public,anon,authenticated;
-grant execute on function tuckbook_private.redistribute(uuid) to service_role;
+revoke all on function snapestry_private.redistribute(uuid) from public,anon,authenticated;
+grant execute on function snapestry_private.redistribute(uuid) to service_role;
 
-create function public.tuckbook_action(p_user uuid,p_request jsonb,p_guest_hash text,p_address inet)
+create function public.snapestry_action(p_user uuid,p_request jsonb,p_guest_hash text,p_address inet)
 returns jsonb language plpgsql security invoker set search_path='' as $$
 declare
   op text := p_request->>'type';
@@ -167,10 +167,10 @@ begin
     return '{}';
   elsif op='create' then
     if val='past' then
-      if (select count(*) from tuckbook_private.creations where creator=p_user and kind='past')>=2
+      if (select count(*) from snapestry_private.creations where creator=p_user and kind='past')>=2
         then return '{"error":"limit"}'; end if;
     elsif val='free' then
-      if (select count(*) from tuckbook_private.creations where creator=p_user and kind='free'
+      if (select count(*) from snapestry_private.creations where creator=p_user and kind='free'
         and created_at>=date_trunc('month',now(),'UTC'))>=2 then return '{"error":"limit"}'; end if;
     elsif val='credit' then
       if not is_plus or u.subscription_tier<>'pro' or
@@ -186,7 +186,7 @@ begin
         (d->>'lng')::float,d->>'tag',d->>'mode',extensions.crypt(p_request->>'pin',extensions.gen_salt('bf',10)),
         case when val='credit' then 120 else 24 end,(val='credit')::integer) returning * into e;
     insert into public.event_members(event_id,user_id,role,remaining_slots) values(e.id,p_user,'host',e.photo_limit);
-    insert into tuckbook_private.creations(event_id,creator,kind) values(e.id,p_user,val);
+    insert into snapestry_private.creations(event_id,creator,kind) values(e.id,p_user,val);
     return jsonb_build_object('eventId',e.id,'pinVersion',e.pin_version);
   end if;
 
@@ -195,13 +195,13 @@ begin
     -- Same rolling window and lock as the Task 1.3 guest exchange.
     perform pg_advisory_xact_lock(1301,hashtext(host(p_address)));
     cutoff := clock_timestamp()-interval '15 minutes';
-    delete from tuckbook_private.pin_failures where failed_at<=cutoff;
-    if (select count(*) from tuckbook_private.pin_failures where address=p_address and failed_at>cutoff)>=5
+    delete from snapestry_private.pin_failures where failed_at<=cutoff;
+    if (select count(*) from snapestry_private.pin_failures where address=p_address and failed_at>cutoff)>=5
       then return '{"error":"rate_limited"}'; end if;
     select * into e from public.events where upload_invite=target::uuid or viewer_invite=target::uuid for update;
     if not found or e.expires_at<=clock_timestamp() or e.pin_hash not like '$2%'
       or extensions.crypt(val,e.pin_hash) is distinct from e.pin_hash then
-      insert into tuckbook_private.pin_failures(address) values(p_address);
+      insert into snapestry_private.pin_failures(address) values(p_address);
       return '{"error":"forbidden"}';
     end if;
     if exists(select from public.event_members where event_id=e.id and user_id=p_user)
@@ -211,7 +211,7 @@ begin
       and (role='viewer')=(chosen='viewer'))>=(case when chosen='viewer' then 2 else 4 end)
       then return '{"error":"full"}'; end if;
     insert into public.event_members(event_id,user_id,role) values(e.id,p_user,chosen);
-    if chosen='contributor' then perform tuckbook_private.redistribute(e.id); end if;
+    if chosen='contributor' then perform snapestry_private.redistribute(e.id); end if;
     return jsonb_build_object('eventId',e.id);
   end if;
 
@@ -225,7 +225,7 @@ begin
     if g.revoked_at is not null or g.claimed_by_user_id is not null then return '{"error":"forbidden"}'; end if;
     select * into other from public.event_members where event_id=ev and guest_session_id=g.id for update;
     if not found then return '{"error":"forbidden"}'; end if;
-    if exists(select from tuckbook_private.photo_leases where member_id=other.id and expires_at>clock_timestamp())
+    if exists(select from snapestry_private.photo_leases where member_id=other.id and expires_at>clock_timestamp())
       then return '{"error":"pending"}'; end if;
     -- Keep the guest's allocated seat, join time and remaining allowance.
     update public.photos set uploaded_by=p_user,guest_session_id=null where event_id=ev and guest_session_id=g.id;
@@ -243,7 +243,7 @@ begin
   if m.id is null then return '{"error":"forbidden"}'; end if;
 
   if op in ('book','postDraft','pinPhoto') then
-    select book into old_book from tuckbook_private.books where user_id=p_user and event_id=ev;
+    select book into old_book from snapestry_private.books where user_id=p_user and event_id=ev;
     old_book := coalesce(old_book,'{}'::jsonb);
     if op='book' then
       next_book := (p_request->'book')-'postDraft'-'pinPhoto';
@@ -261,7 +261,7 @@ begin
     else
       next_book := old_book || jsonb_build_object('pinPhoto',target);
     end if;
-    insert into tuckbook_private.books(user_id,event_id,book) values(p_user,ev,next_book)
+    insert into snapestry_private.books(user_id,event_id,book) values(p_user,ev,next_book)
       on conflict(user_id,event_id) do update set book=excluded.book;
     if op<>'postDraft' then
       delete from public.user_photo_preferences where user_id=p_user and event_id=ev;
@@ -276,7 +276,7 @@ begin
     end if;
   elsif op='leave' then
     delete from public.event_members where id=m.id;
-    if m.role<>'viewer' then perform tuckbook_private.redistribute(ev); end if;
+    if m.role<>'viewer' then perform snapestry_private.redistribute(ev); end if;
     if m.role='host' then
       update public.events set viewer_invite=gen_random_uuid(),upload_invite=gen_random_uuid() where id=ev;
     end if;
@@ -295,7 +295,7 @@ begin
       end_date=nullif(d->>'end','')::date,country_code=p_request->>'countryCode',country_label=d->>'country',
       location_city=d->>'city',venue=d->>'venue',street_address=d->>'address',postcode=d->>'postcode',
       latitude=(d->>'lat')::float,longitude=(d->>'lng')::float,category=d->>'tag',cap_mode=d->>'mode' where id=ev;
-    if e.cap_mode<>d->>'mode' then perform tuckbook_private.redistribute(ev); end if;
+    if e.cap_mode<>d->>'mode' then perform snapestry_private.redistribute(ev); end if;
   elsif op in ('remove','role') then
     select * into other from public.event_members where event_id=ev and id<>m.id
       and coalesce(user_id,id)=target::uuid for update;
@@ -309,14 +309,14 @@ begin
       if e.pass_count=0 and (select count(*) from public.event_members where event_id=ev
         and (role='viewer')=(chosen='viewer'))>=(case when chosen='viewer' then 2 else 4 end)
         then return '{"error":"full"}'; end if;
-      delete from tuckbook_private.photo_leases where member_id=other.id;
+      delete from snapestry_private.photo_leases where member_id=other.id;
       update public.event_members set role=chosen,remaining_slots=0 where id=other.id;
     end if;
-    if op='role' or other.role<>'viewer' then perform tuckbook_private.redistribute(ev); end if;
+    if op='role' or other.role<>'viewer' then perform snapestry_private.redistribute(ev); end if;
   else return '{"error":"invalid"}';
   end if;
   return '{}';
 end;
 $$;
-revoke all on function public.tuckbook_action(uuid,jsonb,text,inet) from public,anon,authenticated;
-grant execute on function public.tuckbook_action(uuid,jsonb,text,inet) to service_role;
+revoke all on function public.snapestry_action(uuid,jsonb,text,inet) from public,anon,authenticated;
+grant execute on function public.snapestry_action(uuid,jsonb,text,inet) to service_role;
