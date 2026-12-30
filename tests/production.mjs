@@ -5,20 +5,29 @@ import { pathToFileURL } from "node:url";
 import { build } from "vite";
 import { productionConfig } from "../scripts/production-config.mjs";
 import { launch } from "./launch.mjs";
+import { checkAdmin } from "./production-admin.mjs";
 
 const out = resolve("dist-production");
 assert.deepEqual((await readdir(out)).sort(), [
   "_redirects",
+  "admin.html",
   "assets",
   "guest.html",
   "index.html",
 ]);
 assert.equal(
-  (await readFile(resolve(out, "_redirects"), "utf8")).trim(),
-  "/e/:token /guest.html 200",
+  (await readFile(resolve(out, "_redirects"), "utf8"))
+    .trim()
+    .replaceAll("\r\n", "\n"),
+  "/e/:token /guest.html 200\n/admin /admin.html 200\n/admin/ /admin.html 200",
 );
 const html = await readFile(resolve(out, "index.html"), "utf8");
 const guest = await readFile(resolve(out, "guest.html"), "utf8");
+const admin = await readFile(resolve(out, "admin.html"), "utf8");
+assert.match(admin, /name="robots" content="noindex, nofollow, noarchive"/);
+assert.match(admin, /name="referrer" content="no-referrer"/);
+assert.doesNotMatch(guest, /assets\/admin-/);
+assert.doesNotMatch(admin, /assets\/guest-/);
 for (const page of [html, guest])
   assert.match(page, /name="robots" content="noindex, nofollow"/);
 assert.match(guest, /name="referrer" content="no-referrer"/);
@@ -27,7 +36,7 @@ assert.doesNotMatch(
   /<script|\/photos\/|\/src\/main|supabase|data:image/i,
 );
 for (const file of await readdir(resolve(out, "assets"))) {
-  assert.match(file, /^guest-[\w-]+\.(js|css)$/);
+  assert.match(file, /^(admin|guest|icon)-[\w-]+\.(js|css)$/);
 }
 assert.throws(
   () => productionConfig({ VITE_SUPABASE_PUBLISHABLE_KEY: "private-key" }),
@@ -50,8 +59,9 @@ for (const chunk of output.filter((f) => f.type === "chunk")) {
   for (const id of Object.keys(chunk.modules)) {
     assert.doesNotMatch(
       id.replaceAll("\\", "/"),
-      /\/src\/(main|local|demo|Moderation|World|CanvasEditor|Library|EventScreen|Onboarding|data\/places)\./,
+      /\/src\/(main|local|demo|World|CanvasEditor|Library|EventScreen|Onboarding|data\/places)\./,
     );
+    if (id.endsWith("Moderation.tsx")) assert.equal(chunk.name, "admin");
   }
 }
 const invite = crypto.randomUUID(),
@@ -60,6 +70,7 @@ const invite = crypto.randomUUID(),
 const link = origin + "/e/" + invite;
 const browser = await launch();
 try {
+  await checkAdmin({ browser, output, origin, api });
   const page = await browser.newPage({ viewport: { width: 320, height: 680 } });
   page.setDefaultTimeout(8000);
   const errors = [];

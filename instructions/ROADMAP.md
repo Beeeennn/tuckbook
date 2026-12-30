@@ -48,7 +48,8 @@ Task numbers are stable references. Tasks 2.1, 2.2 and 4.1 all contribute to v1.
 - [ ] Publish accessible `/privacy`, `/support` and `/delete-account` pages. Link people into the app with App Store and Google Play fallbacks once available. Keep upload and support tasks usable in a browser.
 - [x] Stage 2B, Step 1. Separate the production build (`dist-production/`) from the connected prototype (`dist-cloud/`) and offline demo.
 - [x] Stage 2B, Step 2A. Build the standalone `noindex` guest uploader at `/e/<token>` with no sign-in or install. Exercise retry, limits, deletion and claim codes locally.
-- [ ] Stage 2B, Step 2B. Extract staff sign-in and protected `/admin`. Verify guest claims and direct links before switching traffic. Check `APP_ORIGINS` for browser requests and retain native calls without Origin.
+- [x] Stage 2B, Step 2B. Add independent staff email sign-in and protected moderation at `/admin`. Test the four roles and revocation locally.
+- [ ] Verify live staff access, guest claims and direct links before switching traffic. Check `APP_ORIGINS` for browser requests and retain native calls without Origin.
 - [x] Domain, Cloudflare DNS, support inbox and Supabase SMTP are configured.
 - [ ] Check delivery, backups, storage alerts and support response. Track private launch gates outside Git. Prepare store privacy forms, screenshots, review data and closed testing.
 

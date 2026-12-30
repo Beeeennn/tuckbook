@@ -6,11 +6,11 @@ The main Expo app lives in the sibling `Snapestry` repository. This repo contain
 
 | Purpose | Command | Output |
 | --- | --- | --- |
-| Public site preview | `npm.cmd run build:production` | `dist-production/` from `production/index.html` and `production/guest.html` |
+| Public site preview | `npm.cmd run build:production` | `dist-production/` from the three HTML entries in `production/` |
 | Connected prototype | `npm.cmd run build:prototype` (alias for `build:cloud`) | `dist-cloud/` |
 | Local demo | `npm.cmd run build` | `dist/` |
 
-Run `npm.cmd run preview:production` after building. The root at http://127.0.0.1:4174 is a placeholder. Contributor links at `/e/<token>` open the guest uploader. The [local checklist](instructions/CURRENT-STATE.md) covers public settings, allowed origins and testing with mock services. Staff sign-in and `/admin` still use `npm.cmd run dev:cloud` on port 5173. Wrangler still targets `dist-cloud/`. Keep both outputs off the public domain until the public routes are ready.
+Run `npm.cmd run preview:production` after building. The root at http://127.0.0.1:4174 is a placeholder. Contributor links at `/e/<token>` open the guest uploader. The [local checklist](instructions/CURRENT-STATE.md) covers public settings, allowed origins and testing with mock services. Open http://127.0.0.1:4174/admin for independent staff sign-in. The prototype on port 5173 retains its original sign-in flow. Wrangler still targets `dist-cloud/`. Keep both outputs off the public domain until the public routes are ready.
 
 ## Offline demo
 

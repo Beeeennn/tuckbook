@@ -8,7 +8,7 @@ if (process.argv[2] === "build") {
     !(env.VITE_SUPABASE_PUBLISHABLE_KEY || env.VITE_SUPABASE_ANON_KEY)
   )
     console.warn(
-      "Guest uploads unavailable until public Supabase settings are configured.",
+      "Guest uploads and staff sign-in need public Supabase settings.",
     );
   await build(productionConfig(env));
 } else if (process.argv[2] === "preview") {

@@ -27,7 +27,7 @@ export function productionConfig(env) {
     throw Error("Expected a Supabase HTTPS origin.");
   return {
     root,
-    mode: "guest",
+    mode: "site",
     configFile: false,
     envFile: false,
     appType: "mpa",
@@ -41,11 +41,13 @@ export function productionConfig(env) {
     esbuild: { jsx: "automatic" },
     plugins: [
       {
-        name: "guest-invitation",
+        name: "production-routes",
         configurePreviewServer(server) {
           server.middlewares.use((req, _res, next) => {
             if (/^\/e\/[^/?]+\/?(?:\?|$)/.test(req.url ?? ""))
               req.url = "/guest.html";
+            else if (/^\/admin\/?(?:\?|$)/.test(req.url ?? ""))
+              req.url = "/admin.html";
             next();
           });
         },
@@ -55,7 +57,9 @@ export function productionConfig(env) {
       outDir: "../dist-production",
       emptyOutDir: true,
       rollupOptions: {
-        input: [resolve(root, "index.html"), resolve(root, "guest.html")],
+        input: ["index.html", "guest.html", "admin.html"].map((page) =>
+          resolve(root, page),
+        ),
       },
     },
   };

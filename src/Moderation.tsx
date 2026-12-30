@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { cloud, HttpError, identity, moderate } from "./cloud";
 import { Logo, Modal } from "./ui";
 import type { Send } from "./Upload";
@@ -115,7 +115,7 @@ const confirmations = {
 };
 type Operation = keyof typeof confirmations | "view";
 
-export function Admin() {
+export function Admin({ header }: { header?: ReactNode }) {
   const [filter, setFilter] = useState<"open" | "resolved">("open");
   const [offset, setOffset] = useState(0);
   const [queue, setQueue] = useState<Queue>();
@@ -139,14 +139,25 @@ export function Admin() {
   }
   useEffect(() => {
     const user = identity()?.id;
-    function checkSession() {
+    function checkSession(event: Event) {
       if (identity()?.id !== user) location.reload();
+      else if (
+        event.type === "pageshow" &&
+        (event as PageTransitionEvent).persisted
+      )
+        refresh((v) => v + 1);
+    }
+    function clearReports() {
+      setQueue(undefined);
+      setPreview(undefined);
     }
     window.addEventListener("storage", checkSession);
     window.addEventListener("pageshow", checkSession);
+    window.addEventListener("pagehide", clearReports);
     return () => {
       window.removeEventListener("storage", checkSession);
       window.removeEventListener("pageshow", checkSession);
+      window.removeEventListener("pagehide", clearReports);
     };
   }, []);
   useEffect(() => {
@@ -204,10 +215,12 @@ export function Admin() {
   }
   return (
     <>
-      <header>
-        <Logo />
-        <a href="/">Home</a>
-      </header>
+      {header ?? (
+        <header>
+          <Logo />
+          <a href="/">Home</a>
+        </header>
+      )}
       <main className="moderation">
         <h1>Photo reports</h1>
         {message && <p role="alert">{message}</p>}

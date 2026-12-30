@@ -25,8 +25,15 @@ const key =
   import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
   import.meta.env.VITE_SUPABASE_ANON_KEY;
 const scope = "snapestry:" + root + ":";
-const sessionKey = scope + "session";
-const accountClient = cloud && import.meta.env.MODE !== "guest";
+// Keep staff credentials out of guest uploads and the prototype account.
+// This only selects storage. The Edge Function authorizes every operation.
+const site = import.meta.env.MODE === "site";
+const staff = site && /^\/admin(?:\/|\.html)?$/.test(location.pathname);
+const sessionKey = scope + (staff ? "staff-session" : "session");
+const accountClient = cloud && (!site || staff);
+function sessionStore() {
+  return staff ? sessionStorage : localStorage;
+}
 let initialUser = accountClient ? identity()?.id : undefined;
 type Session = {
   user: { id: string; email: string };
@@ -36,7 +43,12 @@ type Session = {
   expires_in: number;
 };
 function stored(): Session | null {
-  return JSON.parse(localStorage.getItem(sessionKey) || "null");
+  if (site && !staff) return null;
+  try {
+    return JSON.parse(sessionStore().getItem(sessionKey) || "null");
+  } catch {
+    return null;
+  }
 }
 export function identity() {
   return stored()?.user;
@@ -166,11 +178,12 @@ function storeSession(s: Session) {
   if (!s.user?.id || !s.refresh_token || !s.access_token)
     throw Error("Sign-in did not return a session.");
   s.expires_at ||= Math.floor(Date.now() / 1000) + s.expires_in;
-  localStorage.setItem(sessionKey, JSON.stringify(s));
+  sessionStore().setItem(sessionKey, JSON.stringify(s));
 }
 const signInInvite = scope + "signInInvite";
 export const resumingInvite = () => !!sessionStorage.getItem(signInInvite);
 export function requestCode(email: string) {
+  if (staff) return transport("/auth/v1/otp", { email, create_user: false });
   const invite =
     location.pathname.split("/e/")[1] || sessionStorage.getItem(signInInvite);
   return invite
@@ -189,7 +202,7 @@ export async function verifyCode(
   });
   storeSession(s);
   if (stayInTab) initialUser = s.user.id;
-  sessionStorage.removeItem(signInInvite);
+  if (!staff) sessionStorage.removeItem(signInInvite);
 }
 if (accountClient)
   window.addEventListener("storage", (e) => {
@@ -200,16 +213,16 @@ if (accountClient)
       location.reload();
   });
 export async function signOut() {
-  sessionStorage.removeItem(signInInvite);
+  if (!staff) sessionStorage.removeItem(signInInvite);
   const session = stored();
-  localStorage.removeItem(sessionKey);
+  sessionStore().removeItem(sessionKey);
   if (session)
     await transport(
       "/auth/v1/logout?scope=local",
       {},
       session.access_token,
     ).catch(() => {});
-  location.replace("/");
+  location.replace(staff ? "/admin" : "/");
 }
 async function accessToken(force?: string) {
   const get = async () => {
@@ -236,7 +249,7 @@ async function accessToken(force?: string) {
         [400, 401, 403].includes(err.status) &&
         stored()?.refresh_token === current.refresh_token
       ) {
-        localStorage.removeItem(sessionKey);
+        sessionStore().removeItem(sessionKey);
         location.reload();
       }
       throw err;
