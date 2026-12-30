@@ -44,10 +44,11 @@ Task numbers are stable references. Tasks 2.1, 2.2 and 4.1 all contribute to v1.
 
 ### Task 4.2 Public web and store readiness
 
-- [ ] Serve a short information page at `/` and a slim `noindex` guest uploader at `/e/<token>`. Guests can upload without installing. Test expiry, poor connections and photo selection on Safari and Android browsers.
+- [ ] Serve a short information page at `/`. Test guest expiry, poor connections and photo selection on Safari and Android browsers.
 - [ ] Publish accessible `/privacy`, `/support` and `/delete-account` pages. Link people into the app with App Store and Google Play fallbacks once available. Keep upload and support tasks usable in a browser.
-- [x] Stage 2B, Step 1. Separate the production build (`dist-production/`) from the connected prototype (`dist-cloud/`) and offline demo. The new build contains a preview page only.
-- [ ] Stage 2B, Step 2. Extract the guest uploader and staff sign-in with protected `/admin`. Verify guest claims and direct links before switching traffic. Check `APP_ORIGINS` for browser requests and retain native calls without Origin.
+- [x] Stage 2B, Step 1. Separate the production build (`dist-production/`) from the connected prototype (`dist-cloud/`) and offline demo.
+- [x] Stage 2B, Step 2A. Build the standalone `noindex` guest uploader at `/e/<token>` with no sign-in or install. Exercise retry, limits, deletion and claim codes locally.
+- [ ] Stage 2B, Step 2B. Extract staff sign-in and protected `/admin`. Verify guest claims and direct links before switching traffic. Check `APP_ORIGINS` for browser requests and retain native calls without Origin.
 - [x] Domain, Cloudflare DNS, support inbox and Supabase SMTP are configured.
 - [ ] Check delivery, backups, storage alerts and support response. Track private launch gates outside Git. Prepare store privacy forms, screenshots, review data and closed testing.
 

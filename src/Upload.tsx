@@ -37,12 +37,20 @@ export function useQueue(
   const sending = useRef(new Set<string>());
   const [pending, list] = useState<Pending[]>([]),
     [refresh, tick] = useState(0);
+  const [storageError, setStorageError] = useState(false);
   const sender = useRef(send);
   sender.current = send;
   const reload = () => tick((i) => i + 1);
   async function put(event: string, photo: Photo) {
     const db = await store("readwrite");
-    db.put({ key: photo.id, event, actor, photo }).onsuccess = reload;
+    await new Promise<void>((resolve, reject) => {
+      db.transaction.addEventListener("complete", () => {
+        reload();
+        resolve();
+      });
+      db.transaction.onabort = () => reject(db.transaction.error);
+      db.put({ key: photo.id, event, actor, photo });
+    });
   }
   async function remove(id: string) {
     (await store("readwrite")).delete(id).onsuccess = reload;
@@ -58,9 +66,20 @@ export function useQueue(
     async function sync() {
       if (busy || stopped) return;
       busy = true;
-      const r = (await store("readonly")).getAll();
+      const db = await store("readonly").catch(() => undefined);
+      if (!db) {
+        setStorageError(true);
+        busy = false;
+        return;
+      }
+      const r = db.getAll();
+      r.onerror = () => {
+        setStorageError(true);
+        busy = false;
+      };
       r.onsuccess = async () => {
         if (stopped) return;
+        setStorageError(false);
         const items: Pending[] = r.result.filter(
           (i: Pending) => i.actor === actor,
         );
@@ -107,7 +126,7 @@ export function useQueue(
       clearInterval(timer);
     };
   }, [actor, wifi, refresh]);
-  return { pending, put, discard, actor, sending };
+  return { pending, put, discard, actor, sending, storageError };
 }
 export function UploadPrivacy() {
   return (
@@ -123,10 +142,12 @@ export function Upload({
   e,
   actor,
   queue,
+  remaining,
 }: {
   e: UploadEvent;
   actor: string;
   queue: ReturnType<typeof useQueue>;
+  remaining?: number;
 }) {
   const [files, set] = useState<string[]>([]),
     [ratio, crop] = useState(1),
@@ -140,7 +161,7 @@ export function Upload({
     window.addEventListener("picked", pick);
     return () => window.removeEventListener("picked", pick);
   }, []);
-  const left = slots(e, m),
+  const left = remaining ?? slots(e, m),
     items = queue.pending.filter(
       (i) => i.event === e.id && i.actor === queue.actor,
     );
@@ -151,22 +172,39 @@ export function Upload({
   }
   async function add(n: number) {
     wait(true);
+    let added = 0;
     try {
-      for (const file of files.slice(0, n))
-        await queue.put(
-          e.id,
-          await processPhoto(file, ratio, frame.x, frame.y, frame.zoom),
+      for (const file of files.slice(0, n)) {
+        const photo = await processPhoto(
+          file,
+          ratio,
+          frame.x,
+          frame.y,
+          frame.zoom,
         );
-      clear(n);
+        try {
+          await queue.put(e.id, photo);
+        } catch {
+          alert(
+            "Could not save this upload. Check browser storage and try again.",
+          );
+          break;
+        }
+        added++;
+      }
     } catch {
       alert("Cannot process this image. Try a JPEG, PNG or WebP file.");
     } finally {
+      if (added) clear(added);
       wait(false);
     }
   }
   return (
     <>
-      {!e.closed && m.role !== "viewer" && (
+      {queue.storageError && (
+        <p role="alert">Allow browser storage to queue photos, then reload.</p>
+      )}
+      {!queue.storageError && !e.closed && m.role !== "viewer" && (
         <label className={"primary " + (!left ? "disabled" : "")}>
           <I n="plus" />
           {left ? "Add photos" : "No slots left"}
@@ -183,6 +221,16 @@ export function Upload({
             accept="image/*"
             multiple
             onChange={(ev) => {
+              if (
+                remaining !== undefined &&
+                (ev.target.files?.length ?? 0) > remaining
+              ) {
+                ev.target.value = "";
+                alert(
+                  `You can add up to ${remaining} more. Choose fewer photos.`,
+                );
+                return;
+              }
               set(
                 Array.from(ev.target.files || []).map((f) =>
                   URL.createObjectURL(f),
@@ -238,13 +286,19 @@ export function Upload({
               </button>
             ))}
           </div>
-          <button className="primary" disabled={busy} onClick={() => add(1)}>
+          <button
+            className="primary"
+            disabled={busy || !left}
+            onClick={() => add(1)}
+          >
             Add photo
           </button>
           {files.length > 1 && (
             <button
               className="soft"
-              disabled={busy}
+              disabled={
+                busy || (remaining !== undefined && files.length > remaining)
+              }
               onClick={() => add(files.length)}
             >
               Apply to all {files.length}

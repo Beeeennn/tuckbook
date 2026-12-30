@@ -19,11 +19,11 @@ Private gates are tracked outside Git. Keep personal, contract and legal details
 
 ## 2. Live Technical State (Codex owns & refreshes this section)
 
-Git and build state checked 2026-12-30 05:36 UTC. Hosted evidence below is from earlier checks.
+Git and build state checked 2026-12-30 18:46 UTC. Hosted evidence below is from earlier checks.
 
 | Repo and local path | Branch | HEAD | Working tree |
 | --- | --- | --- | --- |
-| SnapestryDev · `%USERPROFILE%\OneDrive\Desktop\SnapDir\Snapestrydev` | `cleanup/v1` | `34815c3639f7` | Dirty, Stage 2B build separation |
+| SnapestryDev · `%USERPROFILE%\OneDrive\Desktop\SnapDir\Snapestrydev` | `cleanup/v1` | `ca4ce6c04106` | Dirty, guest uploader |
 | Snapestry · `%USERPROFILE%\OneDrive\Desktop\SnapDir\Snapestry` | `cleanup/v1` | `269debf82be9` | Clean |
 
 ### Supabase
@@ -64,6 +64,6 @@ Each filename is relative to its repo’s `supabase/migrations/`. Hosted version
 ### Roadmap and blockers
 
 - [ROADMAP.md](ROADMAP.md) now prioritises Free-only mobile v1. Phase 1 still needs hosted two-person privacy, upload and export evidence. Task 4.1 is active in the sibling Expo repo. Task 2.2 recovery and account deletion are incomplete.
-- **Stage 2B, Step 1** — `npm.cmd run build:production` writes an isolated `noindex` preview to `dist-production/`. `build:prototype` runs `build:cloud` for the full editor, map, guests and staff in `dist-cloud/`. Wrangler still targets the prototype. No deployment was made.
+- **Stage 2B, Step 2A** — `npm.cmd run build:production` writes the placeholder and standalone `noindex` guest uploader to `dist-production/`. Local guest tests use simulated services. Real QR, storage and app claims still need evidence. Wrangler still targets the connected prototype in `dist-cloud/`. No deployment was made.
 - **Task 2.1** — The web controls and protected moderation queue exist. The last signed-out checks returned 401 `invalid_session` without Origin and from localhost. The public domain Origin returned 403. Recheck `APP_ORIGINS` before launch. Signed-in RLS and admin roles remain unverified.
-- **Next cleanup step** — Stage 2B, Step 2. Extract the guest flow from `src/main.tsx` and protected staff access from `src/Moderation.tsx` into the production build. Preserve guest claims and staff sign-in. Run `npm.cmd run verify`. Mobile Task 2.1 remains the next feature.
+- **Next cleanup step** — Stage 2B, Step 2B. Extract staff sign-in and protected `/admin` from `src/Moderation.tsx`. Preserve server authorization. Run `npm.cmd run verify`. Mobile Task 2.1 remains the next feature.

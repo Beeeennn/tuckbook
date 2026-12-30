@@ -1,0 +1,355 @@
+* {
+  box-sizing: border-box;
+}
+:root {
+  font:
+    16px/1.48 system-ui,
+    sans-serif;
+  color: #243f35;
+  background: #f3eddf;
+  --green: #205544;
+  --paper: #fffaf0;
+  --print: #fffef9;
+  --soft: #e9ecdf;
+  --control-radius: 8px;
+}
+body {
+  margin: 0;
+  min-height: 100svh;
+  background: radial-gradient(ellipse at top, #fff9e9a6, transparent 74%);
+}
+main {
+  width: min(100% - 28px, 480px);
+  margin: auto;
+  padding: clamp(20px, 6vh, 70px) 0 40px;
+  text-align: center;
+}
+header {
+  display: flex;
+  justify-content: center;
+  gap: 7px;
+  align-items: center;
+  color: var(--green);
+  font:
+    bold 30px Georgia,
+    serif;
+  letter-spacing: -1.4px;
+}
+article {
+  position: relative;
+  margin-top: 58px;
+  padding: 50px clamp(18px, 6vw, 36px) 24px;
+  background: var(--paper);
+  box-shadow:
+    0 2px 3px #4437141a,
+    0 14px 32px #594b3012,
+    inset 0 0 0 1px #725e3621;
+  overflow-wrap: anywhere;
+}
+.prints {
+  position: absolute;
+  left: 50%;
+  top: -36px;
+  display: flex;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.prints i {
+  width: 66px;
+  height: 68px;
+  padding: 4px 4px 12px;
+  background: var(--print);
+  box-shadow: 0 2px 6px #412c242b;
+  transform: rotate(-11deg);
+}
+.prints i + i {
+  transform: rotate(9deg);
+  margin: -3px 0 0 -17px;
+}
+.prints i:before {
+  content: "";
+  display: block;
+  height: 100%;
+  background:
+    linear-gradient(145deg, transparent 54%, #205544 55%),
+    linear-gradient(40deg, #78a399 43%, transparent 44%), #cde3de;
+}
+.prints i + i:before {
+  background:
+    radial-gradient(circle at 68% 32%, #fff1c0 0 15%, transparent 16%),
+    linear-gradient(160deg, transparent 55%, #c95d3b 56% 72%, #963c29 73%),
+    #f4a477;
+}
+.prints:after {
+  content: "";
+  position: absolute;
+  left: 32%;
+  top: -5px;
+  width: 44px;
+  height: 14px;
+  transform: rotate(-6deg);
+  background: #ead8a9ce;
+}
+h1,
+h2,
+p {
+  margin: 0;
+}
+h1,
+h2 {
+  font:
+    bold clamp(1.9rem, 7vw, 2.45rem) / 1.1 Georgia,
+    serif;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+  color: var(--green);
+}
+h2 {
+  font-size: 1.4rem;
+}
+.invitation,
+.hint,
+.claim p,
+aside,
+footer,
+small,
+.notice {
+  font-size: 0.875rem;
+  color: #535c50;
+}
+.invitation {
+  margin-bottom: 6px;
+}
+.allowance {
+  display: inline-block;
+  border-radius: 30px;
+  background: #e4ebde;
+  color: #26523f;
+  font-size: 0.82rem;
+  font-weight: 600;
+  margin: 15px 0 22px;
+  padding: 5px 13px;
+}
+button,
+.primary,
+.soft,
+.bar,
+a {
+  touch-action: manipulation;
+}
+button,
+.primary,
+.soft {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  min-height: 44px;
+  padding: 9px 14px;
+  font: inherit;
+  font-weight: 600;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--green);
+}
+button:disabled,
+.disabled {
+  opacity: 0.56;
+  cursor: default;
+}
+.primary {
+  background: var(--green);
+  color: white;
+  text-decoration: none;
+  width: 100%;
+  min-height: 50px;
+}
+.soft {
+  background: var(--soft);
+}
+a,
+.link {
+  color: var(--green);
+  text-underline-offset: 3px;
+  text-decoration: underline;
+}
+a:focus-visible,
+button:focus-visible,
+.primary:has(:focus-visible) {
+  outline: 3px solid #bc542d;
+  outline-offset: 2px;
+}
+label.primary {
+  position: relative;
+}
+label.primary input[hidden] {
+  display: block;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+.uploadPrivacy,
+.hint {
+  display: block;
+  margin-top: 14px;
+  font-size: 0.81rem;
+  line-height: 1.5;
+}
+.hint {
+  margin-top: 9px;
+}
+aside,
+.receipt {
+  border-top: 1px dashed #c5bfae;
+  margin-top: 22px;
+  padding-top: 19px;
+}
+footer {
+  margin: 24px 10px 0;
+  overflow-wrap: anywhere;
+}
+footer a {
+  display: block;
+}
+.receipt h2 {
+  margin-bottom: 12px;
+}
+.claim {
+  padding: 16px;
+  background: #f5edda;
+}
+.claim strong {
+  display: block;
+  user-select: all;
+  font: bold clamp(0.95rem, 4vw, 1.18rem) monospace;
+  margin: 12px auto;
+}
+.claim button {
+  background: var(--paper);
+  font-size: 0.875rem;
+}
+.row,
+.bar,
+.pending {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.photo,
+.pending {
+  padding: 7px 0;
+  border-bottom: 1px solid #e9e1d1;
+  font-size: 0.875rem;
+}
+.pending img {
+  width: 48px;
+  height: 48px;
+  object-fit: cover;
+}
+.pending button,
+.danger {
+  padding: 6px;
+}
+.danger,
+.pending button:last-child {
+  color: #a03525;
+}
+.notice {
+  background: #fff0dc;
+  padding: 14px;
+  margin-bottom: 16px;
+  color: #853621;
+}
+.notice button {
+  display: block;
+  margin: auto;
+}
+dialog {
+  border: 0;
+  padding: 0;
+  background: var(--paper);
+  color: inherit;
+  width: min(94vw, 430px);
+  max-height: 92dvh;
+  overflow: auto;
+}
+dialog::backdrop {
+  background: #192f26a3;
+}
+dialog section {
+  padding: 16px;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+}
+dialog .icon {
+  padding: 8px;
+}
+.bar {
+  justify-content: center;
+  font-size: 0.9rem;
+}
+.bar button {
+  padding: 8px;
+}
+.bar .primary {
+  width: auto;
+  min-height: 44px;
+}
+.framing {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.cropFrame {
+  position: relative;
+  overflow: hidden;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  background: #ebe4d6;
+}
+.cropFrame img {
+  position: absolute;
+  max-width: none;
+  pointer-events: none;
+}
+.cropGuides:before,
+.cropGuides:after {
+  content: "";
+  position: absolute;
+  inset: 0 33.33%;
+  border-inline: 1px solid #ffffff8c;
+  pointer-events: none;
+}
+.cropGuides:after {
+  inset: 33.33% 0;
+  border-inline: none;
+  border-block: 1px solid #ffffff8c;
+}
+.framing button:not(.link) {
+  width: 44px;
+  background: var(--soft);
+  font-size: 1.3rem;
+}
+@media (max-width: 370px) {
+  .bar {
+    font-size: 0.79rem;
+    gap: 4px;
+  }
+  .bar button {
+    padding-inline: 6px;
+  }
+  .framing button:not(.link) {
+    width: 38px;
+  }
+  .pending {
+    justify-content: center;
+  }
+}

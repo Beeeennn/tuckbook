@@ -26,7 +26,8 @@ const key =
   import.meta.env.VITE_SUPABASE_ANON_KEY;
 const scope = "snapestry:" + root + ":";
 const sessionKey = scope + "session";
-let initialUser = cloud ? identity()?.id : undefined;
+const accountClient = cloud && import.meta.env.MODE !== "guest";
+let initialUser = accountClient ? identity()?.id : undefined;
 type Session = {
   user: { id: string; email: string };
   access_token: string;
@@ -190,7 +191,7 @@ export async function verifyCode(
   if (stayInTab) initialUser = s.user.id;
   sessionStorage.removeItem(signInInvite);
 }
-if (cloud)
+if (accountClient)
   window.addEventListener("storage", (e) => {
     if (
       e.key === sessionKey &&
@@ -292,12 +293,16 @@ export async function register(name: string) {
     command: { type: "register", text: name, value: "accepted" },
   });
 }
-const countryCodes = new Map(
-  Object.entries(places.countries).map(([code, row]) => [
-    String(row[0]).toLowerCase(),
-    code,
-  ]),
-);
+let countryCodes: Map<string, string> | undefined;
+function countryCodeFor(country: string) {
+  countryCodes ??= new Map(
+    Object.entries(places.countries).map(([code, row]) => [
+      String(row[0]).toLowerCase(),
+      code,
+    ]),
+  );
+  return countryCodes.get(country.toLowerCase()) || "ZZ";
+}
 const pinKey = (user: string, version: string) =>
   scope + user + ":pin:" + version;
 export function takeEvent() {
@@ -435,9 +440,7 @@ async function member(a: Action) {
           "0",
         )
       : undefined;
-  const countryCode = a.details
-    ? countryCodes.get(a.details.country.toLowerCase()) || "ZZ"
-    : undefined;
+  const countryCode = a.details ? countryCodeFor(a.details.country) : undefined;
   const result = await edge<{ eventId?: string; pinVersion?: string }>({
     action: "member",
     command: { ...a, pin, countryCode },
@@ -630,6 +633,58 @@ function unpack(state: Snapshot) {
     today: iso(now),
   };
 }
+// This entry point never falls back to a signed-in account.
+export async function guestApi(
+  code: string,
+  token: string,
+  a?: Action,
+): Promise<UploadEvent | null> {
+  if (!token || localStorage.getItem(guestKey(code)) !== token)
+    throw Error("Guest session changed. Reopen your invitation.");
+  if (a?.type === "deletePhoto") {
+    await edge(
+      { action: "deletePhoto", eventId: a.event, photoId: a.id },
+      token,
+    );
+    a = undefined;
+  }
+  const k = guestKey(code) + ":event";
+  if (!localStorage[k]) {
+    const res = await edge<{ eventId?: string; guest?: UploadEvent }>(
+      {
+        action: a?.type === "upload" ? "guest" : "preview",
+        inviteCode: code,
+      },
+      token,
+    );
+    if (res.guest && !a) return res.guest;
+    if (!res.eventId) throw Error("Invitation unavailable.");
+    localStorage[k] = res.eventId;
+    localStorage[unclaimed + res.eventId] = JSON.stringify({ code, token });
+  }
+  if (a?.type === "upload") {
+    if (!a.event || !a.photo || localStorage[k] !== a.event)
+      throw Error("Invitation changed.");
+    await upload(a.event, a.photo, token);
+  } else if (a) throw Error("Guest access only.");
+  try {
+    const result = await edge<{ guest: UploadEvent }>(
+      { action: "guestStatus", eventId: localStorage[k] },
+      token,
+    );
+    const key = unclaimed + result.guest.id;
+    localStorage[key] = JSON.stringify({ code, token });
+    if (result.guest.claimCode) sessionStorage[key] = result.guest.claimCode;
+    if (result.guest.uploaded) result.guest.claimCode = sessionStorage[key];
+    return result.guest;
+  } catch (err) {
+    if (err instanceof HttpError && err.status === 403) {
+      forgetGuest(localStorage[k], code);
+      return null;
+    }
+    throw err;
+  }
+}
 let revision = 0;
 let lastRecovery = 0;
 export async function cloudApi(
@@ -638,47 +693,10 @@ export async function cloudApi(
 ): Promise<Reply> {
   validateCloud();
   const version = ++revision;
+  if (token) return { version, guest: await guestApi(code, token, a) };
   if (a?.type === "deletePhoto") {
-    await edge(
-      { action: "deletePhoto", eventId: a.event, photoId: a.id },
-      token,
-    );
+    await edge({ action: "deletePhoto", eventId: a.event, photoId: a.id });
     a = undefined;
-  }
-  if (token) {
-    const k = guestKey(code) + ":event";
-    if (!localStorage[k]) {
-      const res = await edge<{ eventId?: string; guest?: UploadEvent }>(
-        {
-          action: a?.type === "upload" ? "guest" : "preview",
-          inviteCode: code,
-        },
-        token,
-      );
-      if (res.guest) return { version, guest: res.guest };
-      if (!res.eventId) throw Error("Invitation unavailable.");
-      localStorage[k] = res.eventId;
-      localStorage[unclaimed + res.eventId] = JSON.stringify({ code, token });
-    }
-    if (a?.type === "upload") await upload(a.event!, a.photo!, token);
-    else if (a) throw Error("Guest access only.");
-    try {
-      const result = await edge<{ guest: UploadEvent }>(
-        { action: "guestStatus", eventId: localStorage[k] },
-        token,
-      );
-      const key = unclaimed + result.guest.id;
-      localStorage[key] = JSON.stringify({ code, token });
-      if (result.guest.claimCode) sessionStorage[key] = result.guest.claimCode;
-      if (result.guest.uploaded) result.guest.claimCode = sessionStorage[key];
-      return { version, guest: result.guest };
-    } catch (err) {
-      if (err instanceof HttpError && err.status === 403) {
-        forgetGuest(localStorage[k], code);
-        return { version, guest: null };
-      }
-      throw err;
-    }
   }
   if (!identity()) return { version, data: null };
   if (a?.type === "upload") await upload(a.event!, a.photo!);

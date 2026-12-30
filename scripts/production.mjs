@@ -1,24 +1,19 @@
-import { fileURLToPath } from "node:url";
-import { build, preview } from "vite";
-
-// Keep the prototype's entry point, public photos and cloud settings out of this build.
-const config = {
-  root: fileURLToPath(new URL("../production/", import.meta.url)),
-  configFile: false,
-  envFile: false,
-  appType: "mpa",
-  publicDir: false,
-  build: {
-    outDir: "../dist-production",
-    emptyOutDir: true,
-  },
-};
+import { build, loadEnv, preview } from "vite";
+import { productionConfig } from "./production-config.mjs";
 
 if (process.argv[2] === "build") {
-  await build(config);
+  const env = loadEnv("cloud", process.cwd(), "VITE_SUPABASE_");
+  if (
+    !env.VITE_SUPABASE_URL ||
+    !(env.VITE_SUPABASE_PUBLISHABLE_KEY || env.VITE_SUPABASE_ANON_KEY)
+  )
+    console.warn(
+      "Guest uploads unavailable until public Supabase settings are configured.",
+    );
+  await build(productionConfig(env));
 } else if (process.argv[2] === "preview") {
   const server = await preview({
-    ...config,
+    ...productionConfig({}),
     preview: { host: "127.0.0.1", port: 4174, strictPort: true },
   });
   server.printUrls();

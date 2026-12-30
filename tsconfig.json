@@ -10,5 +10,5 @@
     "skipLibCheck": true,
     "lib": ["DOM", "ES2023", "DOM.Iterable"]
   },
-  "include": ["src"]
+  "include": ["src", "production"]
 }
