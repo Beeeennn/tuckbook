@@ -1,8 +1,8 @@
 # Snapestry status and release checklist
 
-**29 December 2026 · Phase 1 and lean moderation implemented locally · Hosted checks outstanding**
+**30 December 2026 · Free-only app launch · Hosted acceptance still outstanding**
 
-Start with the [roadmap](ROADMAP.md) for the next task and the [product specification](scrapbooking-app-v1-specification.md) for behaviour and prices. The original briefs, handovers and reference images are in `instructions/completed/` in the local workspace. Some archive files describe earlier plans. Open work from those files is in the roadmap or the checklist below.
+Use the [roadmap](ROADMAP.md) and [shared context](PROJECT-CONTEXT.md) for v1 scope. Paid features in the [specification](scrapbooking-app-v1-specification.md) are deferred. The full web build is a prototype. Keep it off the public domain until the guest, information and store pages are separated. The original briefs, handovers and reference images are in `instructions/completed/` in the local workspace. Some archive files describe earlier plans. Open work from those files is in the roadmap or the checklist below.
 
 ## Task 2.1 safety removal policy
 
@@ -24,7 +24,9 @@ Implemented locally. Preset publishing, feedback, print interest and usage/cost 
 
 ### Hosted schema and retry after SQLSTATE 3F000 and 42883
 
-**Read-only production check.** The linked project is production. Its catalog showed versions 001–010, `tuckbook_private`, the six-argument `public.tuckbook_action` and `public.tuckbook_view()`. The report columns and constraints were still in their pre-011 state. The suspension column and moderation function were absent. The CLI dry run listed only 011. It did not execute SQL from the migration.
+**Last recorded production state.** A subsequent catalog check on 29 December confirmed 011 in hosted history, both action/view names and `public.moderate`. Skip the migration retry on that database. The steps below document recovery for an older baseline. Live permission checks are still outstanding.
+
+**Before 011.** The linked project is production. Its catalog showed versions 001–010, `tuckbook_private`, the six-argument `public.tuckbook_action` and `public.tuckbook_view()`. The report columns and constraints were still in their pre-011 state. The suspension column and moderation function were absent. The CLI dry run listed only 011. It did not execute SQL from the migration.
 
 **Compatibility.** Migration 011 keeps both hosted public names. The current Edge Function calls the new service-only `public.snapestry_action` alias, which forwards to the same suspension check as `public.tuckbook_action`. The web app calls `public.snapestry_view()`, an invoker alias of `public.tuckbook_view()` that preserves the signed-in identity. Both action endpoints deny anonymous and authenticated API roles. Keep `tuckbook_private` outside the Data API. As in 002, `authenticated` has schema `USAGE` and explicit `EXECUTE` on the stable security-definer helper `tuckbook_private.can_write()` with an empty search path. Migration 003 already grants schema usage to `service_role`.
 
@@ -59,7 +61,7 @@ If these checks match, retry the push in step 2. If the Task 2.1 Edge Function i
 insert into public.admin_users (user_id) values ('<YOUR_AUTH_USER_UUID>'::uuid) on conflict (user_id) do nothing;
 ```
 
-5. Test the direct API first. Then deploy Cloudflare Workers from this revision with `npm.cmd run build:cloud` followed by `npx.cmd wrangler deploy` (or the equivalent connected build). Use the public settings from `cloud.env.example`, serve `dist-cloud` and preserve the SPA fallback for direct `/admin` and `/e/<token>` visits. Sign in at the home page, then open `/admin`. Keep privileged keys in Supabase only. Repeat the same release order for production after development checks.
+5. Test the direct API first. For a private test environment, deploy Cloudflare Workers with `npm.cmd run build:cloud` followed by `npx.cmd wrangler deploy` (or the equivalent connected build). Use the public settings from `cloud.env.example`, serve `dist-cloud` and preserve the SPA fallback for direct `/admin` and `/e/<token>` visits. Sign in at the home page, then open `/admin`. Keep privileged keys in Supabase only. Repeat the release order for production only after Task 4.2 separates the public pages from the prototype.
 
 ### Live evidence still needed
 
