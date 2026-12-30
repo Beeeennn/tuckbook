@@ -214,6 +214,14 @@ footer {
 footer a {
   display: block;
 }
+footer nav {
+  display: flex;
+  justify-content: center;
+  gap: 22px;
+}
+footer nav a {
+  padding-block: 12px;
+}
 .receipt h2 {
   margin-bottom: 12px;
 }

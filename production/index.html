@@ -3,43 +3,67 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="robots" content="noindex, nofollow" />
-    <title>Snapestry · Build preview</title>
-    <style>
-      body {
-        margin: 0;
-        min-height: 100svh;
-        display: grid;
-        place-items: center;
-        background: #f5efdf;
-        color: #205544;
-        text-align: center;
-      }
-      main {
-        padding: 2.5rem 3rem;
-        background: #fffaf0;
-        border-top: 4px solid #f47651;
-        box-shadow: 0 4px 14px #44331714;
-      }
-      h1 {
-        margin: 0;
-        font:
-          bold clamp(2rem, 8vw, 3rem) Georgia,
-          serif;
-        letter-spacing: -0.05em;
-      }
-      p {
-        margin: 0.75rem 0 0;
-        font:
-          0.875rem system-ui,
-          sans-serif;
-      }
-    </style>
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      name="description"
+      content="Bring everyone’s photos together in one invite-only album. Make your own scrapbook and revisit your trips on the map in Snapestry."
+    />
+    <title>Group photo sharing and private scrapbooks · Snapestry</title>
+    <link rel="stylesheet" href="./site.css" />
   </head>
   <body>
-    <main>
-      <h1>Snapestry</h1>
-      <p>Website build preview</p>
+    <main id="main" tabindex="-1">
+      <section class="hero">
+        <div class="intro">
+          <h1>Their photos.<br /><em>Your scrapbook.</em></h1>
+          <p>
+            Bring the whole group’s photos into one invite-only album. Turn your
+            favourites into a scrapbook that’s yours to keep.
+          </p>
+          <div class="actions">
+            <a class="button" href="snapestry:///"
+              >Open Snapestry <span aria-hidden="true">↗</span></a
+            >
+            <a href="/support#guest">Joining as a guest?</a>
+          </div>
+          <p class="status">
+            In testing for iOS and Android. Public downloads are coming later.
+          </p>
+        </div>
+        <img
+          class="prints"
+          src="./coast.svg"
+          width="610"
+          height="510"
+          alt="Two illustrated prints from a weekend on the coast, taped together on a scrapbook page."
+        />
+      </section>
+      <section class="steps" aria-label="How Snapestry works">
+        <div>
+          <span aria-hidden="true">01</span>
+          <h2>Invite your group</h2>
+          <p>
+            Share an event code with friends. Guests can add photos from a QR
+            link without installing the app.
+          </p>
+        </div>
+        <div>
+          <span aria-hidden="true">02</span>
+          <h2>Make it yours</h2>
+          <p>
+            Arrange photos, write captions and sketch on the page. Your edits
+            stay private when everyone shares an album.
+          </p>
+        </div>
+        <div>
+          <span aria-hidden="true">03</span>
+          <h2>Revisit the day</h2>
+          <p>
+            Find trips on your map, flip through your book or export a page to
+            share with friends.
+          </p>
+        </div>
+      </section>
     </main>
   </body>
 </html>

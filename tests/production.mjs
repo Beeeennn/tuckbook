@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+import { checkPublicPages } from "./production-public.mjs";
 import { build } from "vite";
 import { productionConfig } from "../scripts/production-config.mjs";
 import { launch } from "./launch.mjs";
@@ -12,14 +12,25 @@ assert.deepEqual((await readdir(out)).sort(), [
   "_redirects",
   "admin.html",
   "assets",
+  "delete-account.html",
   "guest.html",
   "index.html",
+  "privacy.html",
+  "support.html",
 ]);
 assert.equal(
   (await readFile(resolve(out, "_redirects"), "utf8"))
     .trim()
     .replaceAll("\r\n", "\n"),
-  "/e/:token /guest.html 200\n/admin /admin.html 200\n/admin/ /admin.html 200",
+  [
+    "/e/:token /guest.html 200",
+    "/admin /admin.html 200",
+    "/admin/ /admin.html 200",
+    ...["privacy", "support", "delete-account"].flatMap((route) => [
+      `/${route} /${route}.html 200`,
+      `/${route}/ /${route}.html 200`,
+    ]),
+  ].join("\n"),
 );
 const html = await readFile(resolve(out, "index.html"), "utf8");
 const guest = await readFile(resolve(out, "guest.html"), "utf8");
@@ -28,15 +39,17 @@ assert.match(admin, /name="robots" content="noindex, nofollow, noarchive"/);
 assert.match(admin, /name="referrer" content="no-referrer"/);
 assert.doesNotMatch(guest, /assets\/admin-/);
 assert.doesNotMatch(admin, /assets\/guest-/);
-for (const page of [html, guest])
-  assert.match(page, /name="robots" content="noindex, nofollow"/);
+assert.match(guest, /name="robots" content="noindex, nofollow"/);
 assert.match(guest, /name="referrer" content="no-referrer"/);
 assert.doesNotMatch(
   html,
-  /<script|\/photos\/|\/src\/main|supabase|data:image/i,
+  /<script|\/photos\/|\/src\/main|supabase|data:image\/jpeg/i,
 );
 for (const file of await readdir(resolve(out, "assets"))) {
-  assert.match(file, /^(admin|guest|icon)-[\w-]+\.(js|css)$/);
+  assert.match(
+    file,
+    /^((admin|guest|icon)-[\w-]+\.(js|css)|site-[\w-]+\.css|coast-[\w-]+\.svg)$/,
+  );
 }
 assert.throws(
   () => productionConfig({ VITE_SUPABASE_PUBLISHABLE_KEY: "private-key" }),
@@ -70,15 +83,12 @@ const invite = crypto.randomUUID(),
 const link = origin + "/e/" + invite;
 const browser = await launch();
 try {
+  await checkPublicPages(browser, origin);
   await checkAdmin({ browser, output, origin, api });
   const page = await browser.newPage({ viewport: { width: 320, height: 680 } });
   page.setDefaultTimeout(8000);
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  const entry = pathToFileURL(resolve(out, "index.html")).href;
-  await page.goto(entry);
-  assert.equal(await page.getByRole("heading").innerText(), "Snapestry");
-  assert.equal(await page.locator("script").count(), 0);
   let proof,
     fault,
     issued = false,

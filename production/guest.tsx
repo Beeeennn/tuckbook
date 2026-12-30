@@ -262,6 +262,10 @@ createRoot(document.getElementById("root")!).render(
     <footer>
       Need help or want to report a concern?{" "}
       <a href="mailto:support@snapestry.co.uk">support@snapestry.co.uk</a>
+      <nav aria-label="Guest help">
+        <a href="/support">Support</a>
+        <a href="/privacy">Privacy</a>
+      </nav>
     </footer>
   </main>,
 );

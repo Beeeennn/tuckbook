@@ -19,11 +19,11 @@ Private gates are tracked outside Git. Keep personal, contract and legal details
 
 ## 2. Live Technical State (Codex owns & refreshes this section)
 
-Git and build state checked 2026-12-30 18:56 UTC. Hosted evidence below is from earlier checks.
+Git and build state checked 2026-12-30 19:18 UTC. Hosted evidence below is from earlier checks.
 
 | Repo and local path | Branch | HEAD | Working tree |
 | --- | --- | --- | --- |
-| SnapestryDev · `%USERPROFILE%\OneDrive\Desktop\SnapDir\Snapestrydev` | `cleanup/v1` | `5252387d3c38` | Dirty, standalone moderation |
+| SnapestryDev · `%USERPROFILE%\OneDrive\Desktop\SnapDir\Snapestrydev` | `cleanup/v1` | `d3e533f5e374` | Dirty, Stage 3 public pages |
 | Snapestry · `%USERPROFILE%\OneDrive\Desktop\SnapDir\Snapestry` | `cleanup/v1` | `269debf82be9` | Clean |
 
 ### Supabase
@@ -64,6 +64,6 @@ Each filename is relative to its repo’s `supabase/migrations/`. Hosted version
 ### Roadmap and blockers
 
 - [ROADMAP.md](ROADMAP.md) now prioritises Free-only mobile v1. Phase 1 still needs hosted two-person privacy, upload and export evidence. Task 4.1 is active in the sibling Expo repo. Task 2.2 recovery and account deletion are incomplete.
-- **Stage 2B, Step 2B** — `npm.cmd run build:production` writes the placeholder, guest uploader and independent staff sign-in to `dist-production/`. Run `npm.cmd run preview:production` and open http://127.0.0.1:4174/admin. Local staff and guest tests use simulated services. Hosted admin access and email remain unverified. Real QR, storage and app claims still need evidence. Wrangler still targets the connected prototype in `dist-cloud/`. No deployment was made.
+- **Stage 3** — `npm.cmd run build:production` writes `/`, `/privacy`, `/support`, `/delete-account`, guest uploads and independent staff sign-in to `dist-production/`. Run `npm.cmd run preview:production` and open http://127.0.0.1:4174/. All four public pages passed local checks without JavaScript. Guest and staff tests use simulated services. Wrangler still targets `dist-cloud/`. No deployment was made.
 - **Task 2.1** — The web controls and protected moderation queue exist. The last signed-out checks returned 401 `invalid_session` without Origin and from localhost. The public domain Origin returned 403. Recheck `APP_ORIGINS` before launch. Signed-in RLS and admin roles remain unverified.
-- **Next cleanup step** — Stage 2B, Step 3. Add the public information page and store-required privacy, support and account deletion pages. Preserve guest and staff routes. Run `npm.cmd run verify`. Mobile Task 2.1 remains the next feature.
+- **Next cleanup step** — Before switching traffic, check the hosted environment with disposable accounts. Start by verifying whether `public.delete_own_account()` exists for Task 2.2. Resolve shared-photo retention and review the privacy notice before publication. Real email, admin access, QR upload, R2, mobile handoff and claims still need evidence. Mobile Task 2.1 remains the next feature.
