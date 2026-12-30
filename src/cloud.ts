@@ -67,6 +67,10 @@ export function validateCloud() {
     throw Error("Use a Supabase publishable key.");
 }
 const reasons: Record<string, string> = {
+  suspended: "This account is suspended. Contact support@snapestry.co.uk.",
+  resolved: "This report has already been reviewed.",
+  not_found: "The reported photo is no longer available.",
+  invalid_target: "This account cannot be suspended or reinstated here.",
   forbidden: "Access denied. Check the invitation and passcode.",
   rate_limited:
     "Too many failed attempts. Wait 15 minutes before trying again.",
@@ -96,7 +100,7 @@ const reasons: Record<string, string> = {
   invalid_image: "Choose a valid JPEG or reframe this photo.",
   invalid: "Please check the details and try again.",
 };
-class HttpError extends Error {
+export class HttpError extends Error {
   status: number;
   constructor(status: number, message: string) {
     super(message);
@@ -266,6 +270,16 @@ function edge<T>(data: object, guest?: string) {
     ? transport<T>(endpoint, data, undefined, guest)
     : authenticated<T>(endpoint, data);
 }
+export function moderate<T>(
+  request:
+    | { operation: "list"; filter: "open" | "resolved"; offset: number }
+    | {
+        operation: "view" | "dismiss" | "remove" | "suspend" | "unsuspend";
+        reportId: string;
+      },
+) {
+  return edge<T>({ action: "moderate", ...request });
+}
 export async function hasProfile() {
   return !!(await authenticated<Snapshot | null>(
     "/rest/v1/rpc/snapestry_view",
@@ -395,12 +409,22 @@ async function member(a: Action) {
     );
     return;
   }
+  if (a.type === "unblock") {
+    await authenticated(
+      "/rest/v1/blocked_users?blocked_id=eq." + encodeURIComponent(a.id!),
+      undefined,
+      "DELETE",
+    );
+    return;
+  }
   if (a.type === "block" || a.type === "report") {
     await authenticated(
       "/rest/v1/" + (a.type === "block" ? "blocked_users" : "reports"),
       a.type === "block"
         ? { blocked_id: a.id }
-        : { photo_id: a.id, reason: a.text },
+        : { photo_id: a.id, reason: a.text, note: a.value || null },
+      "POST",
+      "resolution=ignore-duplicates,return=minimal",
     );
     return;
   }

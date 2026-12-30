@@ -19,6 +19,10 @@ const buildApp = (beta) =>
   });
 let { output } = await buildApp("TrUe");
 let eventOtps = 0;
+let review,
+  allowAdmin = false,
+  blocked = false,
+  safetyTest = false;
 const browser = await launch();
 const userId = crypto.randomUUID(),
   otherId = crypto.randomUUID(),
@@ -221,14 +225,23 @@ async function profile(who, email, onboarding = false) {
                         left: 12,
                       },
                     ],
-                    photos: count
-                      ? [
-                          {
-                            id: [...writes][0],
-                            owner: claimed ? otherId : guestId,
-                          },
-                        ]
-                      : [],
+                    photos: safetyTest
+                      ? blocked
+                        ? []
+                        : [
+                            ...(!review
+                              ? [{ id: writes[0], owner: otherId }]
+                              : []),
+                            { id: writes.at(-1), owner: otherId },
+                          ]
+                      : count
+                        ? [
+                            {
+                              id: [...writes][0],
+                              owner: claimed ? otherId : guestId,
+                            },
+                          ]
+                        : [],
                     total: count,
                     book: {},
                   },
@@ -281,7 +294,53 @@ async function profile(who, email, onboarding = false) {
         };
         return json({});
       }
+      if (path === "/rest/v1/reports") {
+        assert.equal(h.authorization, "Bearer " + userId);
+        assert.deepEqual(data, {
+          photo_id: writes[0],
+          reason: "privacy",
+          note: "Please check",
+        });
+        review = {
+          id: crypto.randomUUID(),
+          eventId,
+          photoId: writes[0],
+          uploaderId: otherId,
+          reason: data.reason,
+          note: data.note,
+          createdAt: new Date().toISOString(),
+          status: "open",
+          suspended: false,
+        };
+        return json({}, 201);
+      }
+      if (path === "/rest/v1/blocked_users") {
+        assert.equal(h.authorization, "Bearer " + userId);
+        assert.deepEqual(data, { blocked_id: otherId });
+        blocked = true;
+        return json({}, 201);
+      }
       assert.equal(path, "/functions/v1/photo-access");
+      if (data.action === "moderate") {
+        assert.equal(h.authorization, "Bearer " + userId);
+        if (!allowAdmin) return json({ error: "forbidden" }, 403);
+        if (data.operation === "list")
+          return json({
+            items:
+              (data.filter === "open") === (review.status === "open")
+                ? [review]
+                : [],
+            more: false,
+          });
+        assert.equal(data.reportId, review.id);
+        if (data.operation === "view")
+          return json({ url: "https://storage.test/review", expiresIn: 60 });
+        if (data.operation === "suspend") review.suspended = true;
+        else if (data.operation === "unsuspend") review.suspended = false;
+        else if (data.operation === "remove") review.status = "removed";
+        else assert.fail("Unexpected review action");
+        return json({ ok: true });
+      }
       if (data.action === "join-event-by-code") {
         assert.equal(h.authorization, "Bearer " + who);
         if (who === viewerId) {
@@ -994,9 +1053,45 @@ try {
   assert.equal(project.title, "Free book");
   await page.getByRole("button", { name: "Export", exact: true }).click();
   await page.getByText(/Includes photos from a Free event/).waitFor();
+  safetyTest = true;
+  await page.reload();
+  await page.locator(".card").first().click();
+  await page.locator(".grid button").first().click();
+  const press = (name) =>
+    page.getByRole("button", { name, exact: true }).click();
+  await press("Report photo");
+  await page.getByLabel("Reason").selectOption("privacy");
+  await page.getByLabel("Note (optional)").fill("Please check");
+  await press("Send report");
+  await page.locator("dialog.wide").waitFor({ state: "detached" });
+  assert.equal(await page.locator(".grid button").count(), 1);
+  page.on("dialog", (dialog) => dialog.accept());
+  await page.locator(".grid button").click();
+  await press("Block user");
+  await page.getByText("No photos yet.").waitFor();
+  await page.goto(app + "/admin");
+  await page.getByText(/Only authorized moderators/).waitFor();
+  assert.equal(await page.locator("article").count(), 0);
+  allowAdmin = true;
+  await page.reload();
+  await page.getByText("Please check").waitFor();
+  await press("View photo");
+  await page.locator(".moderationPhoto").waitFor();
+  await press("Close");
+  await press("Suspend user");
+  await press("Unsuspend user");
+  await page
+    .getByRole("button", { name: "Suspend user", exact: true })
+    .waitFor();
+  await press("Remove photo");
+  await page.getByText("No open reports.").waitFor();
+  await press("Resolved");
+  await page.getByText("Please check").waitFor();
+  assert.equal(review.status, "removed");
+  assert(!review.suspended);
   assert.deepEqual(errors, []);
   console.log(
-    "Mock cloud passed OTP, map selection, codes, QR uploads, claims, private snapshots, ZIP and drafts",
+    "Mock cloud passed OTP, map selection, codes, QR uploads, claims, private snapshots, ZIP, drafts, reports, blocks and moderation",
   );
 } finally {
   if (errors.length) console.error(errors);

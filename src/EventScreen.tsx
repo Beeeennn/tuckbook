@@ -33,6 +33,7 @@ import { Upload, type Send, type useQueue } from "./Upload";
 import { Scrapbook } from "./Scrapbook";
 import { Post } from "./Post";
 import { Projects } from "./Projects";
+import { ReportPhoto } from "./Moderation";
 function PrivateHint() {
   return (
     <small className="privateHint">
@@ -168,13 +169,24 @@ export function EventScreen({
           )}
           {x.id !== me && !(cloud && x.guest) && (
             <button
-              disabled={data.user.blocked.includes(x.id)}
+              disabled={!cloud && data.user.blocked.includes(x.id)}
               onClick={() => {
+                if (cloud && data.user.blocked.includes(x.id)) {
+                  if (
+                    confirm("Show this person’s photos again in shared events?")
+                  )
+                    act({ type: "unblock", id: x.id });
+                  return;
+                }
                 if (confirm("Hide this person’s photos?"))
                   act({ type: "block", id: x.id });
               }}
             >
-              {data.user.blocked.includes(x.id) ? "Blocked" : "Block"}
+              {data.user.blocked.includes(x.id)
+                ? cloud
+                  ? "Unblock"
+                  : "Blocked"
+                : "Block"}
             </button>
           )}
         </div>
@@ -422,16 +434,7 @@ export function EventScreen({
                   Delete
                 </button>
               )}
-              <button
-                onClick={() => {
-                  const reason = prompt(
-                    "Report photo and hide it. What happened?",
-                  );
-                  if (reason) act({ type: "report", id: p.id, text: reason });
-                }}
-              >
-                Report photo
-              </button>
+              <ReportPhoto key={p.id} photoId={p.id} send={act} />
               {p.owner &&
                 p.owner !== me &&
                 !(

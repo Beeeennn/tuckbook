@@ -75,7 +75,7 @@ begin
   assert (select source_event_id is null and title='Frozen trip' and jsonb_array_length(photo_refs)=1
     from public.event_snapshots where id=snap);
   assert public.photo_slot('get',snap,ph,a,null)->>'full'=k;
-  assert snapestry_private.media_used(k);
+  assert tuckbook_private.media_used(k);
   assert not (public.photo_cleanup('{}')::text like '%'||k||'%');
   perform set_config('test.snapshot',snap::text,true);
   perform set_config('test.object',k,true);
@@ -104,8 +104,8 @@ reset role;
 delete from auth.users where id='61000000-0000-4000-8000-000000000002';
 do $$
 begin
-  assert not snapestry_private.media_used(current_setting('test.object'));
-  assert exists(select from snapestry_private.media_cleanup where object_key=current_setting('test.object'));
+  assert not tuckbook_private.media_used(current_setting('test.object'));
+  assert exists(select from tuckbook_private.media_cleanup where object_key=current_setting('test.object'));
 end;
 $$;
 rollback;

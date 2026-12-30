@@ -112,6 +112,8 @@ export function useQueue(
 export function UploadPrivacy() {
   return (
     <small className="uploadPrivacy">
+      {cloud &&
+        "Only share photos you have permission to post. No illegal, explicit, unsafe or harassing content. "}
       Location data (EXIF/GPS) is stripped from every photo automatically. We
       never guess where your event happened from your photos.
     </small>

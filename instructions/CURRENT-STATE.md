@@ -1,10 +1,100 @@
 # Snapestry status and release checklist
 
-**25 December 2026 · Phase 1 implemented locally · Hosted checks outstanding**
+**29 December 2026 · Phase 1 and lean moderation implemented locally · Hosted checks outstanding**
 
 Start with the [roadmap](ROADMAP.md) for the next task and the [product specification](scrapbooking-app-v1-specification.md) for behaviour and prices. The original briefs, handovers and reference images are in `instructions/completed/` in the local workspace. Some archive files describe earlier plans. Open work from those files is in the roadmap or the checklist below.
 
-## What is confirmed
+## Task 2.1 safety removal policy
+
+An authorized safety removal overrides frozen copies. Remove only the reported object's live row and matching full/thumbnail references across snapshots, including expired snapshots and copies retained after ordinary deletion. Keep the snapshot, other photos, layouts and private projects. Clients must clear unavailable placements and fall back to an eligible cover or an empty frame on refresh. Never send a book, caption or draft to a moderator. Ordinary deletion still preserves frozen copies. Member reports and blocks hide photos in shared galleries and new snapshots. They leave earlier private snapshots frozen.
+
+Commit the removal and cleanup work together. The existing private cleanup job rechecks references before deleting both R2 objects and retries failures. Previously signed reads can work for up to 60 seconds. Already downloaded copies cannot be recalled. Safety removals are final and must bypass future Recently Deleted, restore and backup replay. Preserve the removal record and check it before any recovery. A report alone does not extend object retention.
+
+## Lean Task 2.1 · 29 December 2026
+
+Implemented locally. Preset publishing, feedback, print interest and usage/cost views remain deferred. This uses existing Supabase and private R2 services, with no additional moderation provider. The baseline safeguard is a pre-upload notice, constrained reporting, personal hiding and human review. There is no automatic image classification.
+
+### Local evidence
+
+- `npm.cmd run verify` passed 42 Node tests and the browser suites, including the offline demo and simulated cloud reporting, blocking and moderation. Direct [Edge handler tests](../tests/photo-access.test.mjs) exercise all six operations with mocked Auth, admin lookup, database and signing. They cover unauthenticated, ordinary member, host and admin callers, loss of admin access, origin handling and suspended writes.
+- `npm.cmd run build:cloud` passed with the existing Vite chunk-size warning. A separate strict TypeScript check passed for `supabase/functions/photo-access/handler.ts`. The Deno entry point and live signing were not exercised.
+- Migration 011 and all eight [rollback scripts](../supabase/tests/) passed in disposable PGlite with pgcrypto and simulated Supabase roles and Auth. This run used the original 001–010 SQL from `c025411` unchanged, including the hosted public RPC names. Earlier tests that renamed the RPCs before applying 011 missed the deployment error. [Moderation SQL](../supabase/tests/moderation.sql) checks privileges, empty search path, RLS, both action names under suspension and both views under different identities. The separate 19-test Edge handler run passed. Hosted Auth, PostgREST, Cloudflare and R2 still need evidence.
+- Migration 011 also accepts both legacy project arrays and the cloud writer's objects with a pages array. The closed-event test uses a fresh photo ID to avoid an unrelated guest lease conflict.
+- A separate temporary smoke test applied 011 over existing open and resolved reports and called the Edge handler with a local SQL adapter and simulated Auth and R2. The backfill, role checks, preview, suspension, reinstatement, removal and admin revocation passed.
+
+### Hosted schema and retry after SQLSTATE 3F000 and 42883
+
+**Read-only production check.** The linked project is production. Its catalog showed versions 001–010, `tuckbook_private`, the six-argument `public.tuckbook_action` and `public.tuckbook_view()`. The report columns and constraints were still in their pre-011 state. The suspension column and moderation function were absent. The CLI dry run listed only 011. It did not execute SQL from the migration.
+
+**Compatibility.** Migration 011 keeps both hosted public names. The current Edge Function calls the new service-only `public.snapestry_action` alias, which forwards to the same suspension check as `public.tuckbook_action`. The web app calls `public.snapestry_view()`, an invoker alias of `public.tuckbook_view()` that preserves the signed-in identity. Both action endpoints deny anonymous and authenticated API roles. Keep `tuckbook_private` outside the Data API. As in 002, `authenticated` has schema `USAGE` and explicit `EXECUTE` on the stable security-definer helper `tuckbook_private.can_write()` with an empty search path. Migration 003 already grants schema usage to `service_role`.
+
+**Separate migration history drift.** Commit `8716a4f` changed the private schema name in local migrations 002–010. Migration 001 only changed filename. Applied migrations remain untouched. A fresh replay of this checkout will need the historical schema mismatch reconciled separately. The older Task 1.3 and 1.4 guides and `supabase/schedule_media_cleanup.sql` also reflect the rebrand. Keep the existing hosted cleanup job and Vault identifiers. Do not reinstall that script unchanged.
+
+Before 011, the following read-only SQL should return the first six functions, null for both new aliases and moderation, and `false` for the new column. After 011 all nine functions should exist and the column check should be true.
+
+```sql
+select to_regprocedure('tuckbook_private.my_event_ids()') as membership,
+       to_regprocedure('tuckbook_private.media_used(text)') as media_check,
+       to_regprocedure('public.tuckbook_action(uuid,jsonb,text,inet,boolean,text)') as original_actions,
+       to_regprocedure('public.tuckbook_view()') as original_view,
+       to_regprocedure('public.join_event_by_code(uuid,inet,text)') as join_code,
+       to_regprocedure('public.photo_slot(text,uuid,uuid,uuid,text,integer,integer,uuid,numeric)') as photo_slot,
+       to_regprocedure('public.snapestry_action(uuid,jsonb,text,inet,boolean,text)') as actions,
+       to_regprocedure('public.snapestry_view()') as account_view,
+       to_regprocedure('public.moderate(uuid,text,uuid,boolean,integer)') as moderation,
+       exists(select from information_schema.columns where table_schema='public'
+              and table_name='users' and column_name='suspended_at') as has_suspension;
+```
+
+If these checks match, retry the push in step 2. If the Task 2.1 Edge Function is already deployed, skip redeployment and verify its member operations after the migration. Investigate any discrepancy before pushing. Do not mark a failed migration as applied.
+
+### Hosted release order
+
+1. Check the linked **development** project, private R2, the scheduled [cleanup job](../supabase/KEEPSAKES.md), browser origins and matching beta flags as described below. Back up the database. Inspect the two read-only commands in Phase 1 step 2. With 001–010 applied expect only [20261229001100](../supabase/migrations/20261229001100_moderation.sql). Reconcile discrepancies before pushing. Check older steps if any migrations through 010 are missing.
+2. **For the verified 010 baseline, apply 011 first** with `npx.cmd supabase@3.8.0 db push --remote`. This installs the two aliases required by the rebranded clients. Check the migration list through 011 and the catalog above. Run the rollback scripts separately in the development SQL Editor. Legacy report text becomes an “other” note limited to 500 characters. Old “resolved” entries become dismissed with no invented attribution.
+3. Deploy `npx.cmd supabase@3.8.0 functions deploy photo-access --use-api` if the Task 2.1 function is pending. Keep the checked-in gateway configuration for guests. Verify PostgREST schema reload, a signed-in member action, a guest status request and account refresh. Older projects still awaiting 008 need the separate Phase 1 byte-size rollout first.
+4. In the target Supabase SQL Editor, replace the placeholder with **your Auth user UUID** from Authentication → Users. Use this single statement after signing up. No migration seeds administrators.
+
+```sql
+insert into public.admin_users (user_id) values ('<YOUR_AUTH_USER_UUID>'::uuid) on conflict (user_id) do nothing;
+```
+
+5. Test the direct API first. Then deploy Cloudflare Workers from this revision with `npm.cmd run build:cloud` followed by `npx.cmd wrangler deploy` (or the equivalent connected build). Use the public settings from `cloud.env.example`, serve `dist-cloud` and preserve the SPA fallback for direct `/admin` and `/e/<token>` visits. Sign in at the home page, then open `/admin`. Keep privileged keys in Supabase only. Repeat the same release order for production after development checks.
+
+### Live evidence still needed
+
+- [ ] Directly POST each moderation operation with no JWT, a member JWT, a host JWT and an admin JWT. Verify 401, 403, 403 and success respectively with valid disposable targets. Check revoked admin access immediately, blank unauthorized queue, rejected foreign browser origin and native calls without Origin.
+- [ ] Report a photo, repeat the request, confirm one private record and personal hiding across reload, signed reads and new snapshots. Test another member's visibility and dismissal audit. Block and unblock an uploader across two shared galleries. Check that nobody else sees the block row.
+- [ ] Check explicit preview only, expiry with a fresh uncached GET after 60 seconds and no public bucket access. Check that the response contains no private drafts, captions, layouts or other photos.
+- [ ] Remove a reported cover with a frozen copy and a mixed private project, including after ordinary live deletion. Reopen and export as the owner, verify missing frames, intact unrelated work and denied stale reads. Confirm both R2 files disappear after cleanup, other files survive and capacity returns once.
+- [ ] Suspend a disposable uploader with an outstanding reservation. Verify reserve, completion, code and link joins, claim, host edits and direct writes fail with the existing session. Unsuspend and retest. Verify the upload notice on web, guest and native screens. Record date, site revision, migration, function version and devices without tokens, URLs or private media.
+
+### Expo and web contract
+
+Use the Supabase project URL, public `apikey`, `Authorization: Bearer <access_token>` and JSON content type. No guest token on signed-in requests. Native clients can omit `Origin`. For Edge requests, a supplied browser origin must exactly match `APP_ORIGINS`. The literal origin `null` is denied. Never log signed URLs or persist them in projects.
+
+Display this notice before picking or uploading, including guest and onboarding flows. No extra upload field is required.
+
+> Only share photos you have permission to post. No illegal, explicit, unsafe or harassing content.
+
+Use **support@snapestry.co.uk** for urgent concerns or escalation. Guest sessions are independent of registered accounts. Anonymous uploads can be reported and removed. Blocking or suspending an account requires a registered uploader. A suspension restricts writes by that account, including existing JWTs. It cannot identify a new anonymous QR session.
+
+| Member operation | Request and successful response |
+| --- | --- |
+| Report a visible live photo | `POST /rest/v1/reports` with `{"photo_id":"<uuid>","reason":"privacy","note":"optional"}`. Use `illegal`, `harassment`, `unsafe` (explicit or unsafe), `privacy` (privacy or not my photo) or `other`. Note may be absent or null, at most 500 characters. Server derives reporter, event and uploader. One report per reporter/photo, including after dismissal. Repeats do not replace evidence. |
+| Block | `POST /rest/v1/blocked_users` with `{"blocked_id":"<account uuid>"}`. Use the registered photo owner or another registered shared member. Both POSTs use `Prefer: resolution=ignore-duplicates,return=minimal` and return 201 with an empty body. |
+| Unblock | `DELETE /rest/v1/blocked_users?blocked_id=eq.<uuid>` with `Prefer: return=minimal` returns 204 with no body. Refresh to confirm. |
+| Personal history | `GET /rest/v1/reports?select=id,photo_id,event_id,reason,note,status,created_at,reviewed_at` or `GET /rest/v1/blocked_users?select=blocker_id,blocked_id,created_at` returns 200 and an array of only your records. Use explicit report columns. IDs are UUIDs, timestamps ISO strings, note and review time nullable. Status is `open`, `dismissed` or `removed`. |
+| Refresh | `POST /rest/v1/rpc/snapestry_view` with `{}` returns 200 and the existing `{now,user,events}` or null for no profile. Use `user.blocked`, `user.hidden` and each event’s filtered `photos:[{id,owner}]`. Shared total remains capacity usage. Discard inaccessible cached media, favourites and pins. Render missing project references as empty frames. A dismissed report stays personally hidden. |
+| Read an eligible photo | `POST /functions/v1/photo-access` with `{"action":"get","eventId":"<event or snapshot uuid>","photoId":"<uuid>","variant":"thumb"}` (or `full`) returns 200 and `{url,expiresIn:60}`. GET the signed URL without Supabase headers. |
+
+PostgREST errors use `{code,message,details,hint}`. Handle 401 for absent/invalid authentication, 403 `42501` for denied writes, 400 `23514` for category/length checks, 400 `22P02` for invalid UUIDs and 409 `23505` for a concurrent duplicate. Refresh before retrying. RLS can make a read or delete return zero rows. A user can read their own suspension timestamp with `GET /rest/v1/users?select=suspended_at` (nullable).
+
+**Admin only** uses the same Edge endpoint with `{"action":"moderate","operation":"list","filter":"open","offset":0}`. Filter is required, `open` or `resolved`. Offset defaults to zero. Success is 200 `{items,more}`, newest first, up to 20 per request. Each item is `{id,eventId,photoId,reason,note,createdAt,status,reviewedAt,uploaderId,suspended}`, with nullable uploader ID and boolean suspended flag. Other operations send `{"action":"moderate","operation":"view","reportId":"<uuid>"}`. View returns `{url,expiresIn:60}` for an available open report. Replace `view` with `dismiss` or `remove` for an open report, or `suspend` / `unsuspend` for its registered uploader even after review. Mutations return 200 `{"ok":true}`. Removal resolves all open reports for that object. Clients never supply the target account or object key.
+
+Edge errors use `{"error":"<code>"}`. Handle 400 `invalid` or `ambiguous_session`, 401 `invalid_session`, 403 `forbidden` or `suspended` (account writes), 404 `not_found`, 409 `resolved` or `invalid_target`, 405 `post_required`, 413 `too_large`, 415 `json_required` and 502 `database_unavailable` or `unavailable`. Origin denial is an empty 403. Never call the service-only RPCs directly from a client.
+
+## Phase 1 evidence
 
 | Area | Evidence |
 | --- | --- |
@@ -21,20 +111,20 @@ Start with the [roadmap](ROADMAP.md) for the next task and the [product specific
 - [ ] Verify that the R2 bucket is private. Check for a one-day object deletion rule scoped **only to `pending/`**. A blank prefix could delete published photos. The incomplete multipart upload rule covers a different case.
 - [ ] Match the exact website origin in R2 CORS and `APP_ORIGINS`. Check the Supabase Auth site URL and both new and returning user templates for six-digit email codes.
 - [ ] Verify the Edge Function secrets for the R2 endpoint, bucket and S3 credentials, plus `CLAIM_CODE_SECRET`, `MEDIA_CLEANUP_SECRET` and `PRE_BETA`. See [R2 setup](../supabase/TASK-1.3.md) and [Auth setup](../supabase/TASK-1.4.md) for setup details.
-- [ ] Check the two Vault entries `snapestry_photo_access_url` and `snapestry_media_cleanup` and the existing cleanup job described in [Keepsakes](../supabase/KEEPSAKES.md). This job processes removed references. Scheduled event expiry is separate Phase 3 work.
+- [ ] Check the existing hosted Vault entries `tuckbook_photo_access_url` and `tuckbook_media_cleanup` and the existing cleanup job. Keep the identifiers unchanged. This job processes removed references. Scheduled event expiry is separate Phase 3 work.
 
 ### 2. Verify the backend before the website
 
-Use [the Phase 1 rollout guide](../supabase/PLAN-FOUNDATIONS.md) for the current deployment order. From the repository root, inspect the linked project first.
+Use the Task 2.1 release order above and the [Phase 1 rollout guide](../supabase/PLAN-FOUNDATIONS.md) for older photo measurements. From the repository root, inspect the linked project first.
 
 ```powershell
 npx.cmd supabase@3.8.0 migration list --remote
 npx.cmd supabase@3.8.0 db push --remote --dry-run
 ```
 
-- [ ] Confirm the project and reconcile any missing earlier migrations. If versions 001–007 are present, expect only `20261225000800` to be pending. Back up live data before applying changes.
+- [ ] Confirm the project and reconcile missing migrations through 011. Back up live data before applying changes.
 - [ ] Confirm the current `photo-access` function is deployed before applying 008. It supplies the sanitized JPEG byte length. Follow the guide if both are pending.
-- [ ] In the development Supabase SQL Editor, run [the new rollback test](../supabase/tests/plan_foundations.sql) and the other [SQL regression scripts](../supabase/tests/) separately. Record any failures. These tests were not run locally.
+- [ ] In the development Supabase SQL Editor, run [plan foundations](../supabase/tests/plan_foundations.sql) and the other [SQL regression scripts](../supabase/tests/) separately. Record any hosted failures.
 - [ ] Check for old photos with missing sizes. Follow the guide’s one-time R2 measurement procedure if needed. Totals remain incomplete until the missing sizes are recorded.
 - [ ] Verify the Cloudflare Workers deployment includes `a01aaa0` or a later commit containing it. Confirm the build uses `npm run build:cloud`, serves `dist-cloud` and accepts direct visits to `/e/<token>`. Use the four public settings in [cloud.env.example](../cloud.env.example). Match `VITE_PRE_BETA` with the server’s `PRE_BETA`.
 
@@ -49,7 +139,7 @@ Use disposable photos and two different accounts. The [two-phone walkthrough](..
 - [ ] Test a snapshot after a live deletion and after leaving. Open the downloaded ZIP. Check progress, cancellation and a large event on a phone.
 - [ ] In a separate development build with both preview flags off, check the two active Free slots, watermark on mixed projects, free editing, single saves and restricted ZIP and snapshot actions.
 
-**Record the result** with the date, site revision, database version, function deployment, device/browser pair and any issues. Move to [Task 2.1](ROADMAP.md#task-21-admin-and-moderation) once the hosted checks pass.
+**Record the result** with the date, site revision, database version, function deployment, device/browser pair and any issues. Keep the broader [Task 2.1](ROADMAP.md#task-21-admin-and-moderation) items open.
 
 ## Run locally
 

@@ -37,6 +37,7 @@ import { Settings, SignIn, Editor } from "./Forms";
 import { Upload, useQueue } from "./Upload";
 import { EventScreen } from "./EventScreen";
 import { Library } from "./Library";
+import { Admin } from "./Moderation";
 import {
   DateRangePicker,
   rangeLabel,
@@ -1065,4 +1066,6 @@ function App() {
     </>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(document.getElementById("root")!).render(
+  cloud && /^\/admin\/?$/.test(location.pathname) ? <Admin /> : <App />,
+);

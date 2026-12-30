@@ -102,8 +102,18 @@ export function photoAccess(settings: Settings) {
       b.toString(16).padStart(2, "0"),
     ).join("");
   }
+  function serviceHeaders() {
+    const headers = new Headers({
+      "Content-Type": "application/json",
+      apikey: serviceKey,
+    });
+    if (serviceKey.startsWith("eyJ"))
+      headers.set("Authorization", "Bearer " + serviceKey);
+    return headers;
+  }
   async function rpc(
     name:
+      | "moderate"
       | "photo_guest"
       | "photo_slot"
       | "snapestry_action"
@@ -113,16 +123,10 @@ export function photoAccess(settings: Settings) {
       | "event_otp_slot",
     params: Fields,
   ) {
-    const headers = new Headers({
-      "Content-Type": "application/json",
-      apikey: serviceKey,
-    });
-    if (serviceKey.startsWith("eyJ"))
-      headers.set("Authorization", "Bearer " + serviceKey);
     const response = await request(supabase + "/rest/v1/rpc/" + name, {
       method: "POST",
       redirect: "error",
-      headers,
+      headers: serviceHeaders(),
       body: JSON.stringify(params),
     });
     check(response.ok, 502, "database_unavailable");
@@ -130,6 +134,8 @@ export function photoAccess(settings: Settings) {
     if (data.error) {
       const status: Record<string, number> = {
         forbidden: 403,
+        suspended: 403,
+        not_found: 404,
         rate_limited: 429,
         event_otp_limit: 429,
         photo_too_large: 413,
@@ -149,6 +155,58 @@ export function photoAccess(settings: Settings) {
     });
     check(r.ok, 401, "invalid_session");
     return id((await r.json()).id);
+  }
+  async function moderate(req: Request, data: Fields) {
+    const actor = await session(req);
+    const lookup = await request(
+      supabase + "/rest/v1/admin_users?select=user_id&user_id=eq." + actor,
+      { headers: serviceHeaders(), redirect: "error", cache: "no-store" },
+    );
+    check(lookup.ok, 502, "database_unavailable");
+    const admins = await lookup.json();
+    check(
+      Array.isArray(admins) && admins[0]?.user_id === actor,
+      403,
+      "forbidden",
+    );
+    const op = data.operation;
+    if (op === "list") {
+      const offset = data.offset ?? 0;
+      check(
+        typeof offset === "number" &&
+          Number.isSafeInteger(offset) &&
+          offset >= 0 &&
+          offset <= 2147483647,
+      );
+      check(data.filter === "open" || data.filter === "resolved");
+      return rpc("moderate", {
+        p_user: actor,
+        p_action: op,
+        p_resolved: data.filter === "resolved",
+        p_offset: offset,
+      });
+    }
+    check(
+      op === "view" ||
+        op === "dismiss" ||
+        op === "remove" ||
+        op === "suspend" ||
+        op === "unsuspend",
+    );
+    const result = await rpc("moderate", {
+      p_user: actor,
+      p_action: op,
+      p_report: id(data.reportId),
+    });
+    if (op === "view") {
+      check(
+        typeof result.full === "string" && result.full.startsWith("photos/"),
+        502,
+        "unavailable",
+      );
+      return { url: await sign("GET", result.full, 60, {}), expiresIn: 60 };
+    }
+    return { ok: true };
   }
   // Only pending/ is writable by clients. Never sign a public PUT to photos/.
   async function staged(key: string, size: number, maxEdge: number) {
@@ -232,6 +290,7 @@ export function photoAccess(settings: Settings) {
       400,
       "ambiguous_session",
     );
+    if (action === "moderate") return moderate(req, data);
     if (action === "eventOtp") {
       check(
         !guest && !req.headers.has("authorization"),
@@ -346,7 +405,8 @@ export function photoAccess(settings: Settings) {
         p_address: null,
       });
       if (status.issued && status.guest?.uploaded > 0)
-        status.guest.claimCode = "SNAPESTRY-" + raw.slice(0, 4) + "-" + raw.slice(4);
+        status.guest.claimCode =
+          "SNAPESTRY-" + raw.slice(0, 4) + "-" + raw.slice(4);
       return { guest: status.guest };
     }
     if (action === "deletePhoto") {

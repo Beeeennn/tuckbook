@@ -32,7 +32,7 @@ begin
   assert public.snapestry_action(h,creation,null,null,true) ? 'eventId';
   assert public.snapestry_action(h,credit,null,null,true)->>'error'='limit';
   update public.events set is_archived=true where id=extra;
-  assert snapestry_private.active_free(h)=2;
+  assert tuckbook_private.active_free(h)=2;
   assert public.photo_slot('reserve',extra,ph,h,null,100,10)->>'error'='closed';
 
   -- One host plus five anonymous uploaders. No email is needed for admission.
@@ -61,7 +61,7 @@ begin
   assert public.snapestry_action(h,take_snapshot,null,null)->>'error'='plan_required';
   perform public.snapestry_action(h,jsonb_build_object('type','book','event',ev,
     'book','{"font":"Georgia","template":"film"}'::jsonb),null,null);
-  assert (select book->>'template'='film' from snapestry_private.books where event_id=ev and user_id=h);
+  assert (select book->>'template'='film' from tuckbook_private.books where event_id=ev and user_id=h);
 
   update public.events set plan_tier='trip' where id=ev;
   assert (select photo_limit=150 and uploader_limit=12 and expires_at=now()+interval '5 years'
@@ -80,9 +80,9 @@ begin
   assert (select expires_at=now()+interval '11 years' from public.event_snapshots where id=snap);
   delete from public.photos where id=ph;
   assert (select byte_size_total=0 from public.events where id=ev);
-  assert snapestry_private.media_used(object_name);
+  assert tuckbook_private.media_used(object_name);
   update public.event_snapshots set expires_at=now()-interval '1 second' where id=snap;
-  assert not snapestry_private.media_used(object_name);
+  assert not tuckbook_private.media_used(object_name);
   assert public.photo_slot('get',snap,ph,a,null)->>'error'='forbidden';
 
   update public.users set subscription_tier='plus',plus_period_end=now()+interval '1 day',

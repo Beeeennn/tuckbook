@@ -57,6 +57,139 @@ function setup(
   return { calls, signed, send, handler };
 }
 
+test("every moderation operation checks Auth and live admin membership, including native callers", async () => {
+  const ids = {
+    member: user,
+    host: crypto.randomUUID(),
+    admin: crypto.randomUUID(),
+  };
+  let authorized = true,
+    lookups = 0,
+    writes = 0;
+  const signatures = [];
+  const handler = photoAccess({
+    origins: [origin],
+    supabase: "https://db.test",
+    publicKey: "public",
+    serviceKey: "server",
+    async request(url, options) {
+      if (url.endsWith("/auth/v1/user")) {
+        const role = options.headers.authorization.split(" ")[1];
+        return ids[role]
+          ? Response.json({ id: ids[role], user_metadata: { admin: true } })
+          : new Response(null, { status: 401 });
+      }
+      assert.equal(options.headers.get("apikey"), "server");
+      if (url.includes("/rest/v1/admin_users?")) {
+        lookups++;
+        const actor = new URL(url).searchParams.get("user_id");
+        return Response.json(
+          authorized && actor === "eq." + ids.admin
+            ? [{ user_id: ids.admin }]
+            : [],
+        );
+      }
+      assert(url.endsWith("/rest/v1/rpc/moderate"));
+      const body = JSON.parse(options.body);
+      assert.equal(body.p_user, ids.admin);
+      assert(!body.key && !body.uploaderId);
+      writes++;
+      if (body.p_action === "list")
+        return Response.json({ items: [], more: false });
+      assert.equal(body.p_report, attempt);
+      if (body.p_action === "view")
+        return Response.json({ full: "photos/" + prefix + "full.jpg" });
+      return Response.json({ ok: true });
+    },
+    async sign(method, key, seconds) {
+      signatures.push({ method, key, seconds });
+      return "https://r2.test/temporary";
+    },
+  });
+  const call = (role, operation, headers = {}, extra = {}) =>
+    handler(
+      new Request("https://edge.test", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          ...(role ? { authorization: "Bearer " + role } : {}),
+          ...headers,
+        },
+        body: JSON.stringify({
+          action: "moderate",
+          operation,
+          filter: "open",
+          reportId: attempt,
+          userId: ids.admin,
+          key: "photos/forged",
+          ...extra,
+        }),
+      }),
+    );
+  for (const operation of [
+    "list",
+    "view",
+    "dismiss",
+    "remove",
+    "suspend",
+    "unsuspend",
+  ]) {
+    for (const role of ["", "invalid", "member", "host", "admin"]) {
+      const response = await call(role, operation);
+      assert.equal(
+        response.status,
+        role === "admin" ? 200 : ids[role] ? 403 : 401,
+      );
+      assert.equal(response.headers.get("cache-control"), "no-store");
+      if (role !== "admin")
+        assert.deepEqual(await response.json(), {
+          error: ids[role] ? "forbidden" : "invalid_session",
+        });
+      else if (operation === "view")
+        assert.deepEqual(await response.json(), {
+          url: "https://r2.test/temporary",
+          expiresIn: 60,
+        });
+    }
+  }
+  assert.equal(lookups, 18);
+  assert.equal(writes, 6);
+  assert.deepEqual(signatures, [
+    { method: "GET", key: "photos/" + prefix + "full.jpg", seconds: 60 },
+  ]);
+  assert.equal(
+    (await call("admin", "list", { origin: "https://bad.test" })).status,
+    403,
+  );
+  assert.equal((await call("admin", "list", { origin: "null" })).status, 403);
+  assert.equal(
+    (await call("admin", "list", { origin }, { filter: "all" })).status,
+    400,
+  );
+  assert.equal(
+    (await call("admin", "remove", { origin }, { reportId: "bad" })).status,
+    400,
+  );
+  authorized = false;
+  assert.equal((await call("admin", "list", { origin })).status, 403);
+  assert.equal(writes, 6);
+});
+
+test("suspended accounts cannot reserve, complete, join or write", async () => {
+  const { send, signed } = setup(() => ({ error: "suspended" }));
+  for (const [action, data] of [
+    ["reserve", { bytes: 100, thumbBytes: 20 }],
+    ["complete", { attempt }],
+    ["join-event-by-code", { code: "12345678" }],
+    ["member", { command: { type: "close", event: eventId } }],
+  ]) {
+    const response = await send(action, data);
+    assert.equal(response.status, 403);
+    assert.deepEqual(await response.json(), { error: "suspended" });
+  }
+  assert.deepEqual(signed, []);
+});
+
 test("claim requires authenticated identity and guest proof, separate from guest-only status", async () => {
   const { send, calls } = setup(() => ({ eventId }));
   const command = { type: "claim", event: eventId, id: crypto.randomUUID() };

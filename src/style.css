@@ -1566,6 +1566,45 @@ body,
 body {
   min-height: 100dvh;
 }
+.moderation,
+.moderation article,
+.reportForm {
+  display: grid;
+  gap: 16px;
+  overflow-wrap: anywhere;
+}
+.moderation {
+  max-width: 760px;
+  margin: auto;
+  padding: 32px 18px calc(48px + env(safe-area-inset-bottom));
+}
+.moderation article {
+  min-width: 0;
+  border-radius: var(--panel-radius);
+  background: var(--print);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+  padding: clamp(16px, 4vw, 28px);
+}
+.moderation summary {
+  cursor: pointer;
+  color: var(--green);
+  font-weight: 600;
+}
+.moderationPhoto {
+  object-fit: contain;
+  width: 100%;
+  max-height: 60dvh;
+}
+.reportForm textarea {
+  width: 100%;
+  font: inherit;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: var(--control-radius);
+  resize: vertical;
+}
 body,
 header,
 .eventTray,
