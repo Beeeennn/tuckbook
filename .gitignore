@@ -1,6 +1,7 @@
 node_modules/
 dist/
 dist-cloud/
+/dist-production/
 .local/
 .expo/
 .wrangler/

@@ -19,12 +19,12 @@ Private gates are tracked outside Git. Keep personal, contract and legal details
 
 ## 2. Live Technical State (Codex owns & refreshes this section)
 
-Checked 2026-12-30 03:17 UTC. Both working trees contain changes beyond the commits below.
+Git and build state checked 2026-12-30 05:36 UTC. Hosted evidence below is from earlier checks.
 
 | Repo and local path | Branch | HEAD | Working tree |
 | --- | --- | --- | --- |
-| SnapestryDev · `%USERPROFILE%\OneDrive\Desktop\SnapDir\Snapestrydev` | `cleanup/v1` | `6e6c77ee0d3c` | Dirty, documentation and ignore rules |
-| Snapestry · `%USERPROFILE%\OneDrive\Desktop\SnapDir\Snapestry` | `cleanup/v1` | `07692e3887f1` | Dirty, Expo starter cleanup, ignore rules and untracked blank environment template |
+| SnapestryDev · `%USERPROFILE%\OneDrive\Desktop\SnapDir\Snapestrydev` | `cleanup/v1` | `34815c3639f7` | Dirty, Stage 2B build separation |
+| Snapestry · `%USERPROFILE%\OneDrive\Desktop\SnapDir\Snapestry` | `cleanup/v1` | `269debf82be9` | Clean |
 
 ### Supabase
 
@@ -58,12 +58,12 @@ Each filename is relative to its repo’s `supabase/migrations/`. Hosted version
 - `src/mobile/api.ts` reads `snapestry_view`, falls back to `tuckbook_view` on `PGRST202` and calls `photo-access`. Mobile stores custom layouts in private `mobilePages`. Cross-client preservation and physical-device flows are unverified.
 - **Cleanup** — Removed the unused Expo components, hooks, styles, sample graphics and reset script. All eight routes still reach the same 82 files. No app dependencies, platform icons, paper assets or active screens changed.
 - **Local checks** — Before and after cleanup, the 16 mobile tests, Expo typecheck and lint passed. Both runs of `npm.cmd run verify` passed all 42 web/Edge tests, browser, offline and mock-cloud checks. Both `npm.cmd run build:cloud` runs passed with an existing bundle size warning.
-- **Android** — The bundle compiled before and after cleanup. Both smoke checks stopped at Expo Go installation before Snapestry opened. Runtime and visual checks are unverified. Use a physical phone for follow-up checks.
+- **Android** — The bundle compiled before and after cleanup. Both smoke checks stopped at Expo Go installation before Snapestry opened. The owner subsequently confirmed the app works. Detailed physical-device flows remain unverified.
 - The eight SQL rollback passes in [CURRENT-STATE.md](CURRENT-STATE.md) used the pre-rebrand baseline. No database or hosted changes were made in this cleanup.
 
 ### Roadmap and blockers
 
 - [ROADMAP.md](ROADMAP.md) now prioritises Free-only mobile v1. Phase 1 still needs hosted two-person privacy, upload and export evidence. Task 4.1 is active in the sibling Expo repo. Task 2.2 recovery and account deletion are incomplete.
-- The prototype still includes a full editor and map. Task 4.2 will separate the public information page, guest upload with `noindex`, store pages and app/store links. Preserve internal `/admin` and the offline demo. Public deployment is unverified.
+- **Stage 2B, Step 1** — `npm.cmd run build:production` writes an isolated `noindex` preview to `dist-production/`. `build:prototype` runs `build:cloud` for the full editor, map, guests and staff in `dist-cloud/`. Wrangler still targets the prototype. No deployment was made.
 - **Task 2.1** — The web controls and protected moderation queue exist. The last signed-out checks returned 401 `invalid_session` without Origin and from localhost. The public domain Origin returned 403. Recheck `APP_ORIGINS` before launch. Signed-in RLS and admin roles remain unverified.
-- **Single next step** — In `../Snapestry/src/mobile/api.ts`, implement the report and block calls from the [Expo contract](CURRENT-STATE.md#expo-and-web-contract) for `src/mobile/photoActions.tsx`. Run `node --experimental-strip-types --test scripts/mobile.test.mjs` from the mobile repo.
+- **Next cleanup step** — Stage 2B, Step 2. Extract the guest flow from `src/main.tsx` and protected staff access from `src/Moderation.tsx` into the production build. Preserve guest claims and staff sign-in. Run `npm.cmd run verify`. Mobile Task 2.1 remains the next feature.

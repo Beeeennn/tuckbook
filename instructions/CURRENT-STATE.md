@@ -4,6 +4,14 @@
 
 Use the [roadmap](ROADMAP.md) and [shared context](PROJECT-CONTEXT.md) for v1 scope. Paid features in the [specification](scrapbooking-app-v1-specification.md) are deferred. The full web build is a prototype. Keep it off the public domain until the guest, information and store pages are separated. The original briefs, handovers and reference images are in `instructions/completed/` in the local workspace. Some archive files describe earlier plans. Open work from those files is in the roadmap or the checklist below.
 
+## Stage 2B, Step 1 · Separate web builds
+
+- `npm.cmd run build:production` builds `production/index.html` into `dist-production/`. Run `npm.cmd run preview:production` and open http://127.0.0.1:4174. The only page is a temporary `noindex` preview. The build skips the prototype's public directory and environment files.
+- `npm.cmd run build:prototype` runs the existing `build:cloud` command and writes `dist-cloud/`. Use `npm.cmd run dev:cloud` on port 5173 for sign-in, guest links and `/admin`. The local demo still builds to `dist/` and the standalone command still produces both offline files.
+- `npm.cmd run test:production` checks the output and opens it in Chromium at 320px. It also runs as part of `npm.cmd run verify`. A separate local HTTP check confirmed the preview root served the expected file and returned 404 for guest and admin paths, a sample photo, source code, the standalone demo and an environment file.
+- Local verification passed before and after the split, including 42 unit and Edge tests, browser checks and the mock cloud suite. The connected prototype and regenerated standalone files matched the baseline byte for byte. The prototype still emits its existing Vite size warning.
+- Wrangler still targets `dist-cloud/`. No deployment or traffic change was made. Keep these builds local during the split. Step 2 moves guest and admin flows. Public information and store pages follow in Step 3.
+
 ## Task 2.1 safety removal policy
 
 An authorized safety removal overrides frozen copies. Remove only the reported object's live row and matching full/thumbnail references across snapshots, including expired snapshots and copies retained after ordinary deletion. Keep the snapshot, other photos, layouts and private projects. Clients must clear unavailable placements and fall back to an eligible cover or an empty frame on refresh. Never send a book, caption or draft to a moderator. Ordinary deletion still preserves frozen copies. Member reports and blocks hide photos in shared galleries and new snapshots. They leave earlier private snapshots frozen.

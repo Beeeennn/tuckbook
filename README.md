@@ -1,6 +1,18 @@
 # Snapestry
 
-For the online beta, start with the [current status and two-phone checklist](instructions/CURRENT-STATE.md) and [Phase 1 deployment guide](supabase/PLAN-FOUNDATIONS.md). The standalone files below use simulated accounts and plans.
+The main Expo app lives in the sibling `Snapestry` repository. This repo contains the backend, the web prototype and a separate build for the future public site. See the [current status and two-phone checklist](instructions/CURRENT-STATE.md).
+
+## Web builds
+
+| Purpose | Command | Output |
+| --- | --- | --- |
+| Public site preview | `npm.cmd run build:production` | `dist-production/` from `production/index.html` |
+| Connected prototype | `npm.cmd run build:prototype` (alias for `build:cloud`) | `dist-cloud/` |
+| Local demo | `npm.cmd run build` | `dist/` |
+
+Run `npm.cmd run preview:production` after building and open http://127.0.0.1:4174. This is a temporary `noindex` page. Guest uploads and staff access still use the connected prototype via `npm.cmd run dev:cloud` on port 5173. Wrangler still targets `dist-cloud/`. Keep both outputs off the public domain until the public routes are ready.
+
+## Offline demo
 
 The Snapestry demo works offline. On Windows, run **Open Snapestry.cmd**. You can also open **Snapestry.html** in Edge or Chrome. Use the same file, location and browser profile each time. The app includes sample photos and stores changes in the browser’s IndexedDB. Clearing browser storage removes the demo data.
 
@@ -41,7 +53,7 @@ npm.cmd run dev
 
 Open http://127.0.0.1:4173 in two browsers or browser profiles. Use the account switcher to choose different members. This mode stores data in `.local/demo.json`, separate from the standalone file. The server listens on loopback. Keep it local. Anyone who can reach it has demo access. It is unsuitable for deployment or private personal images.
 
-## iOS and Android project
+## Historical iOS and Android prototype
 
 `mobile/` contains an Expo Router project with native device maps, image selection and conversion, connectivity signals, file sharing and camera roll saving. A WebView loads the shared React screens from the demo service. Use the extra map control to open the device map. The foreground upload queue uses IndexedDB in the shared screens.
 
@@ -61,7 +73,7 @@ The Android emulator uses `http://10.0.2.2:4173` and the iOS simulator uses `htt
 - `npm.cmd run build` checks strict TypeScript for the shared application and creates `dist/`.
 - `npm.cmd run standalone` regenerates Snapestry.html from the same sources and embedded sample photography.
 - `npm.cmd test` exercises membership, allocation, purchase and privacy rules.
-- `npm.cmd run verify` rebuilds both browser versions and runs domain and browser tests. Playwright requires Chromium. Use `npx.cmd playwright install chromium` if needed or set `CHROME_PATH` to an available executable. Browser tests use the same demo dispatcher through Playwright routing and open the actual standalone file. They do not exercise live HTTP transport.
+- `npm.cmd run verify` runs the domain, demo, simulated cloud and production build checks. Run `npm.cmd run test:production` for the isolated build and browser check alone. Playwright requires Chromium. Use `npx.cmd playwright install chromium` if needed or set `CHROME_PATH` to an available executable. Live services are tested separately.
 
 ## Release work
 
