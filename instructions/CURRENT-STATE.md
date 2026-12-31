@@ -1,8 +1,62 @@
 # Snapestry status and release checklist
 
-**30 December 2026 · Free-only app launch · Hosted acceptance still outstanding**
+**31 December 2026 · Free-only app launch · Hosted acceptance still outstanding**
 
 Use the [roadmap](ROADMAP.md) and [shared context](PROJECT-CONTEXT.md) for v1 scope. Paid features in the [specification](scrapbooking-app-v1-specification.md) are deferred. Keep the full web prototype off the public domain. The original briefs, handovers and reference images are in `instructions/completed/` in the local workspace. Some archive files describe earlier plans. Open work from those files is in the roadmap or the checklist below.
+
+## Permanent scrapbook copies · Local implementation, 30 December 2026
+
+Use **My scrapbook → Save a permanent copy → Save to photo library** or the editor’s **Export** action. Each page becomes a separate watermarked 4:5 JPEG with a 1080 × 1350 target. Choosing **Save** in the editor still stores an editable layout. Device copies are independent of the account and can be removed by the device owner. This is an explicit export. Snapestry does not automatically duplicate other people’s uploads or transfer ownership to the host.
+
+- The phone app uses [Expo MediaLibrary](https://docs.expo.dev/versions/v58.0.0/sdk/media-library/) with add-only access where required. It renders one page at a time and can resume from the first unsaved page while the sheet is open. Reopening the sheet starts a fresh export. Single-image sharing and ZIP sharing remain available.
+- **Replace photo** opens the affected slot when a saved layout references unavailable media. Other frames, captions and decorations stay in place. Save the edit to keep it. Automatically generated pages can change until the user saves the layout.
+- **Leave event** is for signed-in non-hosts. Leaving keeps shared uploads and any separate snapshots. It removes access to the live event, including that member’s event book and draft. **Remove from shared album** is a separate action on a member’s own live upload. Ordinary removals can leave a photo in a snapshot. Safety removals and pending 012 remove affected snapshot references.
+- **Local checks** — 19 mobile tests, Expo typecheck and lint, Android and iOS exports, and the production browser suite passed. A headless test with mocked native modules covered denied permission, a failed page write, resume, image and ZIP sharing, released temporary files and replacement from the export sheet. No emulator or live deletion was used.
+- **Physical check, 31 December** — The owner confirmed that saving to the device works. Offline access, permission denial, cancellation and resume still need separate physical checks.
+- **Next test** — Use a disposable photo in a test album. Save the edited book and export it before removing the test upload. Refresh the album, reopen the saved book, replace the missing frame and save again. Check that the other frames, captions and drawings stayed in place. Open the original JPEG offline in Photos or Gallery. Check any saved snapshot separately.
+
+## Task 2.2 · Account deletion, local draft on 30 December 2026
+
+**Deployment status** — No database changes were applied remotely. The linked project has moderation 011, `tuckbook_private`, the cleanup trigger and session/refresh-token cascade constraints. Read-only checks found neither the mobile deletion version nor the deletion RPC. The dry run from SnapestryDev listed only [012](../supabase/migrations/20261230001200_account_deletion.sql). Leave applied migrations and the separate mobile draft `20261228001100_delete_own_account.sql` untouched. Never apply the mobile draft over 012.
+
+**Behaviour for review** — The draft removes account-linked uploads, including claimed guest photos and uploads in events the person has left. It removes the matching storage references from other members’ snapshots. Their other photos, private layouts and drafts stay intact. Unclaimed guest photos remain independent. This changes the retention wording in the original specification. The draft web pages and Expo warning now describe 012. Review [Apple’s shared-content guidance](https://developer.apple.com/help/app-review/guideline-reference/5-1-1-account-deletion) and [Google Play’s deletion requirements](https://support.google.com/googleplay/android-developer/answer/13327111?hl=en) alongside the final policy.
+
+- The existing Expo call in `src/mobile/library.tsx` is `db.rpc('delete_own_account')`. The equivalent API is authenticated `POST /rest/v1/rpc/delete_own_account` with JSON `{}`, the public API key and the user’s Bearer token. No ID parameter. A committed deletion returns JSON `true`. A subject whose Auth row is already gone returns `false`. Missing identity or execution permission is denied with SQLSTATE `42501`. Treat any response other than `true` as unconfirmed.
+- Account, profile, membership, upload leases, preferences, books, projects, owned snapshots, admin access and blocks are removed transactionally. Safety records lose account references and the departing reporter’s notes. Existing purchase records lose their account link. A suspended user can still delete their own account.
+- The earliest joined registered, unsuspended contributor becomes host, with membership ID as the tie-breaker. Old invitation links, both codes and the viewer PIN are invalidated. Without an eligible successor, the event is archived and invitations paused. Remaining members retain read access. Review shared event metadata, especially precise places and events with no remaining members, before launch.
+- The private cleanup queue retains ownership after ordinary photo removal so later account deletion can find snapshot-only files. The read-only check found no pre-existing snapshot references missing a live source and no live photos missing both owner types. Recheck before rollout. Older receipts record the person who deleted the photo and cannot establish ownership. Never infer ownership from those receipts.
+- The existing cleanup process handles full images and thumbnails asynchronously. Check scheduled cleanup, storage deletion, signed URL expiry, backups and device caches separately. [Supabase documents that issued JWTs can survive until expiry](https://supabase.com/docs/guides/auth/managing-user-data#deleting-users). Verify denial of private reads and writes on a second signed-in device as well as failed refresh. Downloads outside Snapestry cannot be recalled.
+
+**Local evidence** — All nine rollback scripts passed, including [account deletion](../supabase/tests/account_deletion.sql). The disposable PGlite harness uses simulated roles and Auth, historical migrations 001–010 from `c025411`, then current 011 and 012. It tests identity, denial, forced rollback, claims, succession, archive fallback, storage keys, snapshot access and project isolation. TypeScript, all 42 unit/Edge tests and the production browser suite passed. Reproduce from SnapestryDev with the historical commit available locally.
+
+```powershell
+npm.cmd install --prefix .local/account-sql --no-save --package-lock=false --ignore-scripts @electric-sql/pglite@0.6.4
+node scripts/test-account-sql.mjs
+```
+
+**Next verification** — After confirming the policy and matching the mobile warning, use an isolated Supabase development project with the hosted 011 baseline and private test storage. Verify the target, run `npx.cmd supabase@3.8.0 db push --remote --dry-run` from SnapestryDev and review the expected single migration before applying 012 there. No Edge deployment is required for this RPC. Exercise deletion with disposable accounts on two devices, including a previously removed upload in a snapshot, a claimed upload, a viewer, an unrelated project and an outstanding upload. Verify the returned result, sign-out, failed refresh, successor access and R2 cleanup before any production rollout. Never test deletion on the real admin account.
+
+## Stage 4 · Cloudflare rehearsal and hosted checks, 30 December 2026
+
+**Admin sign-in** — The owner confirmed the moderation dashboard worked at http://localhost:5173/admin after switching to the allowed origin. Sign-out, other roles, revocation and moderation actions still need separate evidence. The Worker is local but email, uploads and admin actions use the configured backend. Keep codes and queue contents private.
+
+**Quick upload** — The owner confirmed that quick upload worked. The device, origin and invitation method were not recorded. For a phone QR test, use **Invite → Contribute** in a hosted event in Expo. A guest link requires the host invitation token and an HTTPS `EXPO_PUBLIC_WEB_URL`. Otherwise the QR may contain only the eight-digit event code for signed-in app members.
+
+**Photo claiming** — The owner confirmed a successful claim in the app. Rejection of a second attempt remains unverified. Under **Settings → Move uploads to your account → Claim photos**, try the same code once more and confirm it is rejected without duplicating the photo. Keep the code out of Git and chat.
+
+**Local results** — `npm.cmd run test:production` passed. Port 5173 was busy, so the local Wrangler 4.177.0 test used port 8787 with `node tests/worker.mjs 8787`. It verified exact page and asset contents, guest invitations with and without a trailing slash, viewer links, direct admin access to the sign-in page and 404s. For the default preview run `npm.cmd run test:worker` in a second terminal. The packaging check `npx.cmd wrangler@4.177.0 deploy --dry-run --config wrangler.production.jsonc` passed. The separate config serves `dist-production/` with explicit [Cloudflare rewrites](https://developers.cloudflare.com/workers/static-assets/redirects/). The default `wrangler.jsonc` still serves the prototype. No deployment or DNS change was made.
+
+**Read-only hosted results**
+
+- The linked project has `tuckbook_private`, the moderation migration and `public.moderate`. Both the mobile migration version `20261228001100` and `public.delete_own_account()` are absent. Do not push the older mobile migration blindly. Resolve Task 2.2 first.
+- A signed-out moderation request without Origin returned 401 `invalid_session`. The literal Origin `null` was denied. Preflight for `http://localhost:5173` returned 204 with a matching origin. Both 4174 previews, `http://127.0.0.1:8787` and `https://snapestry.co.uk` returned 403. A 204 preflight alone does not prove admin access.
+- Public DNS returned Cloudflare nameservers, no apex A or AAAA answers and NXDOMAIN for www. Hosted pages could not be reached. Email DNS was untouched.
+
+**Before public traffic**
+
+1. Complete the signed-in role and guest checks below using disposable data. Check R2 CORS separately. Verify a phone QR upload and rejection of a reused claim code.
+2. Resolve deletion, privacy review and the private release gates. Verify the exact intended HTTPS origin in the comma-separated `APP_ORIGINS` and in the existing private bucket’s CORS rules. Preserve required origins, credentials and native requests without Origin. Retest preflight, signed-out denial and signed-in access.
+3. Review the target Worker and any existing deployment automation before publishing. Use `npm.cmd run build:production` and explicitly select `wrangler.production.jsonc`. Never deploy the prototype to the public domain. Verify the reviewed build on a controlled origin before attaching the public domain. Repeat direct routes, 404s, guest and staff checks after connection. Preserve mail records.
 
 ## Stage 3 · Public pages ready for local review
 
@@ -15,7 +69,7 @@ Run `npm.cmd run build:production` then `npm.cmd run preview:production`. Start 
 
 **Local evidence** — `npm.cmd run build:production`, `npm.cmd run verify` (42 tests and the browser suites) and `npm.cmd run build:cloud` passed. Chromium loaded all four pages with JavaScript disabled at five widths from 320 to 1366px. The local HTTP preview served clean URLs, trailing slashes and query strings. Navigation from the guest uploader to privacy and deletion worked. Guest and admin tests use mock services.
 
-**Release blockers** — The last hosted check did not find `delete_own_account()`. Recheck it and test Task 2.2 with disposable accounts, shared uploads, snapshots and unrelated private projects. The current design can retain shared photos after account deletion. Resolve that behaviour against [Apple’s shared-content deletion guidance](https://developer.apple.com/help/app-review/guideline-reference/5-1-1-account-deletion) and [Google Play’s deletion requirements](https://support.google.com/googleplay/android-developer/answer/13327111?hl=en), then update the public copy to match. Verify native links with and without the app installed, accessibility, real inbox delivery and hosted routes before switching traffic. Wrangler still serves the prototype build in its configuration. No deployment was made.
+**Release blockers** — The privacy and deletion pages describe the pending Task 2.2 release. Keep them unpublished until the policy, mobile warning and hosted behaviour agree. Verify native links with and without the app installed, accessibility, real inbox delivery and hosted routes before switching traffic. Default Wrangler still targets the prototype.
 
 ## Stage 2B · Web builds, guest uploads and moderation
 
@@ -23,7 +77,7 @@ Run `npm.cmd run build:production` then `npm.cmd run preview:production`. Start 
 - The production build reads only public Supabase connection settings from cloud mode. Use `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` (legacy anon supported). Missing settings display an unavailable state. Keep service and R2 credentials server-side. Use a disposable development project for connected checks. The exact preview origin needs permission in both `APP_ORIGINS` and R2 CORS.
 - The guest page shares the prototype's invitation proof, IndexedDB queue, cropper, JPEG processing, signed PUTs and one-time code storage on the same origin. A preview consumes no seat. Guests can delete their own uploads. Copy the claim code before closing the tab, then use **Account → Move uploads to your account** in the app. The app link passes no invitation or claim code. App store URLs remain pending.
 - **Local checks** — `npm.cmd run test:production` builds the site and tests the guest flow in Chromium at 320px using mock services. It covers viewer isolation, invalid, paused, full and closed invites, selection limits, retry after reload, code copying and confirmed deletion. A separate local HTTP check verified direct guest URLs and 404s for source, sample photos and standalone files.
-- **Still unverified** — Hosted rewrites, allowed origins, real R2 transfer, mobile Safari and Android behaviour, native links and cross-device redemption of a real code. Verify an existing QR and reject a second claim before switching traffic.
+- **Still unverified** — Hosted rewrites, production origins, R2 configuration, mobile Safari and Android behaviour, native links, the phone QR flow and rejection of a second claim.
 - **Step 2B** — After building and starting the preview, open http://127.0.0.1:4174/admin directly. Use an existing moderator email and enter its six-digit code. Staff sign-in requests no account creation and never loads a profile, gallery or private project. Staff credentials use a separate session in the browser tab. Sign out from the dashboard when finished.
 - **Authorization** — The production page uses the same moderation Edge Function as the prototype. Each list, preview and action still requires the caller’s verified identity in `admin_users`. An authorization failure clears the queue and photo preview. Opening an individual reported photo requests a signed URL valid for 60 seconds.
 - **Local admin checks** — The production browser test uses mock email, Auth and Edge responses. It covers signed-out access, invalid codes, member and host denial, admin actions and cancellation, preview expiry, session refresh, access revocation and sign-out. A local HTTP preview served both `/admin` and `/admin/` without the prototype. No email was sent.

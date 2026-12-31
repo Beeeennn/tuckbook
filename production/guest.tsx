@@ -165,6 +165,12 @@ function Collection({
             ? "No spaces left"
             : `${remaining} photo${remaining === 1 ? "" : "s"} left to add`}
       </p>
+      {!event.closed && remaining > 0 && (
+        <p className="contribution">
+          The host and invited members can save your photos and use them in
+          their scrapbooks. Copies saved to their devices can’t be recalled.
+        </p>
+      )}
       <Upload e={event} actor={member.id} queue={queue} remaining={remaining} />
       {!!queue.pending.length && (
         <p className="hint">

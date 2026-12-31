@@ -12,7 +12,9 @@ The main Expo app lives in the sibling `Snapestry` repository. This repo contain
 
 Run `npm.cmd run preview:production` after building. Open http://127.0.0.1:4174 for the information page, then follow the links to `/privacy`, `/support` and `/delete-account`. These pages work without JavaScript or sign-in. The deletion link opens an email draft. Contributor links at `/e/<token>` open the guest uploader. Open http://127.0.0.1:4174/admin for independent staff sign-in.
 
-See the [release checklist](instructions/CURRENT-STATE.md) for privacy review, account deletion, public settings and hosted tests. The prototype on port 5173 retains its original sign-in flow. Wrangler still targets `dist-cloud/`. Keep the prototype off the public domain.
+For a local Cloudflare check, stop the prototype on port 5173 and run `npm.cmd run preview:worker`. Open http://localhost:5173/admin using that exact hostname for the allowed browser origin. Run `npm.cmd run test:worker` in another terminal to check routes without signing in. The preview serves static files locally. Sign-in, moderation and uploads use the configured Supabase project.
+
+See the [release checklist](instructions/CURRENT-STATE.md) for privacy review, account deletion, public settings and hosted tests. The new `wrangler.production.jsonc` selects `dist-production/`. The default Wrangler configuration still targets the prototype in `dist-cloud/`. Keep the prototype off the public domain.
 
 ## Offline demo
 

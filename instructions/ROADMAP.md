@@ -30,7 +30,10 @@ Task numbers are stable references. Tasks 2.1, 2.2 and 4.1 all contribute to v1.
 
 ### Task 2.2 Recovery and account deletion
 
-- [ ] Reconcile the mobile account-deletion migration with the hosted migration history. Test the RPC, revoked sessions, host departure, ownerless photos, backups and group succession.
+- [x] Reconcile deletion with hosted history. Test identity, cascades, succession, snapshot cleanup and rollback locally. The Supabase dry run lists only SnapestryDev 012.
+- [x] Add device JPEG copies, unavailable-frame repair and separate controls for removing an upload and leaving as a non-host. Align the Expo confirmation with the web copy for pending 012.
+- [x] Owner confirmed saving scrapbook pages to the device on 31 December.
+- [ ] Check offline JPEG access, missing-frame repair, permission denial and resume on physical devices. Test deletion, hostless archive behaviour, two-device sign-out, old tokens, orphaned event data, R2 cleanup and backups in an isolated project.
 - [ ] Define recovery permissions, windows and capacity. Test Recently Deleted, restoration, expired snapshots, deleted covers and mixed-event projects before enabling permanent cleanup.
 - [ ] Test draft conflicts, long books, retry and cancellation, duplicate selections and low-resolution crop warnings on phones.
 
@@ -48,9 +51,12 @@ Task numbers are stable references. Tasks 2.1, 2.2 and 4.1 all contribute to v1.
 - [x] Stage 2B, Step 2A. Build the standalone `noindex` guest uploader at `/e/<token>` with no sign-in or install. Exercise retry, limits, deletion and claim codes locally.
 - [x] Stage 2B, Step 2B. Add independent staff email sign-in and protected moderation at `/admin`. Test the four roles and revocation locally.
 - [x] Stage 3. Build and test `/`, `/privacy`, `/support` and `/delete-account` locally. Keep help and deletion requests available without the app or a login.
+- [x] Stage 4 local checks. Test the separate production configuration under Wrangler, including direct links, guest invitation paths, assets and 404s. Check hosted Supabase and DNS read-only.
+- [x] Stage 4 owner checks. Admin dashboard access, quick upload and photo claiming worked.
+- [ ] Stage 4 hosted checks. Verify a phone QR upload and rejection of a reused claim code with disposable data. Confirm the production origin in Edge and R2, then attach the reviewed Worker to the public domain after the release checks.
 - [ ] Finalise the privacy notice, resolve shared-photo retention under Task 2.2 and verify account deletion end to end. Publish the reviewed pages and check accessibility. Add App Store and Google Play links when available.
 - [ ] Check installed-app links, guest expiry, poor connections and photo selection on mobile Safari and Android browsers.
-- [ ] Verify live staff access, guest claims and direct links before switching traffic. Check `APP_ORIGINS` for browser requests and retain native calls without Origin.
+- [ ] Verify staff access, guest claims and direct links on the intended deployment before switching traffic. Check `APP_ORIGINS` for browser requests and retain native calls without Origin.
 - [x] Domain, Cloudflare DNS, support inbox and Supabase SMTP are configured.
 - [ ] Check delivery, backups, storage alerts and support response. Track private launch gates outside Git. Prepare store privacy forms, screenshots, review data and closed testing.
 

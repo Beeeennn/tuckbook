@@ -12,35 +12,52 @@
     <link rel="stylesheet" href="./site.css" />
   </head>
   <body>
-    <main id="main" tabindex="-1">
+    <main id="main" class="welcome" tabindex="-1">
       <section class="hero">
         <div class="intro">
-          <h1>Their photos.<br /><em>Your scrapbook.</em></h1>
+          <h1>One trip.<br />Everyone’s photos.</h1>
           <p>
-            Bring the whole group’s photos into one invite-only album. Turn your
-            favourites into a scrapbook that’s yours to keep.
+            Bring your group’s photos together in one shared album. Turn your
+            favourites into a private scrapbook.
           </p>
           <div class="actions">
             <a class="button" href="snapestry:///"
-              >Open Snapestry <span aria-hidden="true">↗</span></a
-            >
+              >Open Snapestry
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                width="18"
+                height="18"
+              >
+                <path d="m9 6 6 6-6 6" /></svg
+            ></a>
             <a href="/support#guest">Joining as a guest?</a>
           </div>
-          <p class="status">
-            In testing for iOS and Android. Public downloads are coming later.
-          </p>
+          <p class="status">Currently in testing for iOS and Android.</p>
         </div>
-        <img
-          class="prints"
-          src="./coast.svg"
-          width="610"
-          height="510"
-          alt="Two illustrated prints from a weekend on the coast, taped together on a scrapbook page."
-        />
+        <figure class="scrapbook">
+          <div class="prints">
+            <img
+              src="../public/photos/3.jpg"
+              alt="The Eiffel Tower framed by flowers at sunset"
+            />
+            <img
+              src="../public/photos/18.jpg"
+              alt="A sunny café terrace in Paris"
+            />
+          </div>
+          <figcaption>
+            <strong>Weekend trip</strong>
+            Paris · 12 September 2026
+          </figcaption>
+        </figure>
       </section>
       <section class="steps" aria-label="How Snapestry works">
         <div>
-          <span aria-hidden="true">01</span>
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24">
+            <circle cx="9" cy="7" r="4" />
+            <path d="M2 21v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2M19 8v6m-3-3h6" />
+          </svg>
           <h2>Invite your group</h2>
           <p>
             Share an event code with friends. Guests can add photos from a QR
@@ -48,7 +65,11 @@
           </p>
         </div>
         <div>
-          <span aria-hidden="true">02</span>
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24">
+            <path
+              d="M12 6C9 4 5 4 2 4v15c3 0 7 0 10 2 3-2 7-2 10-2V4c-3 0-7 0-10 2v15"
+            />
+          </svg>
           <h2>Make it yours</h2>
           <p>
             Arrange photos, write captions and sketch on the page. Your edits
@@ -56,7 +77,10 @@
           </p>
         </div>
         <div>
-          <span aria-hidden="true">03</span>
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24">
+            <path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z" />
+            <circle cx="12" cy="10" r="3" />
+          </svg>
           <h2>Revisit the day</h2>
           <p>
             Find trips on your map, flip through your book or export a page to

@@ -23,7 +23,9 @@ assert.equal(
     .trim()
     .replaceAll("\r\n", "\n"),
   [
+    "/ /index.html 200",
     "/e/:token /guest.html 200",
+    "/e/:token/ /guest.html 200",
     "/admin /admin.html 200",
     "/admin/ /admin.html 200",
     ...["privacy", "support", "delete-account"].flatMap((route) => [
@@ -48,8 +50,19 @@ assert.doesNotMatch(
 for (const file of await readdir(resolve(out, "assets"))) {
   assert.match(
     file,
-    /^((admin|guest|icon)-[\w-]+\.(js|css)|site-[\w-]+\.css|coast-[\w-]+\.svg)$/,
+    /^((admin|guest|icon)-[\w-]+\.(js|css)|site-[\w-]+\.css|(paper|3|18)-[\w-]+\.jpg)$/,
   );
+  if (file.endsWith(".jpg")) {
+    // Only the app's two welcome prints and paper texture belong in the site.
+    const name = file.split("-")[0];
+    const source =
+      name === "paper" ? "src/data/paper.jpg" : `public/photos/${name}.jpg`;
+    assert.ok(
+      (await readFile(resolve(out, "assets", file))).equals(
+        await readFile(source),
+      ),
+    );
+  }
 }
 assert.throws(
   () => productionConfig({ VITE_SUPABASE_PUBLISHABLE_KEY: "private-key" }),
@@ -240,6 +253,9 @@ try {
   left = 2;
   await page.reload();
   await page.getByText("A weekend by the sea").waitFor();
+  assert.ok(
+    await page.getByText(/invited members can save your photos/).isVisible(),
+  );
   assert.ok(actions.every((action) => action === "preview"));
   assert.equal(
     await page.getByText(/Only share photos you have permission/).count(),

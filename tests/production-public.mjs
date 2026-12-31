@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 // Serve the on-disk output only. Public help must also work without JavaScript or an account.
 export async function checkPublicPages(browser, origin) {
   const pages = new Map([
-    ["/", "Their photos."],
+    ["/", "One trip.\nEveryone’s photos."],
     ["/privacy", "Privacy policy"],
     ["/support", "Snapestry support"],
     ["/delete-account", "Delete your Snapestry account"],
@@ -21,7 +21,8 @@ export async function checkPublicPages(browser, origin) {
     if (
       url.origin !== origin ||
       !(
-        content || /^\/assets\/(site-[\w-]+\.css|coast-[\w-]+\.svg)$/.test(path)
+        content ||
+        /^\/assets\/(site-[\w-]+\.css|(paper|3|18)-[\w-]+\.jpg)$/.test(path)
       )
     ) {
       invalid.push(path);
@@ -39,6 +40,8 @@ export async function checkPublicPages(browser, origin) {
       assert.equal(await page.locator("script,iframe,form").count(), 0);
       assert.equal(await page.locator("h1").count(), 1);
       assert.ok((await page.locator("h1").innerText()).includes(title));
+      if (path === "/")
+        assert.equal(await page.locator(".prints img").count(), 2);
       assert.ok((await page.locator('a[href="/delete-account"]').count()) > 0);
       assert.equal(await page.locator('a[href="/admin"]').count(), 0);
       assert.ok(
