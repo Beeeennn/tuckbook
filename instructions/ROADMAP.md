@@ -1,12 +1,12 @@
 # Snapestry roadmap
 
-**30 December 2026 · App-first, Free-only v1**
+**31 December 2026 · App-first, Free-only v1**
 
 The Expo app in the sibling `../Snapestry` repo owns events, albums, the map, private scrapbooks, editing and export on iOS and Android. SnapestryDev owns Supabase, photo storage access, guest uploads and internal moderation. Keep its prototype and offline demo available for regression tests.
 
 Use [shared context](PROJECT-CONTEXT.md) for locked decisions and the latest technical state, [the checklist](CURRENT-STATE.md) for contracts and verification, and [the specification](scrapbooking-app-v1-specification.md) for detailed behaviour. Pricing and paid launch work in older documents are deferred. Stay at £0/month fixed cost on free tiers.
 
-**Next task** — Finish Task 2.1 in the Expo app. Add Report and Block user to the photo actions, show the upload guidelines and test the results with two accounts. Run the hosted privacy checks alongside this work.
+**Next task** — Check that suspension stops an already signed-in test account from uploading and that unsuspension restores access. Verify unblocking and report dismissal, then define photo recovery for Task 2.2.
 
 Task numbers are stable references. Tasks 2.1, 2.2 and 4.1 all contribute to v1.
 
@@ -24,16 +24,18 @@ Task numbers are stable references. Tasks 2.1, 2.2 and 4.1 all contribute to v1.
 ### Task 2.1 Admin and moderation
 
 - [x] Implement the web report and block controls, private reports, server-side suspension and the protected `/admin` queue. Keep the admin tool available to staff during public web changes.
-- [ ] Wire the [existing contract](CURRENT-STATE.md#expo-and-web-contract) into `../Snapestry/src/mobile/api.ts` and `src/mobile/photoActions.tsx`. Show acceptable-use guidance before upload and provide escalation to support@snapestry.co.uk.
+- [x] Wire the [existing contract](CURRENT-STATE.md#expo-and-web-contract) into Expo photo actions, attendee controls and Settings. Show acceptable-use guidance before upload and provide escalation to support@snapestry.co.uk.
+- [x] Owner confirmed reporting, blocking and account suspension work on 31 December.
 - [ ] Test signed-out, member, host and admin calls directly. Confirm only verified admins can review, dismiss, remove or suspend. Check signed URL expiry, suspension on joins and writes, and access after unsuspension.
 - [ ] Verify personal filtering on both clients. Safety removal must clear affected frozen references, bypass recovery and leave unrelated private projects intact.
 
 ### Task 2.2 Recovery and account deletion
 
-- [x] Reconcile deletion with hosted history. Test identity, cascades, succession, snapshot cleanup and rollback locally. The Supabase dry run lists only SnapestryDev 012.
-- [x] Add device JPEG copies, unavailable-frame repair and separate controls for removing an upload and leaving as a non-host. Align the Expo confirmation with the web copy for pending 012.
+- [x] Reconcile deletion with hosted history. Test identity, cascades, succession, snapshot cleanup and rollback locally. Verify 012 in production after the hosted rollback test.
+- [x] Add device JPEG copies, unavailable-frame repair and separate controls for removing an upload and leaving as a non-host. Align the Expo confirmation with the web copy for 012.
 - [x] Owner confirmed saving scrapbook pages to the device on 31 December.
-- [ ] Check offline JPEG access, missing-frame repair, permission denial and resume on physical devices. Test deletion, hostless archive behaviour, two-device sign-out, old tokens, orphaned event data, R2 cleanup and backups in an isolated project.
+- [x] Owner confirmed the in-app account deletion flow worked after deployment on 31 December.
+- [ ] Check offline JPEG access, missing-frame repair, permission denial and resume on physical devices. Test hostless archive behaviour, two-device sign-out, old tokens, orphaned event data, R2 cleanup and backups in an isolated project.
 - [ ] Define recovery permissions, windows and capacity. Test Recently Deleted, restoration, expired snapshots, deleted covers and mixed-event projects before enabling permanent cleanup.
 - [ ] Test draft conflicts, long books, retry and cancellation, duplicate selections and low-resolution crop warnings on phones.
 

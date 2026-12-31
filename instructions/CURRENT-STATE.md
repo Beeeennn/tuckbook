@@ -10,16 +10,18 @@ Use **My scrapbook → Save a permanent copy → Save to photo library** or the 
 
 - The phone app uses [Expo MediaLibrary](https://docs.expo.dev/versions/v58.0.0/sdk/media-library/) with add-only access where required. It renders one page at a time and can resume from the first unsaved page while the sheet is open. Reopening the sheet starts a fresh export. Single-image sharing and ZIP sharing remain available.
 - **Replace photo** opens the affected slot when a saved layout references unavailable media. Other frames, captions and decorations stay in place. Save the edit to keep it. Automatically generated pages can change until the user saves the layout.
-- **Leave event** is for signed-in non-hosts. Leaving keeps shared uploads and any separate snapshots. It removes access to the live event, including that member’s event book and draft. **Remove from shared album** is a separate action on a member’s own live upload. Ordinary removals can leave a photo in a snapshot. Safety removals and pending 012 remove affected snapshot references.
+- **Leave event** is for signed-in non-hosts. Leaving keeps shared uploads and any separate snapshots. It removes access to the live event, including that member’s event book and draft. **Remove from shared album** is a separate action on a member’s own live upload. Ordinary removals can leave a photo in a snapshot. Safety removals and account deletion under 012 remove affected snapshot references.
 - **Local checks** — 19 mobile tests, Expo typecheck and lint, Android and iOS exports, and the production browser suite passed. A headless test with mocked native modules covered denied permission, a failed page write, resume, image and ZIP sharing, released temporary files and replacement from the export sheet. No emulator or live deletion was used.
 - **Physical check, 31 December** — The owner confirmed that saving to the device works. Offline access, permission denial, cancellation and resume still need separate physical checks.
 - **Next test** — Use a disposable photo in a test album. Save the edited book and export it before removing the test upload. Refresh the album, reopen the saved book, replace the missing frame and save again. Check that the other frames, captions and drawings stayed in place. Open the original JPEG offline in Photos or Gallery. Check any saved snapshot separately.
 
-## Task 2.2 · Account deletion, local draft on 30 December 2026
+## Task 2.2 · Account deletion deployed on 31 December 2026
 
-**Deployment status** — No database changes were applied remotely. The linked project has moderation 011, `tuckbook_private`, the cleanup trigger and session/refresh-token cascade constraints. Read-only checks found neither the mobile deletion version nor the deletion RPC. The dry run from SnapestryDev listed only [012](../supabase/migrations/20261230001200_account_deletion.sql). Leave applied migrations and the separate mobile draft `20261228001100_delete_own_account.sql` untouched. Never apply the mobile draft over 012.
+**Production** — The owner applied [012](../supabase/migrations/20261230001200_account_deletion.sql) from SnapestryDev. Before deployment, no live photos lacked both owner types and no snapshot references lacked a live source. A read-only check after deployment confirmed 12 migrations through `20261230001200`, cleanup tracking by uploader and the no-argument deletion function with security definer and empty search path. The authenticated role has execute permission. The anon and service roles do not. This check did not invoke deletion. Never apply the superseded mobile migration.
 
-**Behaviour for review** — The draft removes account-linked uploads, including claimed guest photos and uploads in events the person has left. It removes the matching storage references from other members’ snapshots. Their other photos, private layouts and drafts stay intact. Unclaimed guest photos remain independent. This changes the retention wording in the original specification. The draft web pages and Expo warning now describe 012. Review [Apple’s shared-content guidance](https://developer.apple.com/help/app-review/guideline-reference/5-1-1-account-deletion) and [Google Play’s deletion requirements](https://support.google.com/googleplay/android-developer/answer/13327111?hl=en) alongside the final policy.
+**Isolated test project** — The Git-ignored `.local/deletion-test` folder retains the separate test reference. That project was absent from the latest CLI listing. Verify availability before reuse. Check its project reference against the test dashboard and exclude the root reference before every remote change. On 31 December the empty project received 001–010 from `c025411` and 011 from `aec30ed`. A hosted query confirmed `tuckbook_private`, both action/view pairs and moderation. Migration 012 and the synthetic [deletion test](../supabase/tests/account_deletion.sql) passed together inside a transaction ending in ROLLBACK. Verified afterwards that history still ends at 011, the deletion RPC is absent and user and admin counts are zero. This rollback test was separate from the later production deployment.
+
+**Behaviour for review** — Migration 012 removes account-linked uploads, including claimed guest photos and uploads in events the person has left. It removes the matching storage references from other members’ snapshots. Their other photos, private layouts and drafts stay intact. Unclaimed guest photos remain independent. This changes the retention wording in the original specification. The draft web pages and Expo warning now describe 012. Review [Apple’s shared-content guidance](https://developer.apple.com/help/app-review/guideline-reference/5-1-1-account-deletion) and [Google Play’s deletion requirements](https://support.google.com/googleplay/android-developer/answer/13327111?hl=en) alongside the final policy.
 
 - The existing Expo call in `src/mobile/library.tsx` is `db.rpc('delete_own_account')`. The equivalent API is authenticated `POST /rest/v1/rpc/delete_own_account` with JSON `{}`, the public API key and the user’s Bearer token. No ID parameter. A committed deletion returns JSON `true`. A subject whose Auth row is already gone returns `false`. Missing identity or execution permission is denied with SQLSTATE `42501`. Treat any response other than `true` as unconfirmed.
 - Account, profile, membership, upload leases, preferences, books, projects, owned snapshots, admin access and blocks are removed transactionally. Safety records lose account references and the departing reporter’s notes. Existing purchase records lose their account link. A suspended user can still delete their own account.
@@ -34,7 +36,7 @@ npm.cmd install --prefix .local/account-sql --no-save --package-lock=false --ign
 node scripts/test-account-sql.mjs
 ```
 
-**Next verification** — After confirming the policy and matching the mobile warning, use an isolated Supabase development project with the hosted 011 baseline and private test storage. Verify the target, run `npx.cmd supabase@3.8.0 db push --remote --dry-run` from SnapestryDev and review the expected single migration before applying 012 there. No Edge deployment is required for this RPC. Exercise deletion with disposable accounts on two devices, including a previously removed upload in a snapshot, a claimed upload, a viewer, an unrelated project and an outstanding upload. Verify the returned result, sign-out, failed refresh, successor access and R2 cleanup before any production rollout. Never test deletion on the real admin account.
+**Device check, 31 December** — The owner confirmed that account deletion worked as expected after deploying 012. Individual checks of the host’s saved layout, replacement frames and offline JPEG were not recorded separately. Two-device session invalidation, succession, snapshot-only uploads, claims, unrelated projects and R2 cleanup still need evidence. Use disposable accounts for any further deletion tests. Never delete the admin account.
 
 ## Stage 4 · Cloudflare rehearsal and hosted checks, 30 December 2026
 
@@ -48,7 +50,7 @@ node scripts/test-account-sql.mjs
 
 **Read-only hosted results**
 
-- The linked project has `tuckbook_private`, the moderation migration and `public.moderate`. Both the mobile migration version `20261228001100` and `public.delete_own_account()` are absent. Do not push the older mobile migration blindly. Resolve Task 2.2 first.
+- The production project has `tuckbook_private` and moderation 011. The 31 December check confirmed that 012 now provides `public.delete_own_account()`. Do not deploy the older mobile migration.
 - A signed-out moderation request without Origin returned 401 `invalid_session`. The literal Origin `null` was denied. Preflight for `http://localhost:5173` returned 204 with a matching origin. Both 4174 previews, `http://127.0.0.1:8787` and `https://snapestry.co.uk` returned 403. A 204 preflight alone does not prove admin access.
 - Public DNS returned Cloudflare nameservers, no apex A or AAAA answers and NXDOMAIN for www. Hosted pages could not be reached. Email DNS was untouched.
 
@@ -90,11 +92,23 @@ An authorized safety removal overrides frozen copies. Remove only the reported o
 
 Commit the removal and cleanup work together. The existing private cleanup job rechecks references before deleting both R2 objects and retries failures. Previously signed reads can work for up to 60 seconds. Already downloaded copies cannot be recalled. Safety removals are final and must bypass future Recently Deleted, restore and backup replay. Preserve the removal record and check it before any recovery. A report alone does not extend object retention.
 
-## Lean Task 2.1 · 29 December 2026
+## Lean Task 2.1 · Mobile integration on 31 December 2026
 
 Implemented locally. Preset publishing, feedback, print interest and usage/cost views remain deferred. This uses existing Supabase and private R2 services, with no additional moderation provider. The baseline safeguard is a pre-upload notice, constrained reporting, personal hiding and human review. There is no automatic image classification.
 
+### Expo moderation
+
+In a signed-in live album, long press a photo or open it and tap **…**. **Report photo** submits one of five reasons and an optional note of up to 500 characters. **Block user** applies to registered uploaders across shared events. **Manage → Attendees** also offers blocking after the last visible photo has been reported. Unblock through **Settings → Blocked users** or the attendee list. Reports stay hidden after unblocking. These actions leave existing snapshots and private layout references intact. A moderator’s safety removal follows the separate policy above.
+
+The mobile app uses the existing Supabase session and schema. No deployment, credential or dependency change is needed for the new controls. The signed-in client refreshes the filtered view after each change. If the refresh fails after a write, use **Settings → Support → Refresh albums**. The upload notice is shown in the event, profile and tutorial. The report form includes support@snapestry.co.uk.
+
+**Owner check, 31 December** — Reporting, blocking and account suspension worked as expected. The individual permission and recovery checks below still need evidence.
+
+**Next device check** — Keep the disposable contributor signed in while suspended. Confirm an upload fails in an open event with capacity. Unsuspend the contributor in the admin queue and retry the same upload. Unblock the contributor and dismiss the report. Confirm their other eligible photos return while the reported photo stays hidden for the reporter. Check the saved layout and frozen copy separately.
+
 ### Local evidence
+
+- On 31 December all 23 mobile tests, Expo typecheck and lint, 42 backend tests and nine disposable SQL regressions passed. The mobile tests used a Supabase client with mocked HTTP. A separate mocked screen check exercised cancellation, a failed submission with retained note, retry, confirmation, unblock, guest actions and snapshot and preview visibility. No real report or block was submitted.
 
 - `npm.cmd run verify` passed 42 Node tests and the browser suites, including the offline demo and simulated cloud reporting, blocking and moderation. Direct [Edge handler tests](../tests/photo-access.test.mjs) exercise all six operations with mocked Auth, admin lookup, database and signing. They cover unauthenticated, ordinary member, host and admin callers, loss of admin access, origin handling and suspended writes.
 - `npm.cmd run build:cloud` passed with the existing Vite chunk-size warning. A separate strict TypeScript check passed for `supabase/functions/photo-access/handler.ts`. The Deno entry point and live signing were not exercised.
