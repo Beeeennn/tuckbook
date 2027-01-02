@@ -20,7 +20,7 @@ On a new project, expect the two Task 1.1 migrations followed by `20261224000300
 npx.cmd supabase@3.8.0 db push --remote
 ```
 
-In Supabase SQL Editor, run the entire contents of [the RLS test](tests/task_1_1_rls.sql) and then [the photo access test](tests/task_1_3_photo_access.sql) separately on the test project. Each rolls back. Expect no errors. The new test covers the sixth PIN attempt, the rolling window, repeated guest admission, exclusions from downloads, quotas, stale attempts, cancellation and idempotent completion. The migration expects Supabase's pgcrypto functions in `extensions`. Keep `snapestry_private` out of exposed API schemas.
+In Supabase SQL Editor, run the entire contents of [the RLS test](tests/task_1_1_rls.sql) and then [the photo access test](tests/task_1_3_photo_access.sql) separately on the test project. Each rolls back. Expect no errors. The new test covers the sixth PIN attempt, the rolling window, repeated guest admission, exclusions from downloads, quotas, stale attempts, cancellation and idempotent completion. The migration expects Supabase's pgcrypto functions in `extensions`. Keep `tuckbook_private` out of exposed API schemas.
 
 ## 2. Create private storage
 

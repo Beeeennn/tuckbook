@@ -6,7 +6,7 @@ The Expo app in the sibling `../Snapestry` repo owns events, albums, the map, pr
 
 Use [shared context](PROJECT-CONTEXT.md) for locked decisions and the latest technical state, [the checklist](CURRENT-STATE.md) for contracts and verification, and [the specification](scrapbooking-app-v1-specification.md) for detailed behaviour. Pricing and paid launch work in older documents are deferred. Stay at £0/month fixed cost on free tiers.
 
-**Next task** — Check that suspension stops an already signed-in test account from uploading and that unsuspension restores access. Verify unblocking and report dismissal, then define photo recovery for Task 2.2.
+**Next task** — Run the Task 4.1 two-account device check. Join a test event, upload photos, save different private scrapbooks and reopen them after restarting the app. Verify privacy and exports before testing suspension and unblocking.
 
 Task numbers are stable references. Tasks 2.1, 2.2 and 4.1 all contribute to v1.
 
@@ -16,8 +16,11 @@ Task numbers are stable references. Tasks 2.1, 2.2 and 4.1 all contribute to v1.
 - [x] **1.2** Existing entitlement checks and storage limits. Keep v1 free and omit pricing and upgrades from launch screens.
 - [x] **1.3** Private R2 objects, signed access, capacity reservations, JPEG limits, metadata stripping and snapshot references.
 - [x] **1.4** Prototype email sign-in, invites, guest uploads, event and claim codes, private projects, snapshots and exports.
+- [ ] Apply 013 after checking the linked target, then verify two sessions of one account preserve edits, preferences and deletion across saves. Reopen an interrupted draft and check approximate location on a phone.
 - [ ] Verify two real accounts on separate devices. Check private edits and exports, guest claiming, interrupted uploads, deduplication and measured storage. Record evidence before closing Phase 1.
-- [ ] Reconcile the historical schema mismatch in a disposable database before relying on clean replay. Preserve hosted `tuckbook_private`, the R2 bucket, Vault names and applied migration history.
+- [x] Lock the web build and Worker tools, address dependency advisories and add local release checks for both database paths and production routes.
+- [ ] Confirm the first GitHub Actions release check and retest SVG drawing and maps on phones.
+- [x] Verify the historical baseline in disposable Postgres with `npm.cmd run db:fresh`. Preserve hosted `tuckbook_private`, the R2 bucket, Vault names and applied migration history.
 
 ## Phase 2 — Safe group beta
 
@@ -29,14 +32,15 @@ Task numbers are stable references. Tasks 2.1, 2.2 and 4.1 all contribute to v1.
 - [ ] Test signed-out, member, host and admin calls directly. Confirm only verified admins can review, dismiss, remove or suspend. Check signed URL expiry, suspension on joins and writes, and access after unsuspension.
 - [ ] Verify personal filtering on both clients. Safety removal must clear affected frozen references, bypass recovery and leave unrelated private projects intact.
 
-### Task 2.2 Recovery and account deletion
+### Task 2.2 Account deletion and scrapbook preservation
 
 - [x] Reconcile deletion with hosted history. Test identity, cascades, succession, snapshot cleanup and rollback locally. Verify 012 in production after the hosted rollback test.
 - [x] Add device JPEG copies, unavailable-frame repair and separate controls for removing an upload and leaving as a non-host. Align the Expo confirmation with the web copy for 012.
 - [x] Owner confirmed saving scrapbook pages to the device on 31 December.
 - [x] Owner confirmed the in-app account deletion flow worked after deployment on 31 December.
 - [ ] Check offline JPEG access, missing-frame repair, permission denial and resume on physical devices. Test hostless archive behaviour, two-device sign-out, old tokens, orphaned event data, R2 cleanup and backups in an isolated project.
-- [ ] Define recovery permissions, windows and capacity. Test Recently Deleted, restoration, expired snapshots, deleted covers and mixed-event projects before enabling permanent cleanup.
+- [ ] Test expired snapshots, deleted covers and mixed-event projects. Check that unrelated photos, captions and frames survive.
+- Recently Deleted is outside the current plan. Keep existing removal behaviour.
 - [ ] Test draft conflicts, long books, retry and cancellation, duplicate selections and low-resolution crop warnings on phones.
 
 ## Phase 4 — Native release and supporting web pages

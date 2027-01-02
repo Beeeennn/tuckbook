@@ -389,7 +389,16 @@ export function EventScreen({
             <button
               className={b.fav === p.id ? "primary" : "soft"}
               disabled={excluded}
-              onClick={() => update({ ...b, fav: b.fav === p.id ? "" : p.id })}
+              onClick={() =>
+                cloud
+                  ? act({
+                      type: "photoPreference",
+                      id: p.id,
+                      text: "fav",
+                      value: b.fav === p.id ? "off" : "on",
+                    })
+                  : update({ ...b, fav: b.fav === p.id ? "" : p.id })
+              }
             >
               <I n="heart" />
               {b.fav === p.id ? "Favourite cover" : "Favourite"}
@@ -397,12 +406,19 @@ export function EventScreen({
             <button
               className="soft"
               onClick={() =>
-                update({
-                  ...b,
-                  excluded: excluded
-                    ? b.excluded.filter((id) => id !== p.id)
-                    : [...b.excluded, p.id],
-                })
+                cloud
+                  ? act({
+                      type: "photoPreference",
+                      id: p.id,
+                      text: "excluded",
+                      value: excluded ? "off" : "on",
+                    })
+                  : update({
+                      ...b,
+                      excluded: excluded
+                        ? b.excluded.filter((id) => id !== p.id)
+                        : [...b.excluded, p.id],
+                    })
               }
             >
               {excluded ? "Show in my book" : "Hide from my book"}

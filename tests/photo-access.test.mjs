@@ -451,6 +451,39 @@ test("claim codes are generated once, normalised and never sent in plaintext to 
   assert.match(calls[0].p_code_hash, /^[a-f0-9]{64}$/);
   assert(!JSON.stringify(calls).includes(code));
 });
+test("member saves pass revisions, conflicts and narrow preferences through the Edge handler", async () => {
+  const revision = crypto.randomUUID();
+  const { send, calls } = setup(({ p_request }) => {
+    if (p_request.type === "photoPreference") return {};
+    return p_request.baseRevision === ""
+      ? { revision }
+      : { error: "book_conflict" };
+  });
+  const command = {
+    type: "saveBook",
+    event: eventId,
+    baseRevision: "",
+    book: {},
+  };
+  assert.deepEqual(await (await send("member", { command })).json(), {
+    revision,
+  });
+  const stale = await send("member", {
+    command: { ...command, baseRevision: "stale" },
+  });
+  assert.equal(stale.status, 409);
+  assert.equal((await stale.json()).error, "book_conflict");
+  const preference = {
+    type: "photoPreference",
+    event: eventId,
+    id: photoId,
+    text: "fav",
+    value: "on",
+  };
+  assert.equal((await send("member", { command: preference })).status, 200);
+  assert.equal(calls.at(-1).p_user, user);
+  assert.deepEqual(calls.at(-1).p_request, preference);
+});
 test("guest and member deletions require ownership checks before deleting the R2 pair", async () => {
   const { send, signed, calls } = setup(
     () => ({

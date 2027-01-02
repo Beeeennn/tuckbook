@@ -40,9 +40,9 @@ Skip this step if the count is zero. Otherwise, use the existing Vault entries a
 
 ```sql
 select net.http_post(
-  url := (select decrypted_secret from vault.decrypted_secrets where name='snapestry_photo_access_url'),
+  url := (select decrypted_secret from vault.decrypted_secrets where name='tuckbook_photo_access_url'),
   headers := jsonb_build_object('Content-Type','application/json','x-cleanup-token',
-    (select decrypted_secret from vault.decrypted_secrets where name='snapestry_media_cleanup')),
+    (select decrypted_secret from vault.decrypted_secrets where name='tuckbook_media_cleanup')),
   body := jsonb_build_object('action','measure','after',null),
   timeout_milliseconds := 60000
 ) as request_id;

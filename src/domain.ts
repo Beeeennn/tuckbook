@@ -52,6 +52,7 @@ export type PostDraft = {
   caption?: string;
 };
 export type Book = {
+  revision?: string;
   postDraft?: PostDraft;
   fav: string;
   pinPhoto?: string;

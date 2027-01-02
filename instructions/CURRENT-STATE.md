@@ -4,6 +4,35 @@
 
 Use the [roadmap](ROADMAP.md) and [shared context](PROJECT-CONTEXT.md) for v1 scope. Paid features in the [specification](scrapbooking-app-v1-specification.md) are deferred. Keep the full web prototype off the public domain. The original briefs, handovers and reference images are in `instructions/completed/` in the local workspace. Some archive files describe earlier plans. Open work from those files is in the roadmap or the checklist below.
 
+## Repeatable releases · 31 December 2026
+
+- **SnapestryDev** uses the checked-in npm lockfile and Node 22.24.0 for CI. Use `npm.cmd ci` in a clean full clone. [Vite 7.3](https://vite.dev/releases) retains the existing Rollup build setup. PGlite and Wrangler are locked development tools. The Miniflare override pins `ws` to 8.23.4. Remove it once the locked upstream package supplies a patched version.
+- **Snapestry** remains on Expo SDK 58. Overrides under `react-native-svg` and `@expo/fingerprint` select `css-select` 7.0.0 and `minimatch` 11.0.31. These are outside their parents’ declared major ranges. Recheck on every SDK upgrade. App tests exercise selector and matching behaviour. Check ink, icons and maps on devices before release.
+- **Local checks** — npm reported zero findings for each final lockfile on 31 December. A clean web install, `npm.cmd run test:sql` (10 regressions on each path), `npm.cmd run verify` (43 web and Edge tests plus browser checks), `npm.cmd run build:cloud` and `npm.cmd run check:worker` passed with fixture settings. The prototype retains a chunk size warning. Wrangler packaged the isolated production output without publishing and tested guest, staff, public, asset and 404 routes on loopback. Mobile passed the install dry run, 28 tests, Expo dependency check, typecheck, lint and Android/iOS JS exports.
+- **Automation** — [Release checks](../.github/workflows/release-checks.yml) run on pull requests or manual dispatch. The workflow uses fixture settings, read-only repository access and local services. Its commands passed locally. A hosted GitHub Actions run is still unverified. No site, database or app release occurred.
+
+## Priority audit fixes · 31 December 2026 · Local only
+
+**Release order for the existing 012 project**
+
+1. In SnapestryDev check the intended target and backup, then run `npx.cmd supabase@3.8.0 migration list --remote` and `npx.cmd supabase@3.8.0 db push --remote --dry-run`. Expect only `20261231001300_scrapbook_saves.sql`. Stop on any other pending version or target. Leave 001–012, existing Vault entries, scheduled job and R2 bucket alone.
+2. After reviewing the dry run, use `npx.cmd supabase@3.8.0 db push --remote` on the intended project. Confirm the migration list through 013. Rehearse [the save regression](../supabase/tests/scrapbook_saves.sql) on disposable data. Keep both existing RPC aliases. The current `photo-access` function forwards the commands unchanged, so this patch needs no new Edge deployment.
+3. Update the Expo app and any private prototype clients together after 013. Old clients can initialise an empty record but their next whole-book write will conflict. Preserve unsaved edits before switching builds. Refresh open sessions. The new command fails closed on the prior backend.
+4. For Cloudflare build only `npm.cmd run build:production` and check `npm.cmd run test:production` before the existing domain and release gates. Both Wrangler files use `dist-production/`. Check connected builds for overrides. Keep the full prototype local.
+
+**Save contract** — Use authenticated `POST /functions/v1/photo-access` with `{"action":"member","command":{...}}`. Read `events[].book.revision` through `snapestry_view`. Keep the open editor’s revision until a successful save.
+
+- `{"type":"saveBook","event":"<event or snapshot UUID>","baseRevision":"<revision or empty string>","book":{...}}` returns `{"revision":"<new UUID>"}`. Existing nonempty books get revisions in 013. A stale write, including after deletion, returns HTTP 409 `book_conflict`. Keep the draft for export. Never retry with a newer revision automatically.
+- `{"type":"photoPreference","event":"<UUID>","id":"<photo UUID>","text":"fav","value":"on"}` returns `{}`. Use `fav`, `excluded` or `scrollExcluded` and explicit `on` or `off`. Refresh the library after saving. These changes preserve pages, revision, pin and post. A separate post draft still uses the existing independent write.
+- The mobile editor rounds ink to tenths of a design unit and checks the entire UTF-8 request against 524,288 bytes. HTTP 413 `too_large` requires reducing the design. Local recovery uses app storage for account, event and project kind, including private text and photo references. It clears after save, discard, local scrapbook deletion or sign-out. Export first if the local backup warning appears. Device JPEGs stay independent.
+- Approximate location uses rounded coordinates and a known locality or a generic area. Exact venue, street and postcode are omitted from the shared location. This applies to new selections. Existing event details and terms sent to a search provider are unchanged.
+
+**Read-only hosted check** — On 31 December the linked migration list matched through 012. The dry run selected only `20261231001300_scrapbook_saves.sql`. Nothing was applied. Recheck if the target or pending files change.
+
+**Local evidence** — Both simulated SQL paths passed all ten rollback scripts, including the old-client overwrite and frozen snapshots. All 43 web and Edge tests and 26 mobile tests passed. Expo typecheck, lint and Android and iOS bundle exports passed without an emulator. `npm.cmd run verify` and `npm.cmd run build:cloud` passed in an isolated copy, including browser, offline, production and mock-cloud checks. The cloud build retains its chunk size warning. See [fresh database instructions](../supabase/README.md) before any clean install.
+
+**Still unverified** — No hosted change or physical-device test in this pass. On two devices with the same account, save a titled page in A, change all three preferences in stale B and reopen. Confirm stale design saves conflict after an edit and after deletion. Interrupt a drawing-heavy edit, restart and recover or export. Check that signing out removes recovery. Verify approximate postcode and venue previews against what a second account sees. Recheck public HTTPS, origins and direct admin access before inviting external testers.
+
 ## Permanent scrapbook copies · Local implementation, 30 December 2026
 
 Use **My scrapbook → Save a permanent copy → Save to photo library** or the editor’s **Export** action. Each page becomes a separate watermarked 4:5 JPEG with a 1080 × 1350 target. Choosing **Save** in the editor still stores an editable layout. Device copies are independent of the account and can be removed by the device owner. This is an explicit export. Snapestry does not automatically duplicate other people’s uploads or transfer ownership to the host.
@@ -46,7 +75,7 @@ node scripts/test-account-sql.mjs
 
 **Photo claiming** — The owner confirmed a successful claim in the app. Rejection of a second attempt remains unverified. Under **Settings → Move uploads to your account → Claim photos**, try the same code once more and confirm it is rejected without duplicating the photo. Keep the code out of Git and chat.
 
-**Local results** — `npm.cmd run test:production` passed. Port 5173 was busy, so the local Wrangler 4.177.0 test used port 8787 with `node tests/worker.mjs 8787`. It verified exact page and asset contents, guest invitations with and without a trailing slash, viewer links, direct admin access to the sign-in page and 404s. For the default preview run `npm.cmd run test:worker` in a second terminal. The packaging check `npx.cmd wrangler@4.177.0 deploy --dry-run --config wrangler.production.jsonc` passed. The separate config serves `dist-production/` with explicit [Cloudflare rewrites](https://developers.cloudflare.com/workers/static-assets/redirects/). The default `wrangler.jsonc` still serves the prototype. No deployment or DNS change was made.
+**Local results** — `npm.cmd run test:production` passed. Port 5173 was busy, so the local Wrangler 4.177.0 test used port 8787 with `node tests/worker.mjs 8787`. It verified exact page and asset contents, guest invitations with and without a trailing slash, viewer links, direct admin access to the sign-in page and 404s. For the default preview run `npm.cmd run test:worker` in a second terminal. The packaging check `npx.cmd wrangler@4.177.0 deploy --dry-run --config wrangler.production.jsonc` passed. The separate config serves `dist-production/` with explicit [Cloudflare rewrites](https://developers.cloudflare.com/workers/static-assets/redirects/). The default `wrangler.jsonc` now targets the same production directory. No deployment or DNS change was made.
 
 **Read-only hosted results**
 
@@ -71,7 +100,7 @@ Run `npm.cmd run build:production` then `npm.cmd run preview:production`. Start 
 
 **Local evidence** — `npm.cmd run build:production`, `npm.cmd run verify` (42 tests and the browser suites) and `npm.cmd run build:cloud` passed. Chromium loaded all four pages with JavaScript disabled at five widths from 320 to 1366px. The local HTTP preview served clean URLs, trailing slashes and query strings. Navigation from the guest uploader to privacy and deletion worked. Guest and admin tests use mock services.
 
-**Release blockers** — The privacy and deletion pages describe the pending Task 2.2 release. Keep them unpublished until the policy, mobile warning and hosted behaviour agree. Verify native links with and without the app installed, accessibility, real inbox delivery and hosted routes before switching traffic. Default Wrangler still targets the prototype.
+**Release blockers** — The privacy and deletion pages describe the pending Task 2.2 release. Keep them unpublished until the policy, mobile warning and hosted behaviour agree. Verify native links with and without the app installed, accessibility, real inbox delivery and hosted routes before switching traffic. Both Wrangler configs now target the slim site.
 
 ## Stage 2B · Web builds, guest uploads and moderation
 
@@ -84,7 +113,7 @@ Run `npm.cmd run build:production` then `npm.cmd run preview:production`. Start 
 - **Authorization** — The production page uses the same moderation Edge Function as the prototype. Each list, preview and action still requires the caller’s verified identity in `admin_users`. An authorization failure clears the queue and photo preview. Opening an individual reported photo requests a signed URL valid for 60 seconds.
 - **Local admin checks** — The production browser test uses mock email, Auth and Edge responses. It covers signed-out access, invalid codes, member and host denial, admin actions and cancellation, preview expiry, session refresh, access revocation and sign-out. A local HTTP preview served both `/admin` and `/admin/` without the prototype. No email was sent.
 - **Live checks pending** — Verify real email delivery, the four roles, revocation, signed preview expiry, the production origin and direct routes with disposable data before release. Keep the existing hosted release checklist below for backend verification. Its port 5173 and `dist-cloud/` instructions refer to the prototype.
-- **Other builds** — `npm.cmd run build:prototype` runs `build:cloud` and writes `dist-cloud/`. Use `npm.cmd run dev:cloud` on port 5173 for prototype sign-in, guest links and `/admin`. The demo still builds to `dist/` and the standalone command produces both offline files. Wrangler still targets the prototype. No deployment or traffic change was made.
+- **Other builds** — `npm.cmd run build:prototype` runs `build:cloud` and writes `dist-cloud/`. Use `npm.cmd run dev:cloud` on port 5173 for prototype sign-in, guest links and `/admin`. The demo still builds to `dist/` and the standalone command produces both offline files. Wrangler serves only the production directory. No deployment or traffic change was made.
 
 ## Task 2.1 safety removal policy
 
@@ -124,7 +153,7 @@ The mobile app uses the existing Supabase session and schema. No deployment, cre
 
 **Compatibility.** Migration 011 keeps both hosted public names. The current Edge Function calls the new service-only `public.snapestry_action` alias, which forwards to the same suspension check as `public.tuckbook_action`. The web app calls `public.snapestry_view()`, an invoker alias of `public.tuckbook_view()` that preserves the signed-in identity. Both action endpoints deny anonymous and authenticated API roles. Keep `tuckbook_private` outside the Data API. As in 002, `authenticated` has schema `USAGE` and explicit `EXECUTE` on the stable security-definer helper `tuckbook_private.can_write()` with an empty search path. Migration 003 already grants schema usage to `service_role`.
 
-**Separate migration history drift.** Commit `8716a4f` changed the private schema name in local migrations 002–010. Migration 001 only changed filename. Applied migrations remain untouched. A fresh replay of this checkout will need the historical schema mismatch reconciled separately. The older Task 1.3 and 1.4 guides and `supabase/schedule_media_cleanup.sql` also reflect the rebrand. Keep the existing hosted cleanup job and Vault identifiers. Do not reinstall that script unchanged.
+**Historical migration names.** The rebrand changed 001’s filename and the names inside local 002–010. A raw reset against those files still fails at 011. For an empty database use `npm.cmd run db:fresh` and the [isolated setup](../supabase/README.md). The scheduler example and setup guides now use the original internal names. Leave the live cleanup job in place.
 
 Before 011, the following read-only SQL should return the first six functions, null for both new aliases and moderation, and `false` for the new column. After 011 all nine functions should exist and the column check should be true.
 
@@ -155,7 +184,7 @@ If these checks match, retry the push in step 2. If the Task 2.1 Edge Function i
 insert into public.admin_users (user_id) values ('<YOUR_AUTH_USER_UUID>'::uuid) on conflict (user_id) do nothing;
 ```
 
-5. Test the direct API first. For a private test environment, deploy Cloudflare Workers with `npm.cmd run build:cloud` followed by `npx.cmd wrangler deploy` (or the equivalent connected build). Use the public settings from `cloud.env.example`, serve `dist-cloud` and preserve the SPA fallback for direct `/admin` and `/e/<token>` visits. Sign in at the home page, then open `/admin`. Keep privileged keys in Supabase only. Repeat the release order for production only after Task 4.2 separates the public pages from the prototype.
+5. Test the direct API first. Use the connected prototype only on localhost. For Cloudflare follow the production build checklist above. Keep privileged keys in Supabase only.
 
 ### Live evidence still needed
 
@@ -222,7 +251,7 @@ npx.cmd supabase@3.8.0 db push --remote --dry-run
 - [ ] Confirm the current `photo-access` function is deployed before applying 008. It supplies the sanitized JPEG byte length. Follow the guide if both are pending.
 - [ ] In the development Supabase SQL Editor, run [plan foundations](../supabase/tests/plan_foundations.sql) and the other [SQL regression scripts](../supabase/tests/) separately. Record any hosted failures.
 - [ ] Check for old photos with missing sizes. Follow the guide’s one-time R2 measurement procedure if needed. Totals remain incomplete until the missing sizes are recorded.
-- [ ] Verify the Cloudflare Workers deployment includes `a01aaa0` or a later commit containing it. Confirm the build uses `npm run build:cloud`, serves `dist-cloud` and accepts direct visits to `/e/<token>`. Use the four public settings in [cloud.env.example](../cloud.env.example). Match `VITE_PRE_BETA` with the server’s `PRE_BETA`.
+- [ ] Verify Cloudflare uses `npm.cmd run build:production`, serves `dist-production` and accepts direct visits to `/e/<token>` and `/admin`. Match the public settings to the deployed backend.
 
 ### 3. Test two phones over HTTPS
 

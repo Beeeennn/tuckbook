@@ -80,6 +80,10 @@ export function validateCloud() {
     throw Error("Use a Supabase publishable key.");
 }
 const reasons: Record<string, string> = {
+  book_conflict:
+    "This scrapbook changed elsewhere. Your local edits could not replace the newer version. Refresh before making more changes.",
+  too_large:
+    "This design is too large to save. Reduce the design and try again.",
   suspended: "This account is suspended. Contact support@snapestry.co.uk.",
   resolved: "This report has already been reviewed.",
   not_found: "The reported photo is no longer available.",
@@ -456,7 +460,14 @@ async function member(a: Action) {
   const countryCode = a.details ? countryCodeFor(a.details.country) : undefined;
   const result = await edge<{ eventId?: string; pinVersion?: string }>({
     action: "member",
-    command: { ...a, pin, countryCode },
+    command: {
+      ...a,
+      pin,
+      countryCode,
+      ...(a.type === "book"
+        ? { type: "saveBook", baseRevision: a.book?.revision ?? "" }
+        : {}),
+    },
   });
   if (result.pinVersion && pin)
     sessionStorage.setItem(pinKey(identity()!.id, result.pinVersion), pin);
@@ -614,7 +625,14 @@ function unpack(state: Snapshot) {
       : "";
     let book: Book = { ...blank(), ...e.book };
     for (const { action: a } of drafts.filter((d) => d.action.event === e.id)) {
-      if (a.book) book = { ...a.book, postDraft: book.postDraft };
+      if (a.book && a.book.revision === book.revision)
+        book = {
+          ...a.book,
+          fav: book.fav,
+          excluded: book.excluded,
+          pinPhoto: book.pinPhoto,
+          postDraft: book.postDraft,
+        };
       if (a.postDraft) book.postDraft = a.postDraft;
     }
     const included = new Set(e.photos.map((p) => p.id));

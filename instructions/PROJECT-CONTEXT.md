@@ -19,12 +19,12 @@ Private gates are tracked outside Git. Keep personal, contract and legal details
 
 ## 2. Live Technical State (Codex owns & refreshes this section)
 
-Git state on 2026-12-31 at 14:34 UTC. Local checks include 23 mobile tests, Expo typecheck and lint, Android and iOS bundles, 42 backend tests and nine disposable SQL regression scripts.
+Git state on 2026-12-31 at 19:33 UTC. Local checks passed for 28 mobile tests, Expo typecheck and lint, Android and iOS exports, 43 web and Edge tests, web verification and both builds. All ten SQL scripts passed on fresh and upgrade paths in disposable Postgres.
 
 | Repo and local path | Branch | HEAD | Working tree |
 | --- | --- | --- | --- |
-| SnapestryDev · `%USERPROFILE%\OneDrive\Desktop\SnapDir\Snapestrydev` | `cleanup/v1` | `aec30ed1251e` | Dirty, documentation |
-| Snapestry · `%USERPROFILE%\OneDrive\Desktop\SnapDir\Snapestry` | `cleanup/v1` | `90ec302ad021` | Dirty, mobile moderation, native sign-in and tests |
+| SnapestryDev · `%USERPROFILE%\OneDrive\Desktop\SnapDir\Snapestrydev` | `cleanup/v1` | `f3cccd0ff0a6` | Dirty, migration 013, web, locked tools, CI and docs |
+| Snapestry · `%USERPROFILE%\OneDrive\Desktop\SnapDir\Snapestry` | `cleanup/v1` | `3ebe4dd87dcb` | Dirty, editor recovery, preferences, places, dependency pins and tests |
 
 ### Supabase
 
@@ -46,10 +46,11 @@ Each filename is relative to its repo’s `supabase/migrations/`. Production his
 | SnapestryDev | `20261226001000_viewer_codes.sql` | Tracked | Applied |
 | SnapestryDev | `20261229001100_moderation.sql` | Tracked | Applied |
 | SnapestryDev | `20261230001200_account_deletion.sql` | Tracked | Applied in production on 31 December. Owner confirmed deletion works |
+| SnapestryDev | `20261231001300_scrapbook_saves.sql` | New, uncommitted | Only pending version in 31 December hosted dry run. Locally tested |
 | Snapestry | `20261228001100_delete_own_account.sql` | Tracked | Absent, superseded by web 012. Do not apply |
 
 - SnapestryDev has exactly `supabase/functions/_shared/` and `supabase/functions/photo-access/`. Only `photo-access` is deployable. Snapestry has no functions folder.
-- **Replay mismatch** — Local 002–010, `supabase/schedule_media_cleanup.sql` and `supabase/TASK-1.3.md` / `TASK-1.4.md` still reference `snapestry_private`. Local 011 expects `tuckbook_private`. A clean replay needs separate reconciliation. Preserve applied migrations and the existing cleanup job.
+- **Fresh installs** — Use `npm.cmd run db:fresh` in SnapestryDev. The [isolated generator](../supabase/README.md) verifies the original 001–010 SQL and appends current 011 onwards. A raw reset still fails at 011. The scheduler example uses existing `tuckbook_*` identifiers. Leave the hosted job in place.
 - The Expo call `db.rpc('delete_own_account')` and the confirmation in `../Snapestry/src/app/account.tsx` match deployed 012. It removes linked uploads from albums and snapshots, transfers hosting to the earliest eligible contributor and archives events without a successor. Device exports remain independent.
 
 ### Mobile and checks
@@ -60,12 +61,15 @@ Each filename is relative to its repo’s `supabase/migrations/`. Production his
 - **Cleanup** — Removed the unused Expo components, hooks, styles, sample graphics and reset script. All eight routes still reach the same 82 files. No app dependencies, platform icons, paper assets or active screens changed.
 - **Local checks** — Before and after cleanup, the 16 mobile tests, Expo typecheck and lint passed. Both runs of `npm.cmd run verify` passed all 42 web/Edge tests, browser, offline and mock-cloud checks. Both `npm.cmd run build:cloud` runs passed with an existing bundle size warning.
 - **Android** — The bundle compiled before and after cleanup. Both smoke checks stopped at Expo Go installation before Snapestry opened. The owner subsequently confirmed the app works. Detailed physical-device flows remain unverified.
-- All nine SQL rollback scripts passed in disposable PGlite. On 31 December the isolated hosted test project reached 011. The 012 regression passed inside a rolled-back transaction. SnapestryDev targets production. The mobile CLI link was absent on recheck. The separate test reference remains in `.local/deletion-test`, but that project no longer appeared in the CLI listing.
+- The initial 012 check passed all nine SQL rollback scripts in disposable PGlite. On 31 December the isolated hosted test project reached 011. The 012 regression passed inside a rolled-back transaction. SnapestryDev targets production. The mobile CLI link was absent on recheck. The separate test reference remains in `.local/deletion-test`, but that project no longer appeared in the CLI listing.
 
 ### Roadmap and blockers
 
-- [ROADMAP.md](ROADMAP.md) now prioritises Free-only mobile v1. Phase 1 still needs hosted two-person privacy, upload and export evidence. Task 4.1 is active in the sibling Expo repo. Task 2.2 recovery and account deletion are incomplete.
-- **Stage 3** — `npm.cmd run build:production` writes `/`, `/privacy`, `/support`, `/delete-account`, guest uploads and independent staff sign-in to `dist-production/`. Run `npm.cmd run preview:production` and open http://127.0.0.1:4174/. All four public pages passed local checks without JavaScript. Guest and staff tests use simulated services. Wrangler still targets `dist-cloud/`. No deployment was made.
-- **Stage 4, 30 December** — Local routes and a packaging dry run passed with `wrangler.production.jsonc`. Default Wrangler still targets the prototype. Cloudflare DNS has no apex A/AAAA answers and www returned NXDOMAIN. The linked Edge Function returned 401 without Origin, 204 on preflight from `http://localhost:5173` and 403 from the public domain and 4174 previews. No deployment or hosted changes.
+- [ROADMAP.md](ROADMAP.md) prioritises Free-only mobile v1. Phase 1 still needs hosted two-person privacy, upload and export evidence. Task 4.1 is active in the sibling Expo repo. Task 2.2 has outstanding deletion checks. The owner excluded Recently Deleted from the current plan.
+- **Stage 3** — `npm.cmd run build:production` writes `/`, `/privacy`, `/support`, `/delete-account`, guest uploads and independent staff sign-in to `dist-production/`. Run `npm.cmd run preview:production` and open http://127.0.0.1:4174/. All four public pages passed local checks without JavaScript. Guest and staff tests use simulated services. Both Wrangler configs now serve `dist-production/`. No deployment was made.
+- **Stage 4, 30 December** — Local routes and a packaging dry run passed with `wrangler.production.jsonc`. Cloudflare DNS has no apex A/AAAA answers and www returned NXDOMAIN. The linked Edge Function returned 401 without Origin, 204 on preflight from `http://localhost:5173` and 403 from the public domain and 4174 previews. No deployment or hosted changes.
 - **Permanent copies** — The owner confirmed device saving on 31 December. My scrapbook → Save a permanent copy writes JPEG pages to the phone’s library. All 19 mobile tests, Expo typecheck, lint, both native bundles and production website checks passed.
-- **Next step** — Check suspended uploads, unsuspension, unblocking and dismissal with the [device test](CURRENT-STATE.md#expo-moderation). Then scope Recently Deleted. The owner confirmed reporting, blocking, suspension, admin access, quick upload, claiming and account deletion. Role isolation, signed URL expiry, safety removal, repeat claim denial, phone QR scans, production origins and privacy review remain open.
+- **Priority fixes** — Migration 013 introduces `saveBook` with an editor revision and separate `photoPreference` writes. Expo keeps unsaved designs on the device, checks the UTF-8 body size and shares only rounded coordinates and a locality in approximate mode. No live or physical-device verification yet.
+- **Repeatable releases** — Web now uses `npm ci`, Vite 7.3.8 and a locked CLI. `npm run test:sql` checks both database paths. Both npm audits returned zero findings locally. Expo stays on SDK 58 with two scoped dependency overrides. GitHub execution and physical-device checks remain unverified.
+- **Next step** — The linked history matches through 012 and the dry run showed only 013. After confirming the intended project and backup, apply 013 from SnapestryDev with `npx.cmd supabase@3.8.0 db push --remote`. Follow [release order](CURRENT-STATE.md) before using the updated clients. Test two sessions of the same user, restart recovery and two-account privacy.
+- The owner confirmed reporting, blocking, suspension, admin access, quick upload, claiming and account deletion. Role isolation, signed URL expiry, safety removal, repeat claim denial, phone QR scans, production origins and privacy review remain open.

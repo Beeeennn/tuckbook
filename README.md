@@ -14,7 +14,7 @@ Run `npm.cmd run preview:production` after building. Open http://127.0.0.1:4174 
 
 For a local Cloudflare check, stop the prototype on port 5173 and run `npm.cmd run preview:worker`. Open http://localhost:5173/admin using that exact hostname for the allowed browser origin. Run `npm.cmd run test:worker` in another terminal to check routes without signing in. The preview serves static files locally. Sign-in, moderation and uploads use the configured Supabase project.
 
-See the [release checklist](instructions/CURRENT-STATE.md) for privacy review, account deletion, public settings and hosted tests. The new `wrangler.production.jsonc` selects `dist-production/`. The default Wrangler configuration still targets the prototype in `dist-cloud/`. Keep the prototype off the public domain.
+See the [release checklist](instructions/CURRENT-STATE.md) for privacy review, account deletion, public settings and hosted tests. Both Wrangler configurations serve only `dist-production/`. Keep the prototype local. For a clean database use `npm.cmd run db:fresh` and follow the [database guide](supabase/README.md).
 
 ## Offline demo
 
@@ -49,7 +49,11 @@ The offline data in `src/data/` combines the following sources.
 
 ## Shared local service
 
-Use Node 22.24 or compatible with TypeScript stripping. The included workspace has the root packages locally. In a fresh checkout run `npm install` first.
+Use Node 22.24.0 for the same runtime as CI. In a fresh checkout run `npm ci` with the tracked lockfile. Use a full Git clone for the historical upgrade test.
+
+- `npm run test:sql` tests the clean database and the historical upgrade path in disposable Postgres. It never connects to Supabase.
+- `npm run check:worker` packages the production output with the locked Wrangler CLI, starts a temporary loopback Worker and checks direct routes, assets and 404s. Run `npm run build:production` first. No traffic changes or upload occur.
+- [Release checks](.github/workflows/release-checks.yml) run on pull requests or manual dispatch with fixture settings and read-only Git access. They include an npm audit, SQL regressions, browser checks and a Worker packaging dry run. No deployment credentials are required.
 
 ```powershell
 npm.cmd run dev

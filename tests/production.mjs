@@ -8,6 +8,15 @@ import { launch } from "./launch.mjs";
 import { checkAdmin } from "./production-admin.mjs";
 
 const out = resolve("dist-production");
+for (const config of ["wrangler.jsonc", "wrangler.production.jsonc"]) {
+  const worker = JSON.parse(await readFile(config, "utf8"));
+  assert.equal(worker.name, "snapestry");
+  assert.deepEqual(worker.assets, {
+    directory: "./dist-production",
+    html_handling: "none",
+    not_found_handling: "none",
+  });
+}
 assert.deepEqual((await readdir(out)).sort(), [
   "_redirects",
   "admin.html",

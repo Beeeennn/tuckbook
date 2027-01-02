@@ -3,7 +3,12 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=22.19.0"
+  },
   "scripts": {
+    "db:fresh": "node scripts/fresh-db.mjs",
+    "test:sql": "node scripts/test-account-sql.mjs --fresh && node scripts/test-account-sql.mjs",
     "dev": "npm run build && npm start",
     "start": "node --experimental-strip-types server.mjs",
     "check": "node node_modules/typescript/bin/tsc",
@@ -12,7 +17,8 @@
     "build:prototype": "npm run build:cloud",
     "build:production": "node scripts/production.mjs build",
     "preview:production": "node scripts/production.mjs preview",
-    "preview:worker": "npm run build:production && npx --yes wrangler@4.177.0 dev --local --config wrangler.production.jsonc --ip 127.0.0.1 --port 5173",
+    "preview:worker": "npm run build:production && wrangler dev --local --config wrangler.production.jsonc --ip 127.0.0.1 --port 5173",
+    "check:worker": "wrangler deploy --dry-run --config wrangler.production.jsonc && node tests/worker.mjs --local",
     "test:worker": "node tests/worker.mjs",
     "build": "node node_modules/typescript/bin/tsc && node node_modules/vite/bin/vite.js build",
     "test": "node --experimental-strip-types --test tests/domain.test.mjs tests/more.test.mjs tests/pricing.test.mjs tests/photo-access.test.mjs",
@@ -28,11 +34,18 @@
     "react-dom": "19.1.0"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.6.4",
     "@types/react": "19.2.2",
     "@types/react-dom": "19.2.2",
     "typescript": "5.9.3",
     "prettier": "3.6.2",
     "playwright": "1.56.1",
-    "vite": "5.4.21"
+    "vite": "7.3.8",
+    "wrangler": "4.177.0"
+  },
+  "overrides": {
+    "miniflare": {
+      "ws": "8.23.4"
+    }
   }
 }

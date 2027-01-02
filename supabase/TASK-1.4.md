@@ -30,7 +30,7 @@ npx.cmd supabase@3.8.0 db push --remote
 npx.cmd supabase@3.8.0 functions deploy photo-access --use-api
 ```
 
-**Redeploy before releasing the new website.** The same function now verifies membership changes, guest status and photo claims. Its per-function JWT setting permits PIN-free contributor links. Member operations require a verified Supabase account token. Keep `snapestry_private` outside the exposed Data API schemas.
+**Redeploy before releasing the new website.** The same function now verifies membership changes, guest status and photo claims. Its per-function JWT setting permits PIN-free contributor links. Member operations require a verified Supabase account token. Keep `tuckbook_private` outside the exposed Data API schemas.
 
 In the test project's SQL Editor run [the Task 1.4 test](tests/task_1_4_cloud.sql) as a single script. It rolls back after checking limits, different roles, guest claims, revoked access, private drafts and host isolation. Run [guest_claim_codes.sql](tests/guest_claim_codes.sql) separately. It rolls back after checking one-time redemption, seat and photo ownership, caps, deletion and the five-failure limit. If you have not run the [Task 1.1](tests/task_1_1_rls.sql) or [Task 1.3](tests/task_1_3_photo_access.sql) tests yet, run those separately too.
 

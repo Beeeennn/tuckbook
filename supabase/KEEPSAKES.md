@@ -41,8 +41,8 @@ npx.cmd supabase@3.8.0 functions deploy photo-access --use-api
 
 A live deletion removes the event photo immediately. A snapshot retains its existing full-size object and thumbnail. Deleting an event or closing a snapshot owner's account also puts the affected keys in a private cleanup queue. A cleanup run processes up to ten unreferenced pairs. A failed delete stays queued for retry. Until the schedule is active, orphaned files from cascades or failed deletion requests can remain in R2.
 
-1. Enable Cron (`pg_cron`) and `pg_net` in the project. In Supabase Vault create `snapestry_media_cleanup` with the same random value as `MEDIA_CLEANUP_SECRET`.
-2. In Vault create `snapestry_photo_access_url` with the complete project endpoint `https://YOUR_PROJECT_REF.supabase.co/functions/v1/photo-access` using your actual project reference.
+1. Enable Cron (`pg_cron`) and `pg_net` in the project. In Supabase Vault create `tuckbook_media_cleanup` with the same random value as `MEDIA_CLEANUP_SECRET`.
+2. In Vault create `tuckbook_photo_access_url` with the complete project endpoint `https://YOUR_PROJECT_REF.supabase.co/functions/v1/photo-access` using your actual project reference.
 3. Run [schedule_media_cleanup.sql](schedule_media_cleanup.sql) once as the project database administrator. The job checks every five minutes and makes a request only when there is unreferenced work. Keep Vault and the private schema restricted to trusted administrators.
 4. On a disposable event, delete a photo after saving a snapshot. Verify that you can open the snapshot after reloading. Test a deletion without a snapshot and check that the queue clears for that object. Inspect Cron history and the function logs if work remains.
 
